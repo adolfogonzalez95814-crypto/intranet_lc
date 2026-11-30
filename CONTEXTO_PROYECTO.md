@@ -554,15 +554,15 @@ Fuera de v1: vacaciones, tickets, contenidos, IA.
 
 ## 10. Constitución propuesta (`/speckit.constitution`)
 
-1. **Spec primero.** Sin spec aprobada no hay código. Si código y spec difieren, se corrige uno de los dos en el mismo PR.
-2. **TDD obligatorio.** Tests antes de la implementación en cada tarea. (Importante: en las plantillas de spec-kit los tests son opcionales; la constitución debe exigirlos para que `/speckit.tasks` los genere primero.)
+1. **Spec primero para funcionalidades.** Toda funcionalidad nueva requiere spec aprobada. **Excepción:** bugs y ajustes pequeños van por ODD sin spec, si no crean modelos/migraciones ni pantallas o flujos nuevos, no cambian permisos y no agregan dependencias (criterio completo en `AGENTS.md`). Si código y spec difieren, se corrige uno de los dos en el mismo commit/PR.
+2. **TDD obligatorio.** Tests antes de la implementación en cada tarea, también en cambios ODD (test que reproduce el bug primero). (Importante: en las plantillas de spec-kit los tests son opcionales; la constitución debe exigirlos para que `/speckit.tasks` los genere primero.)
 3. **Simplicidad.** Stack fijo: Python, Django, MySQL, HTMX, Bootstrap. Toda dependencia nueva requiere justificación en `plan.md`.
 4. **Permisos.** `docs/PERMISOS.md` es vinculante: una sola puerta (`authorize`), listados con `scope_filter`, denegar por defecto.
 5. **Capas.** Vistas delgadas; lecturas en `selectors`, escrituras en `services`; nunca `Model.objects` en vistas.
 6. **Interfaz.** Prohibido colores/fuentes fijos fuera de tokens y temas. Bocetos de Stitch = referencia visual.
 7. **Seguridad.** El agente nunca toca BD ni servidores de producción ni lee `.env`. Solo TI tiene `is_staff`.
 8. **Auditoría.** Acciones de la §10 de PERMISOS.md siempre se registran.
-9. **Convenciones.** Interfaz en español; código en inglés; specs y comentarios en español. Conventional Commits con ID de tarea.
+9. **Convenciones.** Interfaz en español; código en inglés; specs y comentarios en español. Conventional Commits; con ID de tarea si viene de spec-kit, sin ID si es ODD.
 10. **Definición de terminado.** Tests en verde, ruff limpio, cobertura `authz` 100% y resto ≥ 80% (confirmar, P16), spec/tareas actualizadas.
 
 ---
@@ -679,7 +679,10 @@ POR SPEC (una sesión por fase, /clear entre fases):
 - **Agente: gentle-shell (Pi)**, no Claude Code. Todo lo de la sección 11 se traduce a Pi: `AGENTS.md` en lugar de `CLAUDE.md`; skills, permisos y bloqueos en la configuración de Pi; perfil de modelos fijado al repo en `.pi/gentle-ai/profile.json`.
 - **spec-kit:** `specify init --here --integration pi` (scripts PowerShell por defecto en Windows). `taskstoissues` no funciona en Pi (sin MCP); no se usa.
 - **gentle-ai v4 ya no tiene agentes `sdd-*`** (SDD retirado; trabaja con ODD). No hay choque con spec-kit. Si quedan `~/.claude/agents/sdd-*.md` de la v3, están obsoletos.
-- `PERMISOS.md` v2 ya está en `docs/PERMISOS.md`. Borrar la copia vieja de la raíz si sigue ahí.
+- `PERMISOS.md` v2 ya está en `docs/PERMISOS.md` (copia vieja eliminada).
+- **`AGENTS.md` creado** (equivale al CLAUDE.md de la §11), con el criterio de cuándo un cambio va por ODD y cuándo por spec-kit.
+- **Sin `Makefile`:** `make` no existe en Windows. Los comandos se corren con `uv run ...` (igual en Windows y macOS).
+- Repo inicializado: git (`main`), spec-kit para Pi con scripts `sh` (Pi usa Git Bash en Windows; sirven igual en la MacBook), engram fijado a `intranet_lc`.
 
 ### 15.2 Perfil de modelos (plan Pro: Opus 5.5, Sonnet 5.5, Haiku 5.5; Fable no incluido)
 
@@ -708,6 +711,15 @@ Verificar en la vista de agentes que cada subagente corre con el modelo asignado
 - **MySQL 8.4 en Windows Server** (versión de Windows por confirmar), sin Docker. Zonas horarias: importar el SQL de zonas horarias de MySQL.
 - `private_media/`: carpeta compartida del NAS montada como volumen; se respalda con las herramientas del NAS.
 - Desarrollo: Docker Desktop para probar la misma imagen (revisar licencia: gratis solo con < 250 empleados y < 10 M USD de ingresos). Sin licencia: MySQL nativo en Windows y probar la imagen en el NAS.
+
+### 15.3b Convenciones de HTMX (para que escale)
+
+- **Un parcial por componente**, con guion bajo (`_fila.html`, `_formulario.html`), en `apps/<modulo>/templates/<modulo>/`. Todos son `.html`; no existen archivos `.htmx`.
+- **La página completa incluye sus parciales** con `{% include %}`: el HTML de cada componente existe en un solo lugar.
+- **Una vista, dos respuestas:** si la petición trae `HX-Request`, devuelve el parcial; si no, la página completa. Se lee la cabecera directamente (sin `django-htmx`, para no agregar dependencia).
+- Permisos, validación y auditoría siguen en `services`/`authorize`; HTMX solo cambia qué fragmento se devuelve.
+- **Salidas si una pantalla necesita más interactividad** (en este orden, cada una justificada en `plan.md`): Alpine.js (un archivo, sin build) → componente JS aislado solo para esa pantalla → Django REST Framework sobre los mismos `services` (app móvil o API para terceros).
+- Estas convenciones van en `AGENTS.md` (regla 5) y en la skill `django-module`.
 
 ### 15.4 Pendientes nuevos
 
