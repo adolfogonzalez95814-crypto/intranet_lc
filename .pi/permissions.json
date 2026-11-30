@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(*.env)",
+      "Read(*.env.local)",
+      "Read(*.env.prod*)",
+      "Write(*.env)",
+      "Write(*.env.local)",
+      "Write(*.env.prod*)",
+      "Edit(*.env)",
+      "Edit(*.env.local)",
+      "Edit(*.env.prod*)",
+
+      "Read(*private_media/*)",
+      "Write(*private_media/*)",
+      "Edit(*private_media/*)",
+
+      "Bash(*.env)",
+      "Bash(*.env *)",
+      "Bash(*.env.local*)",
+      "Bash(*.env.prod*)",
+      "Bash(*private_media*)",
+
+      "Bash(*git push*)",
+      "Bash(*git reset --hard*)",
+      "Bash(*git clean*)",
+      "Bash(*rm -rf*)",
+
+      "Bash(*manage.py flush*)",
+      "Bash(*manage.py dbshell*)",
+      "Bash(mysql *)",
+      "Bash(*| mysql*)"
+    ]
+  }
+}
