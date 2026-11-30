@@ -250,6 +250,8 @@ Un contenido sin filas en `content_audiences` **no lo ve nadie** (denegar por de
 
 ## 9. Implementación en código
 
+> Referencia para la spec 004. Al cerrarla, cada bloque de código de esta sección se reemplaza por la ruta del archivo real; el algoritmo (§5) y las reglas (§6) se quedan.
+
 ### 9.1 Estructura
 
 ```

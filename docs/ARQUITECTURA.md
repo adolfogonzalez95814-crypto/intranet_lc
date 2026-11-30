@@ -73,7 +73,7 @@ intranet/
 ├── compose.dev.yml             # MySQL local para desarrollo
 ├── .pi/                        # prompts de spec-kit, agents/ui-verifier.md, permissions.json, gentle-ai/profile.json
 ├── .githooks/                  # pre-commit (ruff) y commit-msg (Conventional Commits)
-├── .specify/                   # spec-kit (constitución, plantillas, scripts sh)
+├── .specify/                   # spec-kit: constitución, scripts sh y templates/overrides/ (plantillas de spec, plan y tareas del proyecto)
 ├── .engram/                    # memoria compartida entre equipos (sin prompts)
 ├── specs/NNN-nombre/           # spec.md, plan.md, tasks.md, research.md, data-model.md, capturas/
 ├── docs/
@@ -255,7 +255,7 @@ Los secretos de producción viven solo en el `.env` del NAS. El agente nunca toc
 
 ## 11. Código de referencia
 
-Puntos de partida acordados para las specs. La spec y sus tests mandan: si al implementar algo cambia, se actualiza aquí en el mismo commit. Los permisos (`loader`, middleware, `authorize`) están en `docs/PERMISOS.md` §9.
+Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cerrar la spec que implementa un fragmento, ese fragmento se reemplaza aquí por la ruta del archivo real** (el código pasa a ser la fuente; así no hay dos versiones ni tokens leídos de más). Los permisos (`loader`, middleware, `authorize`) están en `docs/PERMISOS.md` §9.
 
 ### 11.1 Cuenta (`apps/accounts`, spec 001 el modelo; 002 las vistas)
 

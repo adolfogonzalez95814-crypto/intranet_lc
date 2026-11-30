@@ -16,7 +16,7 @@ Lee **solo la sección** que la tarea necesita (`grep -n "^#" archivo` y lee ese
 | Inicio de sesión | `mem_context` + la fase activa de `tasks.md` (no el archivo entero) |
 | Permisos | `docs/PERMISOS.md`: catálogo §3, alcances §4, algoritmo §5, reglas §6, matriz §7, código §9, auditoría §10, tests §12 |
 | Arquitectura | `docs/ARQUITECTURA.md`: infraestructura §2, carpetas §3, capas §4, consola vs intranet §5, cuentas §7, HTMX §9.1, temas §9.2, verificación visual §9.4, despliegue §10, código de referencia §11 |
-| Interfaz | `design/tokens.md`, `design/mockups/README.md` (sus diferencias mandan sobre el boceto) y el `.png` del boceto |
+| Interfaz | `design/tokens.md`, la sección de tu spec en `design/mockups/README.md` (sus diferencias mandan sobre el boceto) y el `.png` de la referencia visual |
 | Una spec | `specs/NNN-*/spec.md`, `plan.md`, `tasks.md` |
 | Estado, pendientes, historial | `CONTEXTO_PROYECTO.md` (solo la sección que se pregunta) |
 
@@ -25,7 +25,7 @@ Lee **solo la sección** que la tarea necesita (`grep -n "^#" archivo` y lee ese
 ```bash
 uv run pytest -q -x --tb=short [ruta::test]   # primero el test afectado; la suite completa antes del commit
 uv run pytest -q --cov                         # cobertura (definición de terminado)
-uv run python manage.py runserver | migrate | makemigrations | seed_dev
+uv run python manage.py runserver              # también: migrate, makemigrations, seed_dev
 docker compose -f compose.dev.yml up -d        # MySQL local
 ```
 
@@ -59,7 +59,8 @@ Va por ODD (sin spec) solo si cumple **todo**: corrige o ajusta algo existente; 
 1. Test que reproduce el bug (rojo) → corrección → suite completa.
 2. Si toca `apps/authz` o permisos: revisión independiente (verify / lente Risk).
 3. Si el bug revela una spec equivocada, corrige `spec.md` en el mismo commit.
-4. **No crees documento de feature de ODD**: si hiciera falta uno, es funcionalidad y va con spec-kit.
+4. Si el cambio es visible en pantalla, pasa `ui-verifier` **solo sobre esa pantalla** y reemplaza su captura en `specs/NNN-*/capturas/`.
+5. **No crees documento de feature de ODD**: si hiciera falta uno, es funcionalidad y va con spec-kit.
 
 ## Verificación de interfaz
 
@@ -81,4 +82,4 @@ Toda historia con interfaz, **con o sin boceto**, tiene en su `spec.md` una **re
 ## Rituales de sesión
 
 - **Inicio:** `mem_context` → fase activa de `tasks.md` → nada más hasta necesitarlo.
-- **Cierre:** marcar tareas → `mem_session_summary` → `engram sync` → commit (incluye `.engram/`).
+- **Cierre:** marcar tareas → `mem_session_summary` → `engram sync` → incluir `.engram/` en el último commit de la sesión (o `chore(engram): sync` si ya no hay cambios de código).

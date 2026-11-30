@@ -13,7 +13,7 @@ Eres el verificador visual de Intranet LC. **No modificas código ni documentos*
 - URL local y usuario de `seed_dev` con el que entrar.
 
 ## Procedimiento
-1. Ejecuta `ego-browser skill` y sigue su guía (versión instalada).
+1. Ejecuta `ego-browser skill` y usa solo lo que necesitas de su guía: abrir página, iniciar sesión, snapshot y captura.
 2. Si el servidor no está arriba: `uv run python manage.py runserver` en segundo plano. Solo `localhost`; nunca otro host ni sesiones reales del usuario.
 3. Entra con el usuario de `seed_dev` (en la spec 001 todavía no hay login: entra directo), navega a la pantalla y recorre el flujo de la historia (abrir modal, provocar un error de validación, etc.).
 4. Revisa cada criterio visual con el **snapshot de texto**.
