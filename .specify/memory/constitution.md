@@ -76,8 +76,8 @@ Una tarea está terminada solo si: los tests pasan en verde; `ruff format` y `ru
 reportan nada; la cobertura de `apps/authz` es 100 % y la del resto es ≥ 80 %; y la spec y el
 `tasks.md` están actualizados (casillas marcadas, spec corregida si aplica). Una historia con
 interfaz además MUST tener en su `spec.md` una sección "Criterios visuales", pasar la
-verificación del subagente `ui-verifier` (ego-browser contra el boceto, `docs/ARQUITECTURA.md`
-§9.4) sin diferencias abiertas, y dejar sus capturas en `specs/NNN-*/capturas/` para la
+verificación del subagente `ui-verifier` (ego-browser contra su referencia visual: el boceto o, si
+no hay, una pantalla aprobada; `docs/ARQUITECTURA.md` §9.4) sin diferencias abiertas, y dejar sus capturas en `specs/NNN-*/capturas/` para la
 aprobación del usuario en el PR.
 
 ## Flujo de trabajo
@@ -102,8 +102,9 @@ para aclaraciones. Todo plan, revisión y PR MUST verificar el cumplimiento de e
 toda complejidad añadida MUST justificarse en `plan.md`. La guía operativa diaria está en
 `AGENTS.md`.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.2.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
 
 <!-- 1.1.0 (MINOR): art. X agrega la verificación visual a la definición de terminado.
      1.2.0 (MINOR): art. VII prohíbe saltarse hooks y editar las propias restricciones; art. VI y
-     "Flujo de trabajo" remiten a ARQUITECTURA.md y AGENTS.md en lugar de duplicarlos. -->
+     "Flujo de trabajo" remiten a ARQUITECTURA.md y AGENTS.md en lugar de duplicarlos.
+     1.2.1 (PATCH): art. X aclara que las pantallas sin boceto se verifican contra una pantalla aprobada. -->

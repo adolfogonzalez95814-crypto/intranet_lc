@@ -4,7 +4,7 @@ Exportados de Stitch (HTML con Tailwind + captura PNG). Son **referencia visual*
 
 Cada boceto se enlaza desde la `spec.md` de su spec. **Las diferencias de esta lista mandan sobre el boceto.**
 
-Toda spec con boceto incluye en `spec.md` una sección **"Criterios visuales"** (5–10 puntos verificables: posición, jerarquía, colores por token, estados). Cómo se verifican: `docs/ARQUITECTURA.md` §9.4. Si una diferencia con el boceto es intencional, se anota aquí.
+Toda spec con interfaz (con o sin boceto) incluye en `spec.md` una sección **"Criterios visuales"** (5–10 puntos verificables: posición, jerarquía, colores por token, estados). Cómo se verifican: `docs/ARQUITECTURA.md` §9.4. Si una diferencia con el boceto es intencional, se anota aquí.
 
 ## 001-fundacion / layout base (sin boceto propio)
 
@@ -41,6 +41,19 @@ Toda spec con boceto incluye en `spec.md` una sección **"Criterios visuales"** 
 - Tarjeta: **correo** (no "nombre de usuario"), roles, empleado asociado, departamento, sucursal, estado (activa/inactiva), ID.
 - Filtros: búsqueda (correo o nombre del empleado) y rol. Paginación de 12.
 - En `/admin`, el enlace "Ver sitio" regresa a este catálogo.
+
+## Pantallas sin boceto
+
+No inventan estilo: usan `design/tokens.md`, el layout base y el patrón de una pantalla ya aprobada, que su `spec.md` indica como referencia visual (con la ruta de su captura en `specs/NNN-*/capturas/`):
+
+| Tipo de pantalla | Patrón a reutilizar |
+|---|---|
+| Listado con filtros y paginación | Directorio de empleados (005) |
+| Alta o edición | Modal de empleado (005), con errores en línea |
+| Catálogo de solo lectura | Catálogo de usuarios (008) |
+| Detalle | El que defina la 006 ("Ver expediente") cuando exista |
+
+Si una pantalla nueva no encaja en ningún patrón, conviene pedir un boceto antes de especificarla.
 
 ## Descartados
 

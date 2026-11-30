@@ -84,7 +84,7 @@ El flujo por spec (qué modelo en cada fase), los rituales de sesión y las regl
 | **007-temas-temporada** | Modelo `Theme` y temas por fecha configurables en `/admin` | 001 | — |
 | **008-catalogo-usuarios** | Catálogo de cuentas en la intranet, solo lectura, permiso `users.view` (TI); "Nuevo" y "Configurar" llevan a `/admin` | 004, 005 | `008-catalogo-usuarios/usuarios` |
 
-Fuera de v1: vacaciones, tickets, contenidos, IA.
+Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelante) se agrega a esta tabla antes de especificarla.
 
 ---
 
@@ -139,3 +139,4 @@ Fuera de v1: vacaciones, tickets, contenidos, IA.
 20. **2026-11-30 — "Ver expediente":** se define en la spec 006 (documentos, foto, CV, NSS…); sin boceto todavía.
 21. **2026-11-30 — Verificación visual:** tres capas (prevención, tests funcionales, ego-browser por historia) con "Criterios visuales" en cada spec con boceto, subagente `ui-verifier`, `seed_dev` y aprobación del usuario en el PR. Constitución v1.1.0. Sin comparación píxel a píxel.
 22. **2026-11-30 — Limpieza y hooks:** `AGENTS.md` pasa a ser la única guía operativa (flujo, comandos, ODD, tokens, restricciones) y declara la jerarquía de documentos; la constitución (v1.2.0) remite a ella y prohíbe saltarse hooks o editar las propias restricciones; hooks de git para ruff y Conventional Commits; más bloqueos (`pip install`, `docker push`, volúmenes, rutas de Windows).
+23. **2026-11-30 — Specs futuras:** override de la plantilla de spec-kit (`.specify/templates/overrides/spec-template.md`) con secciones obligatorias "Interfaz" (referencia visual + criterios) y "Permisos"; las pantallas sin boceto se construyen y verifican contra una pantalla aprobada; constitución v1.2.1.

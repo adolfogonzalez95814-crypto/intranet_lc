@@ -45,7 +45,8 @@ Ruff no se corre a mano: el hook `pre-commit` formatea y corrige los `.py` al ha
 
 Una sesión por fase; el usuario cambia el modelo del orquestador según la fase.
 
-1. **Opus:** `/speckit.specify` → `/speckit.clarify` → el usuario revisa `spec.md` → commit.
+0. **Spec nueva fuera del plan:** agrégala a `CONTEXTO_PROYECTO.md` §4. Si tiene boceto, colócalo antes en `design/mockups/NNN-nombre/` y agrega su sección en `design/mockups/README.md`.
+1. **Opus:** `/speckit.specify` → `/speckit.clarify` → el usuario revisa `spec.md` (la plantilla exige las secciones "Interfaz" y "Permisos") → commit.
 2. **Opus:** `/speckit.plan` → revisión → commit.
 3. **Sonnet:** `/speckit.tasks` → `/speckit.analyze` → revisión → commit.
 4. **Sonnet:** `/speckit.implement` por fase de `tasks.md`; un commit por tarea. Al cerrar cada historia con interfaz: verificación visual (abajo).
@@ -62,7 +63,7 @@ Va por ODD (sin spec) solo si cumple **todo**: corrige o ajusta algo existente; 
 
 ## Verificación de interfaz
 
-Cada historia con boceto tiene en su `spec.md` una sección **"Criterios visuales"**. Los tests funcionales van primero; al cerrar la historia delega en el subagente **`ui-verifier`** (procedimiento en `.pi/agents/ui-verifier.md`, contexto en `ARQUITECTURA.md` §9.4). Cada diferencia se corrige o se anota como intencional en `design/mockups/README.md`.
+Toda historia con interfaz, **con o sin boceto**, tiene en su `spec.md` una **referencia visual** y **"Criterios visuales"**. Sin boceto, la referencia es una pantalla ya aprobada (su captura en `specs/NNN-*/capturas/`) y se construye solo con `design/tokens.md`, el layout base y sus patrones: nunca se inventa un estilo nuevo. Los tests funcionales van primero; al cerrar la historia delega en el subagente **`ui-verifier`** (procedimiento en `.pi/agents/ui-verifier.md`, contexto en `ARQUITECTURA.md` §9.4). Cada diferencia se corrige o se anota como intencional en `design/mockups/README.md`.
 
 ## Ahorro de tokens
 
