@@ -44,17 +44,17 @@ es la referencia.
 ### VI. Interfaz
 
 MUST NOT haber colores ni fuentes fijos fuera de `static/css/tokens.css` y `static/css/themes/`;
-el estilo propio usa solo `var(--…)`. HTMX sigue `docs/ARQUITECTURA.md` §9.1: un parcial por
-componente en la carpeta de su app, la página completa los incluye con `{% include %}` sin
-duplicar HTML, y una sola vista devuelve el parcial si la petición trae `HX-Request` y la página
-completa si no. `{% if_can %}` solo muestra u oculta; la protección real está en el backend. Los
-bocetos de Stitch (Tailwind) son solo referencia visual; la implementación usa Bootstrap.
+el estilo propio usa solo `var(--…)`. HTMX MUST seguir las convenciones de
+`docs/ARQUITECTURA.md` §9.1. `{% if_can %}` solo muestra u oculta; la protección real está en el
+backend. Los bocetos son solo referencia visual; sus diferencias en `design/mockups/README.md`
+mandan sobre el boceto.
 
 ### VII. Seguridad
 
 El agente MUST NOT leer ni editar `.env*`, MUST NOT tocar `private_media/` ni nada de producción,
 MUST NOT conectarse a la BD de producción y MUST NOT ejecutar `git push`; el push lo hace el
-usuario. Solo el personal de TI tiene `is_staff = True`, y ese campo solo controla el acceso a
+usuario. El agente MUST NOT desactivar ni saltarse los hooks de git (`.githooks/`, sin
+`--no-verify`) ni modificar sus propias restricciones (`.pi/permissions.json`). Solo el personal de TI tiene `is_staff = True`, y ese campo solo controla el acceso a
 la consola de TI (`/admin`).
 
 ### VIII. Auditoría
@@ -74,15 +74,17 @@ spec-kit (`feat(auth): T014 login con correo`) y sin ID si es ODD
 
 Una tarea está terminada solo si: los tests pasan en verde; `ruff format` y `ruff check` no
 reportan nada; la cobertura de `apps/authz` es 100 % y la del resto es ≥ 80 %; y la spec y el
-`tasks.md` están actualizados (casillas marcadas, spec corregida si aplica).
+`tasks.md` están actualizados (casillas marcadas, spec corregida si aplica). Una historia con
+interfaz además MUST tener en su `spec.md` una sección "Criterios visuales", pasar la
+verificación del subagente `ui-verifier` (ego-browser contra el boceto, `docs/ARQUITECTURA.md`
+§9.4) sin diferencias abiertas, y dejar sus capturas en `specs/NNN-*/capturas/` para la
+aprobación del usuario en el PR.
 
-## Flujo de trabajo y calidad
+## Flujo de trabajo
 
-- Funcionalidades: `/speckit.specify` → `/speckit.clarify` → `/speckit.plan` → `/speckit.tasks`
-  → `/speckit.analyze` → `/speckit.implement`.
-- Comandos de verificación: `uv run pytest -q -x --tb=short` y
-  `uv run ruff format . && uv run ruff check --fix .`.
-- Lo que ya está en `specs/` no se duplica en memoria; solo decisiones, problemas y cierres.
+El flujo de spec-kit, los comandos, el procedimiento de ODD, la verificación visual y las reglas
+de ahorro de tokens están en `AGENTS.md` (guía operativa). Lo que ya está en `specs/` no se
+duplica en la memoria de engram.
 
 ## Restricciones adicionales
 
@@ -100,4 +102,8 @@ para aclaraciones. Todo plan, revisión y PR MUST verificar el cumplimiento de e
 toda complejidad añadida MUST justificarse en `plan.md`. La guía operativa diaria está en
 `AGENTS.md`.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.2.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+
+<!-- 1.1.0 (MINOR): art. X agrega la verificación visual a la definición de terminado.
+     1.2.0 (MINOR): art. VII prohíbe saltarse hooks y editar las propias restricciones; art. VI y
+     "Flujo de trabajo" remiten a ARQUITECTURA.md y AGENTS.md en lugar de duplicarlos. -->

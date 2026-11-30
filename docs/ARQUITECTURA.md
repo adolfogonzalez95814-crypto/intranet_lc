@@ -1,6 +1,6 @@
 # Arquitectura — Intranet LC
 
-> Fuente de verdad técnica del proyecto. Los permisos viven en `docs/PERMISOS.md`; las decisiones pendientes y el historial, en `CONTEXTO_PROYECTO.md`.
+> Fuente de verdad técnica del proyecto (rango: debajo de la constitución, al nivel de `docs/PERMISOS.md`; ver `AGENTS.md` § "Documentos y jerarquía").
 > Si el código y este documento difieren, se corrige uno de los dos en el mismo commit.
 
 ---
@@ -71,24 +71,26 @@ intranet/
 ├── .env.example
 ├── Dockerfile                  # imagen de la app (Python 3.13 + Gunicorn)
 ├── compose.dev.yml             # MySQL local para desarrollo
-├── .pi/                        # prompts de spec-kit, permissions.json, perfil de modelos
+├── .pi/                        # prompts de spec-kit, agents/ui-verifier.md, permissions.json, gentle-ai/profile.json
+├── .githooks/                  # pre-commit (ruff) y commit-msg (Conventional Commits)
 ├── .specify/                   # spec-kit (constitución, plantillas, scripts sh)
 ├── .engram/                    # memoria compartida entre equipos (sin prompts)
-├── specs/NNN-nombre/           # spec.md, plan.md, tasks.md, research.md, data-model.md
+├── specs/NNN-nombre/           # spec.md, plan.md, tasks.md, research.md, data-model.md, capturas/
 ├── docs/
 │   ├── ARQUITECTURA.md
 │   └── PERMISOS.md
 ├── design/
-│   ├── tokens.md               # paleta, tipografía, radios (de Stitch)
-│   └── mockups/NNN-spec/       # HTML + PNG de Stitch (referencia visual)
+│   ├── tokens.md               # tokens elegidos (Enterprise Governance) → static/css/tokens.css
+│   ├── sistema-diseno.md       # sistema de diseño completo de Stitch
+│   └── mockups/                # README.md (diferencias que mandan) + NNN-spec/*.png|html
 ├── config/
 │   ├── settings/ base.py dev.py prod.py
 │   └── urls.py  wsgi.py
 ├── apps/
 │   ├── core/          # layout, temas, utilidades, páginas de error
 │   ├── accounts/      # User, login, logout, cambio de contraseña, consola de TI
-│   ├── org/           # Department
-│   ├── employees/     # Employee (expediente, operado por RH)
+│   ├── org/           # Department, Branch (sucursal)
+│   ├── employees/     # Employee (expediente: email = correo de acceso, phone, birth_date, branch)
 │   ├── authz/         # permisos (implementa docs/PERMISOS.md)
 │   ├── audit/         # AuditLog + log_event()
 │   ├── documents/     # documentos electrónicos
@@ -97,6 +99,7 @@ intranet/
 ├── static/
 │   ├── css/  tokens.css  bootstrap-bridge.css  app.css  themes/
 │   ├── js/   htmx.min.js  app.js
+│   ├── fonts/  Inter (woff2) y Material Symbols (sin Google Fonts)
 │   └── img/themes/<tema>/
 ├── private_media/              # fuera de git, sin URL pública
 ├── deploy/
@@ -104,8 +107,9 @@ intranet/
 │   ├── nginx/intranet.conf     # solo si el NAS no tiene proxy inverso
 │   ├── mysql/my.ini.example  create_user.sql
 │   └── backup/
-└── tests/e2e/                  # aceptación visual
 ```
+
+La aceptación visual no vive en `tests/`: la hace `ui-verifier` y sus capturas quedan en `specs/NNN-*/capturas/` (§9.4).
 
 ---
 
@@ -133,11 +137,12 @@ apps/<modulo>/
 | | Consola de TI (`/admin` de Django) | Intranet |
 |---|---|---|
 | Quién | Solo personal de TI (`is_staff = True`) | Todos los empleados |
-| Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, temas, correcciones | Operación diaria: expedientes (RH), documentos, vacaciones, tickets… |
+| Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, sucursales, temas, correcciones | Operación diaria: expedientes (RH), documentos, vacaciones, tickets… |
 | Protección | `is_staff` / `is_superuser` | `authorize()` según `docs/PERMISOS.md` |
 
 - `authorize()` nunca mira `is_superuser`/`is_staff`.
 - Lo que se edita en `/admin` se salta los `services` (solo queda `django_admin_log`): la operación diaria va en la intranet; `/admin` es para configuración y correcciones.
+- **Catálogo de cuentas en la intranet** (spec 008): vista de solo lectura con el permiso `users.view` (solo TI). "Nuevo usuario" y "Configurar" son enlaces a las páginas de `/admin`; `admin.site.site_url` apunta de regreso al catálogo.
 - Opcional: restringir `/admin` a la subred de TI.
 
 ---
@@ -150,7 +155,7 @@ Ejemplo: asignar un ticket desde un botón HTMX.
 Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Request)
  → proxy (NAS/Nginx) → Gunicorn → Django
  → Middleware: Security → Session (MySQL) → CSRF → Authentication (rechaza inactivos)
-   → LoginRequired → ForcePasswordChange → authz.PermissionsMiddleware (request.user.perms)
+   → LoginRequired → authz.PermissionsMiddleware (request.user.perms)
  → urls → views.assign_ticket
  → @require_perm("tickets.assign")               # verificación general → 403 + auditoría si falla
  → form valida
@@ -169,18 +174,20 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 ## 7. Autenticación y cuentas
 
 - Se entra con el **correo corporativo** como identificador (no se verifica ni se envía nada). Sin Active Directory.
-- `AUTH_USER_MODEL = "accounts.User"` desde el día 1 (`username = None`, `USERNAME_FIELD = "email"`, `must_change_password`).
-- Vistas nativas de Django: `LoginView`, `LogoutView` (solo POST), `PasswordChangeView`. `LoginRequiredMiddleware`: todo es privado por defecto.
-- `ForcePasswordChangeMiddleware`: con `must_change_password = True` solo se permite cambiar contraseña o salir.
+- `AUTH_USER_MODEL = "accounts.User"` desde el día 1 (`username = None`, `USERNAME_FIELD = "email"`).
+- Vistas nativas de Django: `LoginView`, `LogoutView` (solo POST), `PasswordChangeView`. `LoginRequiredMiddleware`: todo es privado por defecto; las únicas vistas públicas son el login y el endpoint de salud del contenedor (`login_not_required`).
+- **Sin cambio obligatorio de contraseña** (decisión del usuario, 2026-11-30): la contraseña inicial sigue válida. El empleado puede cambiarla cuando quiera con `PasswordChangeView`. Costo asumido: TI conoce la contraseña inicial, así que la auditoría no prueba por sí sola quién actuó.
 - Sesión de 9 horas, expira al cerrar el navegador; cookies `Secure` en producción.
 - **Descartado** (intranet detrás de WatchGuard): bloqueo por intentos, "recordarme", Argon2, servicio de login propio.
 
 **Consola de TI** (`apps/accounts/admin.py`):
-- Alta sin contraseña: se genera una temporal (`secrets.token_urlsafe(9)`), se muestra una sola vez, se asigna el rol `Empleado`.
-- Acción "Restablecer contraseña": nueva temporal + cambio obligatorio + `log_event("users.reset_password")`.
-- El inline de roles no permite editar los propios roles (regla B2).
+- Alta sin contraseña (spec 002): se genera una contraseña inicial (`secrets.token_urlsafe(9)`) y se muestra una sola vez. Desde la spec 004 además se asigna el rol `Empleado` automáticamente.
+- Acción "Restablecer contraseña" (spec 002): genera una contraseña nueva, la muestra una sola vez y registra `log_event("users.reset_password")` (`apps/audit` nace en la 002).
+- El inline de roles (spec 004) no permite editar los propios roles (regla B2).
 
-**Flujo de alta:** RH crea el expediente → pide la cuenta a TI → TI la crea en `/admin` → RH vincula la cuenta al expediente → el empleado entra con la temporal y la cambia. Baja: RH da de baja el expediente y la cuenta vinculada se desactiva.
+**Correo único:** el correo empresarial del expediente es el mismo con el que se entra. Propuesta (a confirmar en `/speckit.clarify` de la spec 003): al crear la cuenta se vincula sola al expediente con ese correo, y cambiar el correo del expediente actualiza el de la cuenta.
+
+**Flujo de alta:** RH crea el expediente (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con ese correo → la cuenta queda vinculada al expediente → el empleado entra con la contraseña inicial (puede cambiarla si quiere). Baja: RH da de baja el expediente; propuesta (pendiente P14): la cuenta vinculada se desactiva en la misma operación.
 
 ---
 
@@ -222,7 +229,16 @@ static/img/themes/<slug>/        # fondo, logo…
 
 ### 9.3 Bocetos
 
-Stitch exporta HTML con Tailwind; aquí se usa Bootstrap. Los bocetos de `design/mockups/` son **referencia visual, no código a copiar**.
+- Sistema de diseño: **Enterprise Governance** (`design/sistema-diseno.md`); tokens en `design/tokens.md`.
+- Stitch exporta HTML con Tailwind; aquí se usa Bootstrap. Los bocetos de `design/mockups/` son **referencia visual, no código a copiar**.
+- `design/mockups/README.md` lista las diferencias de cada boceto; **mandan sobre el boceto**.
+- Inter y Material Symbols se sirven desde `static/fonts/`; ningún recurso se carga de internet.
+
+### 9.4 Verificación visual
+
+Tres capas: (1) prevención — tokens únicos, test de colores fijos, README de bocetos; (2) tests funcionales con el cliente de pruebas de Django en cada tarea; (3) al cerrar cada historia con boceto, el subagente `ui-verifier` (`.pi/agents/ui-verifier.md`) usa **ego-browser** contra el servidor de desarrollo: entra con un usuario de `seed_dev`, revisa los "Criterios visuales" de la spec con el snapshot de texto y compara una captura a 1920×1080 con el `.png` del boceto. Las capturas quedan en `specs/NNN-*/capturas/` y el usuario las aprueba en el PR. No hay comparación píxel a píxel (se reconsidera solo si las pantallas empiezan a desviarse).
+
+`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios (empleado, jefe, RH, TI) con contraseñas solo de desarrollo y datos de ejemplo; **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003 expedientes, 004 roles).
 
 ---
 
@@ -231,6 +247,167 @@ Stitch exporta HTML con Tailwind; aquí se usa Bootstrap. Los bocetos de `design
 1. Construir la imagen de la app (`Dockerfile`) y probarla en local con Docker Desktop.
 2. Subir el código o la imagen al NAS y actualizar el proyecto en Container Manager (`deploy/compose.yml`).
 3. Dentro del contenedor: `migrate`, `collectstatic`, `sync_permissions`.
-4. Verificar login y una descarga de documento.
+4. Verificar el login y las pantallas incluidas en la versión desplegada.
 
 Los secretos de producción viven solo en el `.env` del NAS. El agente nunca toca producción.
+
+---
+
+## 11. Código de referencia
+
+Puntos de partida acordados para las specs. La spec y sus tests mandan: si al implementar algo cambia, se actualiza aquí en el mismo commit. Los permisos (`loader`, middleware, `authorize`) están en `docs/PERMISOS.md` §9.
+
+### 11.1 Cuenta (`apps/accounts`, spec 001 el modelo; 002 las vistas)
+
+```python
+# models.py
+from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.db import models
+
+class UserManager(BaseUserManager):
+    use_in_migrations = True
+    def create_user(self, email, password=None, **extra):
+        user = self.model(email=email, **extra)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+    def create_superuser(self, email, password, **extra):
+        return self.create_user(email, password, is_staff=True, is_superuser=True, **extra)
+
+class User(AbstractUser):
+    username = None                          # se entra con el correo
+    email = models.EmailField("correo", unique=True)
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = []
+    objects = UserManager()
+    class Meta:
+        db_table = "users"
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+```
+
+```python
+# forms.py — el campo se llama "username" en Django, pero recibe el correo
+from django.contrib.auth.forms import AuthenticationForm
+class LoginForm(AuthenticationForm):
+    def clean_username(self):
+        return self.cleaned_data["username"].strip().lower()
+
+# urls.py
+app_name = "accounts"
+urlpatterns = [
+    path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html",
+         authentication_form=LoginForm, redirect_authenticated_user=True), name="login"),
+    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("contrasena/", auth_views.PasswordChangeView.as_view(
+         template_name="accounts/password_change.html",
+         success_url=reverse_lazy("core:home")), name="password_change"),   # voluntario
+]
+```
+
+```python
+# config/settings/base.py (extracto)
+AUTH_USER_MODEL = "accounts.User"           # spec 001: antes de la primera migración
+MIDDLEWARE = [
+    # ... los de Django por defecto ...
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",   # spec 002
+    "apps.authz.middleware.PermissionsMiddleware",              # spec 004
+]
+LOGIN_URL = "accounts:login"
+LOGIN_REDIRECT_URL = "core:home"
+LOGOUT_REDIRECT_URL = "accounts:login"
+SESSION_ENGINE = "django.contrib.sessions.backends.db"
+SESSION_COOKIE_AGE = 60 * 60 * 9
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+# prod: SESSION_COOKIE_SECURE = True, CSRF_COOKIE_SECURE = True
+```
+
+Plantilla de login: input `name="username" type="email"` con etiqueta "Correo electrónico", `{% csrf_token %}`, `next` oculto, error genérico "Correo o contraseña incorrectos".
+
+### 11.2 Organización y expediente (`apps/org`, `apps/employees`, spec 003)
+
+```python
+# apps/org/models.py
+class Department(models.Model):
+    name = models.CharField("nombre", max_length=100, unique=True)
+    receives_tickets = models.BooleanField(default=False)
+    class Meta:
+        db_table = "departments"
+
+class Branch(models.Model):                  # sucursal: solo filtra, no da permisos
+    name = models.CharField("nombre", max_length=100, unique=True)
+    is_active = models.BooleanField(default=True)
+    class Meta:
+        db_table = "branches"
+
+# apps/employees/models.py
+class Employee(models.Model):
+    user = models.OneToOneField("accounts.User", null=True, blank=True,
+                                on_delete=models.SET_NULL, related_name="employee")
+    employee_number = models.CharField("número de empleado", max_length=20, unique=True)
+    first_name = models.CharField("nombre", max_length=100)
+    last_name = models.CharField("apellidos", max_length=100)
+    email = models.EmailField("correo empresarial", unique=True)    # = correo de acceso
+    phone = models.CharField("teléfono empresarial", max_length=30)
+    birth_date = models.DateField("fecha de nacimiento")            # dato personal (P5, P11)
+    position = models.CharField("puesto", max_length=100)
+    department = models.ForeignKey("org.Department", null=True, on_delete=models.PROTECT)
+    branch = models.ForeignKey("org.Branch", null=True, on_delete=models.PROTECT)
+    manager = models.ForeignKey("self", null=True, blank=True,
+                                on_delete=models.SET_NULL, related_name="subordinates")
+    hire_date = models.DateField("fecha de ingreso")
+    is_active = models.BooleanField(default=True)
+    class Meta:
+        db_table = "employees"
+```
+
+### 11.3 Rol TI con todo el catálogo (`apps/authz`, spec 004)
+
+```python
+# management/commands/sync_permissions.py
+@transaction.atomic
+def handle(self, *args, **opts):
+    ti, _ = Role.objects.get_or_create(name="TI", defaults={"is_system": True})
+    for code, scopes in PERMISSIONS.items():          # scopes ordenados de menor a mayor
+        perm, _ = Permission.objects.update_or_create(code=code)
+        RolePermission.objects.update_or_create(role=ti, permission=perm,
+                                                defaults={"scope": scopes[-1]})
+    Permission.objects.exclude(code__in=PERMISSIONS).delete()   # catálogo cerrado
+```
+
+### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 007)
+
+```css
+/* static/css/bootstrap-bridge.css — conecta tokens.css con Bootstrap (una sola vez) */
+:root {
+  --bs-primary: var(--color-primary);
+  --bs-body-bg: var(--color-bg);
+  --bs-body-color: var(--color-text);
+  --bs-border-color: var(--color-border);
+  --bs-border-radius: var(--radius);
+  --bs-body-font-family: var(--font-base);
+}
+.btn-primary { --bs-btn-bg: var(--color-primary); --bs-btn-border-color: var(--color-primary);
+               --bs-btn-hover-bg: var(--color-primary-hover); }
+
+/* static/css/themes/navidad.css — un tema solo sobrescribe lo que cambia */
+[data-theme="navidad"] { --color-primary: #b91c1c; --bg-image: url("../../img/themes/navidad/fondo.webp"); }
+```
+
+```python
+# apps/core/models.py (spec 007)
+class Theme(models.Model):
+    slug = models.SlugField(unique=True)          # debe existir static/css/themes/<slug>.css
+    name = models.CharField(max_length=80)
+    starts_on = models.DateField(null=True, blank=True)
+    ends_on = models.DateField(null=True, blank=True)
+    forced = models.BooleanField(default=False)   # activar ya, ignorando fechas
+
+# apps/core/context_processors.py
+def theme(request):
+    today = timezone.localdate()
+    t = (Theme.objects.filter(forced=True).first()
+         or Theme.objects.filter(starts_on__lte=today, ends_on__gte=today).first())
+    return {"theme_slug": t.slug if t else None}
+```

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Formatea y corrige con ruff los .py preparados para commit y los vuelve a agregar.
+# Así el agente no gasta turnos en errores de formato. No correr con --no-verify.
+set -e
+files=$(git diff --cached --name-only --diff-filter=ACM -- '*.py')
+[ -z "$files" ] && exit 0
+[ -f pyproject.toml ] || exit 0            # antes de la spec 001 no hay proyecto Python
+command -v uv >/dev/null 2>&1 || { echo "pre-commit: falta uv"; exit 1; }
+uv run ruff --version >/dev/null 2>&1 || { echo "pre-commit: ruff aún no está en el proyecto; se omite el formateo"; exit 0; }
+uv run ruff format $files
+uv run ruff check --fix $files || { echo "pre-commit: ruff encontró errores que no puede corregir solo"; exit 1; }
+git add $files

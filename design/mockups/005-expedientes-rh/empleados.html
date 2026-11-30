@@ -1,0 +1,952 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><meta content="web_dashboard" name="shell-type"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode: "class", theme: {extend: {colors: {"surface-container-low": "#f5f2fe", "on-primary-fixed-variant": "#2a30bd", primary: "#01007c", "on-background": "#1b1b23", secondary: "#565a90", "inverse-on-surface": "#f2effb", "primary-fixed": "#e0e0ff", "on-error-container": "#93000a", "surface-variant": "#e3e1ed", "outline-variant": "#c6c5d7", error: "#ba1a1a", "on-primary-fixed": "#01006e", "surface-dim": "#dbd8e4", "inverse-primary": "#bfc2ff", "surface-container-high": "#e9e7f2", surface: "#fbf8ff", "on-tertiary": "#ffffff", "on-primary": "#ffffff", "on-surface-variant": "#454554", "on-secondary-container": "#484c82", "on-tertiary-fixed-variant": "#891d0d", "primary-fixed-dim": "#bfc2ff", "on-secondary-fixed-variant": "#3e4277", tertiary: "#480400", "secondary-fixed": "#e0e0ff", "on-tertiary-fixed": "#3f0300", "surface-container-highest": "#e3e1ed", "surface-container": "#efecf8", "on-secondary": "#ffffff", "tertiary-fixed": "#ffdad4", "inverse-surface": "#303038", "secondary-fixed-dim": "#bfc2ff", "surface-container-lowest": "#ffffff", "on-secondary-fixed": "#121549", background: "#fbf8ff", "tertiary-container": "#700900", "surface-tint": "#454cd5", "tertiary-fixed-dim": "#ffb4a6", "primary-container": "#1114ad", "error-container": "#ffdad6", outline: "#767686", "on-error": "#ffffff", "on-surface": "#1b1b23", "surface-bright": "#fbf8ff", "on-primary-container": "#8e95ff", "secondary-container": "#bcbffd", "on-tertiary-container": "#ff735b"}, borderRadius: {DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px"}, spacing: {"space-md": "1rem", "space-xs": "0.25rem", "margin-mobile": "1rem", "space-lg": "1.5rem", "space-xl": "2rem", gutter: "1.5rem", "space-sm": "0.5rem", margin: "2rem", "gutter-mobile": "0.75rem"}, fontFamily: {"headline-lg-mobile": ["Inter"], "body-md": ["Inter"], "headline-sm": ["Inter"], "headline-lg": ["Inter"], "body-lg": ["Inter"], "label-lg": ["Inter"], "label-sm": ["Inter"], "headline-md": ["Inter"], "body-sm": ["Inter"], "label-md": ["Inter"], "display-lg": ["Inter"], headline: ["Inter"], display: ["Inter"], body: ["Inter"], label: ["Inter"]}, fontSize: {"headline-lg-mobile": ["22px", {lineHeight: "28px", letterSpacing: "-0.01em", fontWeight: "600"}], "body-md": ["14px", {lineHeight: "20px", fontWeight: "400"}], "headline-sm": ["16px", {lineHeight: "24px", fontWeight: "600"}], "headline-lg": ["28px", {lineHeight: "36px", letterSpacing: "-0.015em", fontWeight: "600"}], "body-lg": ["16px", {lineHeight: "24px", fontWeight: "400"}], "label-lg": ["14px", {lineHeight: "20px", fontWeight: "500"}], "label-sm": ["11px", {lineHeight: "14px", letterSpacing: "0.02em", fontWeight: "600"}], "headline-md": ["20px", {lineHeight: "28px", letterSpacing: "-0.01em", fontWeight: "600"}], "body-sm": ["12px", {lineHeight: "16px", fontWeight: "400"}], "label-md": ["12px", {lineHeight: "16px", fontWeight: "500"}], "display-lg": ["36px", {lineHeight: "44px", letterSpacing: "-0.02em", fontWeight: "700"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased" style="width: 1920px; min-width: 1920px; min-height: 1080px; margin: 0px auto; overflow-x: hidden;"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="bg-gradient-to-br from-primary via-primary-container to-tertiary p-space-lg text-on-primary flex flex-col items-center text-center relative overflow-hidden" style="background: linear-gradient(135deg, rgb(5, 23, 79) 0%, rgb(11, 34, 107) 60%, rgb(2, 12, 46) 100%);"><div class="absolute -right-6 -bottom-6 w-24 h-24 bg-white/10 rounded-full blur-xl pointer-events-none"></div><div class="p-0.5 rounded-full bg-white/20 mb-space-sm shadow-sm"><div class="w-16 h-16 rounded-full bg-white/20 text-white flex items-center justify-center"><span class="material-symbols-outlined text-[36px]">person</span></div></div><span class="font-headline-sm text-headline-sm text-on-primary">Nombre de Usuario</span><span class="font-label-sm text-label-sm text-on-primary-container opacity-90 mt-0.5">Rol en el Sistema</span></div><nav class="flex-1 px-space-sm py-space-md space-y-1 overflow-y-auto" data-active-classes="bg-primary-container text-on-primary-container font-label-lg rounded-xl"><a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="dashboard" href="#"><span class="material-symbols-outlined text-[20px]">dashboard</span><span>Nombre del módulo</span></a><a aria-current="page" class="flex items-center gap-space-sm px-space-md py-2.5 transition-colors bg-primary-container text-on-primary-container font-label-lg rounded-xl" data-path="empleados-y-usuarios" href="#" style="background-color: rgb(5, 23, 79); color: rgb(255, 255, 255);"><span class="material-symbols-outlined text-[20px]">badge</span><span>Nombre del módulo actual</span></a><a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="sucursales" href="#"><span class="material-symbols-outlined text-[20px]">store</span><span>Nombre del módulo</span></a><a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="departamentos" href="#"><span class="material-symbols-outlined text-[20px]">corporate_fare</span><span>Nombre del módulo</span></a><a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="reportes" href="#"><span class="material-symbols-outlined text-[20px]">analytics</span><span>Nombre del módulo</span></a><a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="configuracion-de-sistema" href="#"><span class="material-symbols-outlined text-[20px]">settings</span><span>Nombre del módulo</span></a></nav><div class="p-space-sm bg-surface-container-lowest pb-6"><a class="flex items-center gap-space-sm px-space-md py-2.5 rounded-xl font-label-lg text-label-lg text-error hover:bg-error-container hover:text-on-error-container transition-colors" data-path="login" href="#"><span class="material-symbols-outlined text-[20px]">logout</span><span>Cerrar Sesión</span></a></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-lg bg-primary text-on-primary" style="width: calc(1920px - 16rem); max-width: calc(1920px - 16rem); background-color: rgb(5, 23, 79);"><div class="flex items-center gap-space-sm"><div class="w-10 h-10 rounded-xl bg-surface-container-lowest/15 backdrop-blur-sm ring-1 ring-white/20 flex items-center justify-center text-white shadow-sm"><span class="material-symbols-outlined text-[24px]">corporate_fare</span></div><span class="font-headline-sm text-headline-sm text-white font-bold tracking-tight">Nombre de la Empresa</span></div></header><main class="relative pt-16 w-full min-h-screen bg-surface px-margin py-margin" style="min-height: 1080px; width: calc(1920px - 16rem);"><div class="flex flex-col w-full">
+<!-- Interactive Navigation Drawer Overlay -->
+<div class="fixed inset-0 z-50 pointer-events-none transition-all duration-300 ease-in-out opacity-0" id="sidebar-drawer">
+<div class="absolute inset-0 bg-on-surface/40 backdrop-blur-sm cursor-pointer transition-opacity" id="drawer-backdrop"></div>
+<div class="absolute left-0 top-0 bottom-0 w-80 bg-surface-container-lowest shadow-2xl flex flex-col transform -translate-x-full transition-transform duration-300 ease-in-out pointer-events-auto" id="drawer-panel">
+<!-- Drawer Header with Gradient & Executive Profile -->
+<div class="relative bg-gradient-to-br from-primary via-primary-container to-tertiary p-space-lg text-on-primary overflow-hidden flex flex-col">
+<div class="absolute -right-8 -bottom-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-center justify-between mb-space-md relative z-10">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-white text-[24px]">shield_person</span>
+<span class="font-headline-sm text-headline-sm text-white tracking-wide uppercase">TalentPulse Hub</span>
+</div>
+<button class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors" id="btn-close-drawer" type="button">
+<span class="material-symbols-outlined text-[22px]">close</span>
+</button>
+</div>
+<div class="flex items-center gap-space-md relative z-10"><div class="relative"><div class="w-14 h-14 rounded-full bg-white/25 text-white flex items-center justify-center shadow-md ring-2 ring-white/30"><span class="material-symbols-outlined text-[30px]">person</span></div></div><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-white truncate">Nombre de Usuario</span><span class="font-label-sm text-label-sm text-on-primary-container truncate font-medium">Rol en el Sistema</span><span class="font-body-sm text-body-sm text-white/75 truncate text-[11px]">correo.usuario@empresa.com</span></div></div>
+</div>
+<!-- Drawer Navigation Menu -->
+<div class="flex-1 overflow-y-auto px-space-md py-space-lg space-y-1.5">
+<a class="flex items-center gap-space-md px-space-md py-3 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[22px] text-secondary">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="flex items-center justify-between px-space-md py-3 rounded-xl font-label-lg text-label-lg bg-surface-container-low text-primary font-semibold transition-colors" href="#">
+<div class="flex items-center gap-space-md"><div class="relative"><div class="w-14 h-14 rounded-full bg-white/25 text-white flex items-center justify-center shadow-md ring-2 ring-white/30"><span class="material-symbols-outlined text-[30px]">person</span></div></div><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-white truncate">Nombre de Usuario</span><span class="font-label-sm text-label-sm text-on-primary-container truncate font-medium">Rol en el Sistema</span><span class="font-body-sm text-body-sm text-white/75 truncate text-[11px]">correo.usuario@empresa.com</span></div></div>
+<span class="font-label-sm text-label-sm bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">Activo</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-3 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[22px] text-secondary">store</span>
+<span>Sucursales</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-3 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[22px] text-secondary">corporate_fare</span>
+<span>Departamentos</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-3 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[22px] text-secondary">analytics</span>
+<span>Reportes &amp; Analítica</span>
+</a>
+<a class="flex items-center gap-space-md px-space-md py-3 rounded-xl font-label-lg text-label-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" href="#">
+<span class="material-symbols-outlined text-[22px] text-secondary">settings</span>
+<span>Configuración de Sistema</span>
+</a>
+</div>
+<!-- Drawer Footer -->
+<div class="p-space-md bg-surface-container-low/60">
+<a class="flex items-center gap-space-md px-space-md py-3 rounded-xl font-label-lg text-label-lg text-error hover:bg-error-container/60 hover:text-on-error-container transition-colors" href="#">
+<span class="material-symbols-outlined text-[22px]">logout</span>
+<span class="font-semibold">Cerrar Sesión</span>
+</a>
+</div>
+</div>
+</div>
+<!-- Page Header Context Bar -->
+<!-- 1. FULL WIDTH MASTER SWITCH TOGGLE -->
+<div class="w-full bg-surface-container-high/60 p-1.5 rounded-2xl mb-space-lg shadow-inner mt-space-lg">
+<div class="grid grid-cols-2 gap-2 w-full">
+<!-- Tab 1: Empleados -->
+<button class="group relative flex items-center justify-center gap-space-md py-3.5 px-space-lg rounded-xl transition-all duration-200 bg-surface-container-lowest text-primary shadow-[0_4px_16px_rgba(0,0,0,0.06)] font-headline-sm text-headline-sm" id="tab-employees" type="button" style="color: rgb(5, 23, 79);">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[22px] text-primary transition-transform group-hover:scale-110">badge</span>
+<span>Directorio de Empleados</span>
+</div>
+<span class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-semibold tracking-wide" id="badge-employees-count" style="background-color: rgb(232, 236, 248); color: rgb(5, 23, 79);">142 empleados</span>
+</button>
+<!-- Tab 2: Usuarios -->
+<button class="group relative flex items-center justify-center gap-space-md py-3.5 px-space-lg rounded-xl transition-all duration-200 text-secondary hover:text-on-surface hover:bg-surface-container font-headline-sm text-headline-sm" id="tab-users" type="button">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[22px] text-secondary group-hover:text-on-surface transition-transform group-hover:scale-110">manage_accounts</span>
+<span>Cuentas de Usuarios de Sistema</span>
+</div>
+<span class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-surface-container-highest text-secondary font-semibold tracking-wide" id="badge-users-count">48 usuarios</span>
+</button>
+</div>
+</div>
+<!-- 2. MODERN RESPONSIVE FILTER BAR -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-md mb-space-lg shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
+<div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-md">
+<!-- Search and Dropdowns -->
+<div class="flex-1 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-space-sm items-center">
+<!-- Search Input -->
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">search</span>
+<input class="w-full h-11 pl-11 pr-10 bg-surface rounded-xl font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary shadow-sm transition-all" id="filter-search-input" placeholder="Buscar por nombre, cargo o correo..." type="text">
+<button class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface" id="btn-clear-search" type="button">
+<span class="material-symbols-outlined text-[18px]">cancel</span>
+</button>
+</div>
+<!-- Branch Selector -->
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">storefront</span>
+<select class="w-full h-11 pl-11 pr-9 bg-surface rounded-xl font-body-sm text-body-sm text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary shadow-sm appearance-none cursor-pointer transition-all" id="filter-branch">
+<option value="">Todas las sucursales</option>
+<option value="madrid">Sede Central - Madrid</option>
+<option value="barcelona">Centro Operativo - Barcelona</option>
+<option value="bilbao">Hub Norte - Bilbao</option>
+<option value="valencia">Sucursal Valencia</option>
+<option value="cdmx">Sede México CDMX</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">expand_more</span>
+</div>
+<!-- Department Selector -->
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">domain</span>
+<select class="w-full h-11 pl-11 pr-9 bg-surface rounded-xl font-body-sm text-body-sm text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary shadow-sm appearance-none cursor-pointer transition-all" id="filter-dept">
+<option value="">Todos los departamentos</option>
+<option value="ti">Ingeniería &amp; TI</option>
+<option value="rrhh">Recursos Humanos</option>
+<option value="finanzas">Finanzas &amp; Contabilidad</option>
+<option value="operaciones">Operaciones</option>
+<option value="marketing">Ventas &amp; Marketing</option>
+<option value="legal">Legal &amp; Compliance</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">expand_more</span>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-space-sm justify-end">
+<button class="h-11 px-4 rounded-xl font-label-md text-label-md text-secondary hover:text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-2" id="btn-reset-filters" type="button">
+<span class="material-symbols-outlined text-[18px]">filter_alt_off</span>
+<span>Limpiar filtros</span>
+</button>
+<button class="h-11 px-5 rounded-xl font-label-lg text-label-lg bg-primary-container text-on-primary hover:bg-primary transition-all duration-150 shadow-sm flex items-center gap-2 focus:ring-2 focus:ring-inverse-primary" id="btn-create-record" type="button" style="background-color: rgb(5, 23, 79); color: rgb(255, 255, 255);">
+<span class="material-symbols-outlined text-[20px]">person_add</span>
+<span id="btn-create-label">+ Nuevo Empleado</span>
+</button>
+</div>
+</div>
+</div>
+<!-- 3. VIEW 1: DIRECTORY OF EMPLOYEES GRID -->
+<div class="w-full transition-opacity duration-200" id="view-employees">
+<div class="flex items-center justify-between mb-space-md">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface">Colaboradores Activos</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container px-2 py-0.5 rounded-full">Mostrando 12 de 142</span>
+</div>
+<div class="flex items-center gap-2 text-secondary font-label-sm text-label-sm">
+<span>Ordenar por:</span>
+<span class="font-semibold text-primary cursor-pointer hover:underline">Nombre (A-Z)</span>
+</div>
+</div>
+<!-- Cards Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-gutter"><!-- Employee Card 1 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Opciones de empleado" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full flex items-center justify-center shadow-sm ring-2 ring-surface-container" style="background-color: #e8ecf8; color: #05174f;"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="inline-block mt-1 font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-medium" style="background-color: #e8ecf8; color: #05174f;">Puesto del empleado</span>
+</div>
+</div>
+<div class="space-y-2.5 pt-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA (00 años)</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<a class="hover:text-primary truncate" href="mailto:correo@empresa.com">correo@empresa.com</a>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">corporate_fare</span>
+<span class="font-medium text-on-surface">Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">ID: EMP-0000</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" style="color: #05174f;" type="button">
+<span>Ver expediente</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Employee Card 2 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full flex items-center justify-center shadow-sm ring-2 ring-surface-container" style="background-color: #e8ecf8; color: #05174f;"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="inline-block mt-1 font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-medium" style="background-color: #e8ecf8; color: #05174f;">Puesto del empleado</span>
+</div>
+</div>
+<div class="space-y-2.5 pt-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA (00 años)</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<a class="hover:text-primary truncate" href="mailto:correo@empresa.com">correo@empresa.com</a>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">corporate_fare</span>
+<span class="font-medium text-on-surface">Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">ID: EMP-0000</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" style="color: #05174f;" type="button">
+<span>Ver expediente</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Employee Card 3 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full flex items-center justify-center shadow-sm ring-2 ring-surface-container" style="background-color: #e8ecf8; color: #05174f;"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="inline-block mt-1 font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-medium" style="background-color: #e8ecf8; color: #05174f;">Puesto del empleado</span>
+</div>
+</div>
+<div class="space-y-2.5 pt-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA (00 años)</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<a class="hover:text-primary truncate" href="mailto:correo@empresa.com">correo@empresa.com</a>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">corporate_fare</span>
+<span class="font-medium text-on-surface">Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">ID: EMP-0000</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" style="color: #05174f;" type="button">
+<span>Ver expediente</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Employee Card 4 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full flex items-center justify-center shadow-sm ring-2 ring-surface-container" style="background-color: #e8ecf8; color: #05174f;"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="inline-block mt-1 font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-medium" style="background-color: #e8ecf8; color: #05174f;">Puesto del empleado</span>
+</div>
+</div>
+<div class="space-y-2.5 pt-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA (00 años)</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<a class="hover:text-primary truncate" href="mailto:correo@empresa.com">correo@empresa.com</a>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">corporate_fare</span>
+<span class="font-medium text-on-surface">Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">ID: EMP-0000</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" style="color: #05174f;" type="button">
+<span>Ver expediente</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Employee Card 5 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full flex items-center justify-center shadow-sm ring-2 ring-surface-container" style="background-color: #e8ecf8; color: #05174f;"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="inline-block mt-1 font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-medium" style="background-color: #e8ecf8; color: #05174f;">Puesto del empleado</span>
+</div>
+</div>
+<div class="space-y-2.5 pt-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA (00 años)</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<a class="hover:text-primary truncate" href="mailto:correo@empresa.com">correo@empresa.com</a>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">corporate_fare</span>
+<span class="font-medium text-on-surface">Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">ID: EMP-0000</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" style="color: #05174f;" type="button">
+<span>Ver expediente</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Employee Card 6 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full flex items-center justify-center shadow-sm ring-2 ring-surface-container" style="background-color: #e8ecf8; color: #05174f;"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="inline-block mt-1 font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-medium" style="background-color: #e8ecf8; color: #05174f;">Puesto del empleado</span>
+</div>
+</div>
+<div class="space-y-2.5 pt-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA (00 años)</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<a class="hover:text-primary truncate" href="mailto:correo@empresa.com">correo@empresa.com</a>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">corporate_fare</span>
+<span class="font-medium text-on-surface">Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">ID: EMP-0000</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" style="color: #05174f;" type="button">
+<span>Ver expediente</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Employee Card 7 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Opciones de empleado" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full flex items-center justify-center shadow-sm ring-2 ring-surface-container" style="background-color: #e8ecf8; color: #05174f;"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="inline-block mt-1 font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-medium" style="background-color: #e8ecf8; color: #05174f;">Puesto del empleado</span>
+</div>
+</div>
+<div class="space-y-2.5 pt-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA (00 años)</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<a class="hover:text-primary truncate" href="mailto:correo@empresa.com">correo@empresa.com</a>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">corporate_fare</span>
+<span class="font-medium text-on-surface">Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">ID: EMP-0000</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" style="color: #05174f;" type="button">
+<span>Ver expediente</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Employee Card 8 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Opciones de empleado" type="button">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full flex items-center justify-center shadow-sm ring-2 ring-surface-container" style="background-color: #e8ecf8; color: #05174f;"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="inline-block mt-1 font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-medium" style="background-color: #e8ecf8; color: #05174f;">Puesto del empleado</span>
+</div>
+</div>
+<div class="space-y-2.5 pt-space-xs text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA (00 años)</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<a class="hover:text-primary truncate" href="mailto:correo@empresa.com">correo@empresa.com</a>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">corporate_fare</span>
+<span class="font-medium text-on-surface">Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">ID: EMP-0000</span>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container font-label-md text-label-md font-semibold transition-colors flex items-center gap-1.5" style="color: #05174f;" type="button">
+<span>Ver expediente</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div></div>
+<div class="mt-space-lg bg-surface-container-lowest rounded-2xl p-space-md shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row items-center justify-between gap-space-md relative"><div class="flex flex-wrap items-center gap-space-md text-secondary font-body-sm text-body-sm"><div class="flex items-center gap-2"><span>Mostrar:</span><div class="relative"><select class="h-9 pl-3 pr-8 bg-surface rounded-lg text-on-surface font-label-md text-label-md appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary shadow-sm transition-all"><option value="6">6</option><option selected="" value="12">12</option><option value="24">24</option><option value="48">48</option></select><span class="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[18px]">expand_more</span></div></div></div><div class="sm:absolute sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1.5 justify-center"><button class="h-9 px-3 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center gap-1 disabled:opacity-50 cursor-pointer" disabled="" type="button"><span class="material-symbols-outlined text-[18px]">chevron_left</span><span>Anterior</span></button><div class="flex items-center gap-1"><button class="w-9 h-9 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold shadow-sm flex items-center justify-center transition-colors" type="button" style="background-color: rgb(5, 23, 79); color: rgb(255, 255, 255);">1</button><button class="w-9 h-9 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center justify-center" type="button">2</button><button class="w-9 h-9 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center justify-center" type="button">3</button><span class="w-7 h-9 text-outline flex items-center justify-center font-medium text-[14px]">...</span><button class="w-9 h-9 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center justify-center" type="button">24</button></div><button class="h-9 px-3 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center gap-1 cursor-pointer" type="button"><span>Siguiente</span><span class="material-symbols-outlined text-[18px]">chevron_right</span></button></div></div></div>
+<!-- 4. VIEW 2: SYSTEM USER ACCOUNTS GRID (Initially hidden via switch) -->
+<div class="w-full hidden opacity-0 transition-opacity duration-200" id="view-users">
+<div class="flex items-center justify-between mb-space-md">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface">Cuentas con Acceso al Sistema</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container px-2 py-0.5 rounded-full">Mostrando 4 de 48</span>
+</div>
+<div class="flex items-center gap-2 text-secondary font-label-sm text-label-sm">
+<span>Filtro de seguridad:</span>
+<span class="font-semibold text-tertiary flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-tertiary"></span> Todas las sesiones activas</span>
+</div>
+</div>
+<!-- Cards Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter"><!-- User Card 1 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Gestionar credenciales y permisos" type="button">
+<span class="material-symbols-outlined text-[20px]">manage_accounts</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center shadow-sm ring-2 ring-primary-fixed"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="font-label-sm text-label-sm font-semibold text-secondary">(@usuario)</span>
+</div>
+<div class="flex items-center gap-2 mt-1">
+<span class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">admin_panel_settings</span> Rol en el Sistema
+</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container px-2 py-0.5 rounded-full font-medium">2FA Habilitado</span>
+</div>
+</div>
+</div>
+<div class="mb-space-md p-space-sm rounded-xl bg-surface-container-low border-l-4 border-primary flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary text-[22px]">link</span>
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary block font-bold">Empleado Asociado</span>
+<span class="font-label-lg text-label-lg font-semibold text-on-surface">Nombre Apellido Apellido</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-primary font-bold px-2.5 py-1 rounded-lg shadow-sm">ID: EMP-0000</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-on-surface-variant font-body-sm text-body-sm pt-space-xs">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<span class="truncate">correo.usuario@empresa.com</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">domain</span>
+<span>Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2 sm:col-span-2">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">schedule</span>
+<span>Última conexión: Registro de actividad</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md font-medium transition-colors" type="button">
+Permisos
+</button>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-colors flex items-center gap-1" type="button">
+<span>Gestionar Cuenta</span>
+<span class="material-symbols-outlined text-[16px]">key</span>
+</button>
+</div>
+</div>
+</div>
+<!-- User Card 2 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Gestionar credenciales y permisos" type="button">
+<span class="material-symbols-outlined text-[20px]">manage_accounts</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full bg-tertiary/10 text-tertiary flex items-center justify-center shadow-sm ring-2 ring-tertiary-fixed"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="font-label-sm text-label-sm font-semibold text-secondary">(@usuario)</span>
+</div>
+<div class="flex items-center gap-2 mt-1">
+<span class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-tertiary-container text-on-tertiary font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">supervisor_account</span> Rol en el Sistema
+</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container px-2 py-0.5 rounded-full font-medium">2FA Habilitado</span>
+</div>
+</div>
+</div>
+<div class="mb-space-md p-space-sm rounded-xl bg-surface-container-low border-l-4 border-tertiary flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-tertiary text-[22px]">link</span>
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary block font-bold">Empleado Asociado</span>
+<span class="font-label-lg text-label-lg font-semibold text-on-surface">Nombre Apellido Apellido</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-tertiary font-bold px-2.5 py-1 rounded-lg shadow-sm">ID: EMP-0000</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-on-surface-variant font-body-sm text-body-sm pt-space-xs">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<span class="truncate">correo.usuario@empresa.com</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">domain</span>
+<span>Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2 sm:col-span-2">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">schedule</span>
+<span>Última conexión: Registro de actividad</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md font-medium transition-colors" type="button">
+Permisos
+</button>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-colors flex items-center gap-1" type="button">
+<span>Gestionar Cuenta</span>
+<span class="material-symbols-outlined text-[16px]">key</span>
+</button>
+</div>
+</div>
+</div>
+<!-- User Card 3 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">manage_accounts</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shadow-sm ring-2 ring-secondary-fixed"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="font-label-sm text-label-sm font-semibold text-secondary">(@usuario)</span>
+</div>
+<div class="flex items-center gap-2 mt-1">
+<span class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-secondary-fixed-dim text-on-secondary-fixed font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">request_quote</span> Rol en el Sistema
+</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container px-2 py-0.5 rounded-full font-medium">2FA Habilitado</span>
+</div>
+</div>
+</div>
+<div class="mb-space-md p-space-sm rounded-xl bg-surface-container-low border-l-4 border-secondary flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-secondary text-[22px]">link</span>
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary block font-bold">Empleado Asociado</span>
+<span class="font-label-lg text-label-lg font-semibold text-on-surface">Nombre Apellido Apellido</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-secondary font-bold px-2.5 py-1 rounded-lg shadow-sm">ID: EMP-0000</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-on-surface-variant font-body-sm text-body-sm pt-space-xs">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<span class="truncate">correo.usuario@empresa.com</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">domain</span>
+<span>Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2 sm:col-span-2">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">schedule</span>
+<span>Última conexión: Registro de actividad</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md font-medium transition-colors" type="button">
+Permisos
+</button>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-colors flex items-center gap-1" type="button">
+<span>Gestionar Cuenta</span>
+<span class="material-symbols-outlined text-[16px]">key</span>
+</button>
+</div>
+</div>
+</div>
+<!-- User Card 4 -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-lg shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 flex flex-col justify-between relative group">
+<div class="absolute top-space-md right-space-md">
+<button class="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">manage_accounts</span>
+</button>
+</div>
+<div>
+<div class="flex items-start gap-space-md mb-space-md">
+<div class="relative">
+<div class="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center shadow-sm ring-2 ring-primary-fixed"><span class="material-symbols-outlined text-[30px]">person</span></div>
+</div>
+<div class="flex-1 pr-6">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-on-surface leading-tight">Nombre Apellido Apellido</h3>
+<span class="font-label-sm text-label-sm font-semibold text-secondary">(@usuario)</span>
+</div>
+<div class="flex items-center gap-2 mt-1">
+<span class="font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">tune</span> Rol en el Sistema
+</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container px-2 py-0.5 rounded-full font-medium">2FA Habilitado</span>
+</div>
+</div>
+</div>
+<div class="mb-space-md p-space-sm rounded-xl bg-surface-container-low border-l-4 border-outline flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-outline text-[22px]">link</span>
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary block font-bold">Empleado Asociado</span>
+<span class="font-label-lg text-label-lg font-semibold text-on-surface">Nombre Apellido Apellido</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container-lowest text-secondary font-bold px-2.5 py-1 rounded-lg shadow-sm">ID: EMP-0000</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-on-surface-variant font-body-sm text-body-sm pt-space-xs">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">cake</span>
+<span>DD Mes AAAA</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">mail</span>
+<span class="truncate">correo.usuario@empresa.com</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">call</span>
+<span>+00 000 000 000</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">domain</span>
+<span>Nombre del departamento</span>
+</div>
+<div class="flex items-center gap-2 sm:col-span-2">
+<span class="material-symbols-outlined text-[18px] text-outline">location_on</span>
+<span>Nombre de sucursal / Ubicación</span>
+</div>
+</div>
+</div>
+<div class="pt-space-md mt-space-md border-t border-surface-container-high/60 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-secondary">schedule</span>
+<span>Última conexión: Registro de actividad</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md font-medium transition-colors" type="button">
+Permisos
+</button>
+<button class="px-3.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md font-semibold transition-colors flex items-center gap-1" type="button">
+<span>Gestionar Cuenta</span>
+<span class="material-symbols-outlined text-[16px]">key</span>
+</button>
+</div>
+</div>
+</div></div>
+<div class="mt-space-lg bg-surface-container-lowest rounded-2xl p-space-md shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row items-center justify-between gap-space-md relative"><div class="flex flex-wrap items-center gap-space-md text-secondary font-body-sm text-body-sm"><div class="flex items-center gap-2"><span>Mostrar:</span><div class="relative"><select class="h-9 pl-3 pr-8 bg-surface rounded-lg text-on-surface font-label-md text-label-md appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary shadow-sm transition-all"><option value="4">4</option><option selected="" value="8">8</option><option value="16">16</option><option value="32">32</option></select><span class="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[18px]">expand_more</span></div></div></div><div class="sm:absolute sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1.5 justify-center"><button class="h-9 px-3 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center gap-1 disabled:opacity-50 cursor-pointer" disabled="" type="button"><span class="material-symbols-outlined text-[18px]">chevron_left</span><span>Anterior</span></button><div class="flex items-center gap-1"><button class="w-9 h-9 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold shadow-sm flex items-center justify-center transition-colors" type="button" style="background-color: rgb(5, 23, 79); color: rgb(255, 255, 255);">1</button><button class="w-9 h-9 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center justify-center" type="button">2</button><button class="w-9 h-9 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center justify-center" type="button">3</button><span class="w-7 h-9 text-outline flex items-center justify-center font-medium text-[14px]">...</span><button class="w-9 h-9 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center justify-center" type="button">12</button></div><button class="h-9 px-3 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md transition-colors flex items-center gap-1 cursor-pointer" type="button"><span>Siguiente</span><span class="material-symbols-outlined text-[18px]">chevron_right</span></button></div></div></div>
+<!-- Interactive Logic Hook -->
+<script>
+    (function () {
+      // 1. Switch Toggle Logic
+      const tabEmployees = document.getElementById('tab-employees');
+      const tabUsers = document.getElementById('tab-users');
+      const viewEmployees = document.getElementById('view-employees');
+      const viewUsers = document.getElementById('view-users');
+      const btnCreateLabel = document.getElementById('btn-create-label');
+      const badgeEmployees = document.getElementById('badge-employees-count');
+      const badgeUsers = document.getElementById('badge-users-count');
+
+      function activateEmployees() {
+        // Tab buttons styling
+        tabEmployees.className = "group relative flex items-center justify-center gap-space-md py-3.5 px-space-lg rounded-xl transition-all duration-200 bg-surface-container-lowest text-primary shadow-[0_4px_16px_rgba(0,0,0,0.06)] font-headline-sm text-headline-sm";
+        tabUsers.className = "group relative flex items-center justify-center gap-space-md py-3.5 px-space-lg rounded-xl transition-all duration-200 text-secondary hover:text-on-surface hover:bg-surface-container font-headline-sm text-headline-sm";
+        
+        // Badges styling
+        badgeEmployees.className = "font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-semibold tracking-wide";
+        badgeUsers.className = "font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-surface-container-highest text-secondary font-semibold tracking-wide";
+
+        // View toggle
+        viewUsers.classList.add('hidden', 'opacity-0');
+        viewEmployees.classList.remove('hidden');
+        setTimeout(() => viewEmployees.classList.remove('opacity-0'), 10);
+
+        // Action button label
+        btnCreateLabel.textContent = "+ Nuevo Empleado";
+      }
+
+      function activateUsers() {
+        // Tab buttons styling
+        tabUsers.className = "group relative flex items-center justify-center gap-space-md py-3.5 px-space-lg rounded-xl transition-all duration-200 bg-surface-container-lowest text-primary shadow-[0_4px_16px_rgba(0,0,0,0.06)] font-headline-sm text-headline-sm";
+        tabEmployees.className = "group relative flex items-center justify-center gap-space-md py-3.5 px-space-lg rounded-xl transition-all duration-200 text-secondary hover:text-on-surface hover:bg-surface-container font-headline-sm text-headline-sm";
+
+        // Badges styling
+        badgeUsers.className = "font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-semibold tracking-wide";
+        badgeEmployees.className = "font-label-sm text-label-sm px-2.5 py-0.5 rounded-full bg-surface-container-highest text-secondary font-semibold tracking-wide";
+
+        // View toggle
+        viewEmployees.classList.add('hidden', 'opacity-0');
+        viewUsers.classList.remove('hidden');
+        setTimeout(() => viewUsers.classList.remove('opacity-0'), 10);
+
+        // Action button label
+        btnCreateLabel.textContent = "+ Crear Cuenta de Usuario";
+      }
+
+      tabEmployees.addEventListener('click', activateEmployees);
+      tabUsers.addEventListener('click', activateUsers);
+
+      // 2. Filter Inputs & Reset
+      const searchInput = document.getElementById('filter-search-input');
+      const clearSearchBtn = document.getElementById('btn-clear-search');
+      const branchSelect = document.getElementById('filter-branch');
+      const deptSelect = document.getElementById('filter-dept');
+      const resetBtn = document.getElementById('btn-reset-filters');
+
+      searchInput.addEventListener('input', (e) => {
+        if (e.target.value.trim().length > 0) {
+          clearSearchBtn.classList.remove('hidden');
+        } else {
+          clearSearchBtn.classList.add('hidden');
+        }
+      });
+
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        searchInput.focus();
+      });
+
+      resetBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        branchSelect.selectedIndex = 0;
+        deptSelect.selectedIndex = 0;
+      });
+
+      // 3. Global Drawer Toggle Integration (Connecting with header hamburger button)
+      const drawer = document.getElementById('sidebar-drawer');
+      const drawerPanel = document.getElementById('drawer-panel');
+      const drawerBackdrop = document.getElementById('drawer-backdrop');
+      const btnCloseDrawer = document.getElementById('btn-close-drawer');
+
+      function openDrawer() {
+        drawer.classList.remove('pointer-events-none', 'opacity-0');
+        drawerPanel.classList.remove('-translate-x-full');
+      }
+
+      function closeDrawer() {
+        drawer.classList.add('opacity-0', 'pointer-events-none');
+        drawerPanel.classList.add('-translate-x-full');
+      }
+
+      // Attach to hamburger in header if present
+      const headerMenuBtn = document.querySelector('header button');
+      if (headerMenuBtn) {
+        headerMenuBtn.addEventListener('click', openDrawer);
+      }
+
+      if (btnCloseDrawer) btnCloseDrawer.addEventListener('click', closeDrawer);
+      if (drawerBackdrop) drawerBackdrop.addEventListener('click', closeDrawer);
+    })();
+  </script>
+<!-- Modal Nuevo Empleado (Open State) --><script>(function(){const modal=document.getElementById('modal-new-employee');const btnOpen=document.getElementById('btn-create-record');const btnClose=document.getElementById('btn-close-modal');const btnCancel=document.getElementById('btn-cancel-modal');const backdrop=document.getElementById('modal-employee-backdrop');const form=document.getElementById('form-new-employee');function openModal(){if(modal){modal.classList.remove('hidden');}}function closeModal(){if(modal){modal.classList.add('hidden');}}if(btnOpen){btnOpen.addEventListener('click',openModal);}if(btnClose){btnClose.addEventListener('click',closeModal);}if(btnCancel){btnCancel.addEventListener('click',closeModal);}if(backdrop){backdrop.addEventListener('click',closeModal);}if(form){form.addEventListener('submit',function(e){e.preventDefault();closeModal();});}})();</script></div></main></div>
+
+
+
+
+</body></html>

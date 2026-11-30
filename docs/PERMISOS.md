@@ -1,8 +1,8 @@
 # Guía de permisos — Intranet
 
-> Documento de referencia para todo el desarrollo. Si el código y esta guía no coinciden, **se corrige uno de los dos en el mismo PR**. Ningún módulo inventa su propio esquema de permisos.
+> Documento de referencia para todo el desarrollo. Si el código y esta guía no coinciden, **se corrige uno de los dos en el mismo commit**. Ningún módulo inventa su propio esquema de permisos.
 >
-> **Versión 2 (2026-11-29):** adaptada al stack Django (Python) y a la separación cuenta/expediente. Cambios aplicados según la sección 7 de `CONTEXTO_PROYECTO.md`.
+> **Versión 2.1 (2026-11-30).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1: sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas.
 
 ---
 
@@ -30,7 +30,7 @@
 | **Audiencia** | A quién va dirigido un contenido (curso o anuncio). Es visibilidad, no permiso. |
 | **Recurso** | El registro concreto sobre el que se actúa (un ticket, un documento…). |
 | **Cuenta** | Registro de `users`: credenciales de acceso. La administra TI. |
-| **Expediente** | Registro de `employees`: datos laborales, departamento y jefe. Lo mantiene RH. |
+| **Expediente** | Registro de `employees`: datos laborales y de contacto, departamento, sucursal y jefe. Lo mantiene RH. Su correo es el mismo que el de la cuenta. |
 | **Consola de TI** | El `/admin` de Django. Solo para personal de TI (`is_staff = True`). |
 
 ---
@@ -40,17 +40,21 @@
 ```sql
 -- Organización
 departments (id, name, receives_tickets BOOL NOT NULL DEFAULT false)  -- true: aparece como destino de tickets
+branches    (id, name, is_active BOOL)                                -- sucursal: solo filtra, no da permisos
 
 -- Cuenta (TI)
 users (id, email UNIQUE, password, first_name, last_name,
-       is_active BOOL, is_staff BOOL, is_superuser BOOL, must_change_password BOOL, ...)
+       is_active BOOL, is_staff BOOL, is_superuser BOOL, ...)
 
 -- Expediente (RH)
 employees (id,
            user_id NULL UNIQUE      → users.id,
            employee_number UNIQUE,
            first_name, last_name, position,
+           email UNIQUE,            -- correo empresarial = correo de acceso de la cuenta
+           phone, birth_date,
            department_id NULL       → departments.id,
+           branch_id NULL           → branches.id,
            manager_id NULL          → employees.id,
            hire_date, is_active BOOL)
 
@@ -87,7 +91,7 @@ Convención: `<modulo>.<accion>`, en minúsculas y en inglés. La columna "Alcan
 | Código | Descripción | Alcances válidos |
 |---|---|---|
 | `employees.view` | Ver expedientes de empleados | own, department, all |
-| `employees.manage` | Crear, editar y dar de baja expedientes; cambiar departamento y jefe; vincular cuenta | all |
+| `employees.manage` | Crear, editar y dar de baja expedientes; cambiar departamento, sucursal y jefe; vincular cuenta (si no es automática, P22) | all |
 | `vacations.request` | Solicitar vacaciones | own |
 | `vacations.view` | Ver solicitudes de vacaciones | own, department, all |
 | `vacations.approve` | Aprobar o rechazar solicitudes | department, all |
@@ -102,8 +106,9 @@ Convención: `<modulo>.<accion>`, en minúsculas y en inglés. La columna "Alcan
 | `contents.view` | Ver cursos y anuncios (según su audiencia) | own |
 | `contents.publish` | Publicar cursos y anuncios | all |
 | `module.<nombre>.access` | Acceso a un módulo especializado (`module.rh.access`, …) | all |
+| `users.view` | Ver el catálogo de cuentas de acceso en la intranet (solo lectura; crear y configurar se hace en `/admin`) | all |
 
-Fuera del catálogo (se hacen en la consola de TI, protegidas por `is_staff`): administrar cuentas y contraseñas, roles y permisos de rol, departamentos, temas, y consultar la bitácora.
+Fuera del catálogo (se hacen en la consola de TI, protegidas por `is_staff`): crear, editar y desactivar cuentas, contraseñas, roles y permisos de rol, departamentos, sucursales, temas, y consultar la bitácora.
 
 > **Pendiente (P5):** si el expediente incluye datos sensibles (salario, NSS, CURP, cuenta bancaria, domicilio), se agrega `employees.view_sensitive` (all) solo para RH y TI.
 
@@ -167,7 +172,7 @@ Propiedades garantizadas:
 
 ## 6. Reglas de dominio (lista cerrada)
 
-Agregar o quitar una regla requiere modificar esta sección **y** sus tests en el mismo PR.
+Agregar o quitar una regla requiere modificar esta sección **y** sus tests en el mismo commit.
 
 Definición de **jefe directo**: `solicitante.employee.manager.user_id == actor.id`.
 
@@ -212,6 +217,7 @@ Matriz rol × permiso. Celda vacía = no lo tiene. La columna `TI` **la genera `
 | contents.view | own | | | | | own |
 | contents.publish | | | | | all | all |
 | module.rh.access | | | all | | | all |
+| users.view | | | | | | all |
 
 Notas:
 - Los permisos se **suman**: un jefe de RH tiene `Empleado + Jefe + RH`.
@@ -391,15 +397,15 @@ Se registra en `audit_log` (vía `log_event()` dentro de los `services`):
 - Restablecimiento de contraseñas (`users.reset_password`).
 - Toda respuesta `DENY` en endpoints de escritura (para detectar errores o abusos).
 
-Los cambios hechos en la consola de TI (cuentas, roles, permisos de rol, asignaciones de roles, departamentos) quedan en `django_admin_log`.
+Los cambios hechos en la consola de TI (cuentas, roles, permisos de rol, asignaciones de roles, departamentos, sucursales) quedan en `django_admin_log`.
 
 ---
 
 ## 11. Checklists
 
 Quién hace qué:
-- **TI, en la consola (`/admin`):** crear departamentos, crear cuentas, asignar roles.
-- **RH, en la intranet:** asignar empleados a departamentos y jefes, vincular la cuenta al expediente.
+- **TI, en la consola (`/admin`):** crear departamentos y sucursales, crear cuentas (con el mismo correo del expediente), asignar roles.
+- **RH, en la intranet:** crear expedientes; asignar departamento, sucursal y jefe. La cuenta se vincula al expediente por el correo (propuesta P22; si no se aprueba, RH la vincula a mano).
 
 ### 11.1 Agregar un departamento
 
@@ -460,6 +466,8 @@ Tabla de decisión (`apps/authz/tests/test_decision_table.py`). Cada fila es un 
 | 15 | Empleado | tickets.create | ticket dirigido a un depto. con `receives_tickets = false` | Rechazo de validación (400) | §2 |
 | 16 | Soporte de Compras (depto. recién creado) | tickets.view | ticket con department_id = Compras | ALLOW | paso 9 |
 | 17 | Soporte de TI | tickets.view | ticket con department_id = Compras | DENY | paso 11 |
+| 18 | RH (sin rol TI) | users.view | — (catálogo de cuentas) | DENY | paso 6 |
+| 19 | TI | users.view | — (catálogo de cuentas) | ALLOW | paso 7 |
 
 Además:
 - **Test de equivalencia**: para un conjunto de datos de prueba, `scope_filter(user, perm)` devuelve exactamente los registros donde `authorize(user, perm, r)` es verdadero.

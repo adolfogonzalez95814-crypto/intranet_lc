@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Valida Conventional Commits (constitución, art. IX).
+# Ejemplos válidos: "feat(auth): T014 login con correo", "fix(documents): ...", "docs: ..."
+first=$(head -n1 "$1")
+case "$first" in Merge*|Revert*) exit 0;; esac
+if ! printf '%s' "$first" | grep -Eq '^(feat|fix|test|docs|refactor|style|chore|ci|perf|build)(\([a-z0-9_-]+\))?!?: .+'; then
+  echo "commit-msg: el mensaje no sigue Conventional Commits: tipo(área): descripción"
+  echo "  recibido: $first"
+  exit 1
+fi
