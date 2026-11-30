@@ -1,0 +1,30 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+
+# Archivos subidos por usuarios (nunca a git)
+private_media/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Django
+staticfiles/
+*.log
+
+# Volcados de base de datos
+*.sql
+!deploy/mysql/*.sql
+
+# Sistema operativo / editores
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/

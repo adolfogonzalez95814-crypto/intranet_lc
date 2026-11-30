@@ -1,0 +1,14 @@
+# Finales de línea LF en el repo (los contenedores Linux del NAS los necesitan)
+* text=auto eol=lf
+
+# Scripts de Windows con CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.pdf binary
