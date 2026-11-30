@@ -32,7 +32,7 @@ No leas todo: abre solo lo que la tarea necesita.
 |---|---|
 | Cualquier sesión nueva | `mem_context` de engram + casillas del `tasks.md` activo |
 | Permisos, roles, `apps/authz` | `docs/PERMISOS.md` |
-| Arquitectura, capas, despliegue | `docs/ARQUITECTURA.md` (mientras no exista: `CONTEXTO_PROYECTO.md` §2–§6 y §15) |
+| Arquitectura, capas, HTMX, temas, despliegue | `docs/ARQUITECTURA.md` |
 | Una spec concreta | `specs/NNN-*/spec.md`, `plan.md`, `tasks.md` |
 | Decisiones pendientes o historial | `CONTEXTO_PROYECTO.md` §12, §14, §15 |
 | Interfaz | `design/tokens.md` y `design/mockups/NNN-*/` (referencia visual; Stitch usa Tailwind, aquí es Bootstrap) |
