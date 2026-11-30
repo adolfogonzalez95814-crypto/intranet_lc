@@ -126,7 +126,7 @@ apps/<modulo>/
 Navegador ─POST /tickets/42/assign (cookie sesión + CSRF; HTMX)
  → Nginx → Gunicorn → Django
  → Middleware: Security → Session (MySQL) → CSRF → Authentication (rechaza inactivos)
-   → LoginRequired → ForcePasswordChange → authz.PermissionsMiddleware (request.user.perms)
+   → LoginRequired → authz.PermissionsMiddleware (request.user.perms)
  → urls → views.assign_ticket
  → @require_perm("tickets.assign")            # verificación general → 403 + audit si falla
  → form valida
@@ -239,7 +239,6 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     username = None                         # se entra con el correo
     email = models.EmailField("correo", unique=True)
-    must_change_password = models.BooleanField(default=True)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
     objects = UserManager()
@@ -259,29 +258,12 @@ class LoginForm(AuthenticationForm):
 ```
 
 ```python
-# apps/accounts/views.py
+# apps/accounts/views.py — cambio de contraseña VOLUNTARIO (no hay cambio obligatorio)
 from django.contrib.auth import views as auth_views
 from django.urls import reverse_lazy
 class PasswordChangeView(auth_views.PasswordChangeView):
     template_name = "accounts/password_change.html"
     success_url = reverse_lazy("core:home")
-    def form_valid(self, form):
-        form.user.must_change_password = False
-        return super().form_valid(form)
-```
-
-```python
-# apps/accounts/middleware.py
-from django.shortcuts import redirect
-ALLOWED = {"accounts:password_change", "accounts:logout"}
-class ForcePasswordChangeMiddleware:
-    def __init__(self, get_response): self.get_response = get_response
-    def __call__(self, request): return self.get_response(request)
-    def process_view(self, request, view_func, view_args, view_kwargs):
-        u = request.user
-        if u.is_authenticated and u.must_change_password \
-                and request.resolver_match.view_name not in ALLOWED:
-            return redirect("accounts:password_change")
 ```
 
 ```python
@@ -301,7 +283,6 @@ AUTH_USER_MODEL = "accounts.User"          # día 1; cambiarlo después es muy c
 MIDDLEWARE = [
     # ... los de Django por defecto ...
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
-    "apps.accounts.middleware.ForcePasswordChangeMiddleware",
     "apps.authz.middleware.PermissionsMiddleware",
 ]
 LOGIN_URL = "accounts:login"
@@ -317,8 +298,8 @@ Plantilla de login: input `name="username" type="email"`, `{% csrf_token %}`, hi
 ### 5.2 Consola de TI: usuarios y contraseñas [DECIDIDO]
 
 Sin pantallas propias de administración. `apps/accounts/admin.py` personaliza el `UserAdmin`:
-- **Alta** con formulario sin contraseña (`email`, `first_name`, `last_name`): genera temporal `secrets.token_urlsafe(9)`, `must_change_password = True`, asigna rol `Empleado` en `save_related` (después de los inlines, para no duplicar), y muestra la temporal **una sola vez** con `messages.warning`.
-- **Acción "Restablecer contraseña"**: nueva temporal, `must_change_password = True`, `log_event("users.reset_password")`. Al cambiar la contraseña Django invalida sus sesiones automáticamente.
+- **Alta** con formulario sin contraseña (`email`, `first_name`, `last_name`): genera contraseña inicial `secrets.token_urlsafe(9)`, asigna rol `Empleado` en `save_related` (después de los inlines, para no duplicar), y muestra la contraseña inicial **una sola vez** con `messages.warning`.
+- **Acción "Restablecer contraseña"**: genera una contraseña nueva, la muestra una sola vez, `log_event("users.reset_password")`. Al cambiar la contraseña Django invalida sus sesiones automáticamente.
 - **Inline `UserRole`** con `has_add/change/delete_permission` que devuelven `False` si el objeto es el propio usuario (regla **B2**).
 - Fieldsets sin `groups` ni `user_permissions`.
 
@@ -328,9 +309,9 @@ Sin pantallas propias de administración. `apps/accounts/admin.py` personaliza e
 ```
 RH → intranet → crea expediente
 RH → pide cuenta a TI (por ahora por correo/teléfono; después vía ticket)
-TI → /admin → crea cuenta (temporal generada) → asigna roles extra
+TI → /admin → crea cuenta (contraseña inicial generada) → asigna roles extra
 RH → expediente → campo "Cuenta de acceso" (lista solo cuentas no vinculadas)
-Empleado → entra con temporal → cambio obligatorio
+Empleado → entra con la contraseña inicial (puede cambiarla si quiere)
 Olvidó contraseña → avisa a TI → acción "Restablecer contraseña"
 Baja → RH da de baja expediente → cuenta se desactiva automáticamente (propuesto, ver P14)
 ```
@@ -467,7 +448,7 @@ def theme(request):
 | Sección | Cambio |
 |---|---|
 | General | Mover a `docs/PERMISOS.md`. Rutas `src/auth/*.ts` → `apps/authz/*.py`. El SQL de §9.3 usa `$1` (PostgreSQL); con el ORM deja de aplicar |
-| §2 Modelo | Separar `users` (cuenta: email, password, is_active, is_staff, must_change_password) de `employees` (expediente: user_id NULL único, employee_number, nombres, puesto, department_id, manager_id → employees.id, hire_date, is_active). `department_id` y `manager_id` salen de `users`. `scope` como `ENUM('own','department','all')` |
+| §2 Modelo | Separar `users` (cuenta: email, password, is_active, is_staff) de `employees` (expediente: user_id NULL único, employee_number, nombres, puesto, department_id, manager_id → employees.id, hire_date, is_active). `department_id` y `manager_id` salen de `users`. `scope` como `ENUM('own','department','all')` |
 | §3 Catálogo | **Eliminar** `users.manage`, `roles.manage`, `audit.view` (pasan a consola de TI). `users.view` → **`employees.view`** (own, department, all). **Nuevo** `employees.manage` (all). **Nuevo** `tickets.comment` (own, department, all) — faltaba para C1. Posible `employees.view_sensitive` (ver P5) |
 | §4 Recursos | "Usuario" → **Empleado**: dueño `employee.user_id`, depto. `employee.department_id`. Vacaciones y documentos: depto. del expediente del dueño |
 | §5 | Sin cambios. Añadir nota: `authorize` nunca evalúa `is_superuser`/`is_staff` |
@@ -541,7 +522,7 @@ Regla: **si está en `specs/`, no se duplica en engram.**
 | Spec | Contenido | Depende |
 |---|---|---|
 | **001-fundacion** | Esqueleto Django, settings por entorno, MySQL, layout base, **tokens CSS y temas base**, pytest + ruff, Makefile, CI | — |
-| **002-autenticacion** | Login con correo, logout, cambio obligatorio, consola de TI (alta/restablecer) | 001 |
+| **002-autenticacion** | Login con correo, logout, cambio de contraseña voluntario, consola de TI (alta/restablecer) | 001 |
 | **003-organizacion** | Departamentos + modelo de expediente (administrable por TI) | 002 |
 | **004-autorizacion** | Catálogo, roles, `authorize`, `scope_filter`, `sync_permissions`, tests §12 | 003 |
 | **005-expedientes-rh** | Pantallas de RH: altas, bajas, cambios de área/jefe, vincular cuenta | 004 |
@@ -663,7 +644,7 @@ POR SPEC (una sesión por fase, /clear entre fases):
 2. Se eligió Django monolítico + HTMX + Bootstrap + MySQL; IA como módulo Python del mismo proyecto.
 3. BD en servidor separado → se añadieron consideraciones de red, conexión persistente y respaldos dobles.
 4. Login inicial con throttle/Argon2/service propio → **simplificado** a vistas nativas de Django por estar detrás de WatchGuard.
-5. Correo como identificador, sin verificación ni envío → recuperación de contraseña la hace un administrador; contraseña temporal + cambio obligatorio.
+5. Correo como identificador, sin verificación ni envío → recuperación de contraseña la hace un administrador; contraseña temporal + cambio obligatorio (**revertido el 2026-11-30**: sin cambio obligatorio, ver §15.3c).
 6. Jefes no administran nada → administración solo TI, usando el admin de Django como consola; se eliminan `users.manage`/`roles.manage` del catálogo.
 7. RH mantiene el expediente; TI tiene todo (vía `sync_permissions`, sin comodín en `authorize`).
 8. Se definió sistema de temas con tokens CSS + modelo `Theme` por fechas.
@@ -720,6 +701,10 @@ Verificar en la vista de agentes que cada subagente corre con el modelo asignado
 - Permisos, validación y auditoría siguen en `services`/`authorize`; HTMX solo cambia qué fragmento se devuelve.
 - **Salidas si una pantalla necesita más interactividad** (en este orden, cada una justificada en `plan.md`): Alpine.js (un archivo, sin build) → componente JS aislado solo para esa pantalla → Django REST Framework sobre los mismos `services` (app móvil o API para terceros).
 - Estas convenciones van en `AGENTS.md` (regla 5) y en la skill `django-module`.
+
+### 15.3c Contraseñas
+
+- **Sin cambio obligatorio de contraseña** (decisión del usuario): se eliminaron `must_change_password` y `ForcePasswordChangeMiddleware` (§5.1, §5.2, §7 y §9 ya están corregidas). La contraseña inicial que genera TI sigue válida; el empleado puede cambiarla cuando quiera (`PasswordChangeView`). Restablecer genera una nueva y la muestra una sola vez. Costo asumido: TI conoce la contraseña inicial, así que la auditoría no prueba por sí sola quién actuó.
 
 ### 15.4 Pendientes nuevos
 
