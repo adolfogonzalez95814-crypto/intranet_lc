@@ -128,7 +128,9 @@
 - Boceto: `design/mockups/[###-feature-name]/[pantalla].png` (con su sección en `design/mockups/README.md`), **o**
 - Sin boceto: se construye con `design/tokens.md`, el layout base y el patrón de una pantalla aprobada → indicar cuál y su captura de referencia: `specs/[###-otra-spec]/capturas/[pantalla].png`
 
-**Criterios visuales** (5–10, verificables; los revisa `ui-verifier` al cerrar cada historia):
+**Mapa de elementos**: tabla en la sección de esta spec en `design/mockups/README.md` (selector en la referencia ↔ `[data-ui="…"]` en la intranet). Sin boceto, los selectores de la referencia son los `data-ui` de la pantalla aprobada.
+
+**Criterios visuales** (5–10, verificables; `ui-verifier` mide los elementos del mapa y revisa estos criterios al cerrar cada historia):
 1. [Posición/estructura, p. ej. "listado en tarjetas de 4 columnas con filtros arriba, como el directorio de 005"]
 2. [Jerarquía y textos, p. ej. "título 'X' con contador; botón primario '+ Nuevo X' a la derecha, solo con permiso Y"]
 3. [Colores por token, p. ej. "botón primario `--color-primary`; errores `--color-danger`"]

@@ -14,6 +14,13 @@
 > `docs/ARQUITECTURA.md`; no hay forma de describir un esqueleto sin ellos. El código y la
 > configuración exacta van en `plan.md`.
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: ¿El endpoint de salud del contenedor debe comprobar también que MySQL responde, o solo que la aplicación está viva? → A: Solo "vida": responde 200 si la app corre, sin consultar la base de datos. Un solo endpoint.
+- Q: ¿En pantallas de menos de 1280 px la barra lateral debe empezar escondida, o visible como en escritorio? → A: Empieza escondida por debajo de 1280 px; el estado que la persona elija con el clic en el logo se recuerda y manda sobre ese valor inicial.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Arrancar el proyecto en local con su base de datos (Priority: P1)
@@ -51,29 +58,32 @@ una cuenta de TI con correo y contraseña desde la línea de comandos.
 
 ### User Story 2 - Ver el layout base de la intranet (Priority: P2)
 
-Al abrir la página de inicio se ve el armazón de la intranet: barra superior azul marino con el
-logo y el nombre de la empresa, barra lateral de 256 px con avatar, nombre y rol (por ahora
-marcadores fijos), lista de módulos de ejemplo y "Cerrar sesión" abajo en rojo, y un área de
-contenido vacía sobre el fondo gris claro. Todo carga sin salir a internet. Las páginas públicas y
-las de error usan un layout sin barra lateral.
+Al abrir la página de inicio se ve el armazón de la intranet, igual al del boceto de empleados:
+barra lateral blanca de 256 px y alto completo, con un bloque superior en degradado azul marino
+(avatar, nombre y rol, por ahora marcadores fijos), lista de módulos de ejemplo y "Cerrar sesión"
+abajo en rojo; a su derecha, la barra superior azul marino con el logo y el nombre de la empresa;
+debajo, el área de contenido vacía. Un clic en el logo esconde o muestra la barra lateral en
+cualquier tamaño de pantalla. Todo carga sin salir a internet. Las páginas públicas y las de error
+usan un layout sin barra lateral.
 
 **Why this priority**: Todas las pantallas de las specs siguientes se montan sobre este layout;
 fijarlo ahora con los tokens evita que cada spec invente su propio estilo.
 
-**Independent Test**: Abrir la página de inicio con el servidor de desarrollo y compararla con la
-barra superior y lateral de `design/mockups/005-expedientes-rh/empleados.png` según los criterios
-visuales; revisar en el navegador que ningún recurso se pide a un dominio externo.
+**Independent Test**: `ui-verifier` abre con ego-browser `design/mockups/005-expedientes-rh/empleados.html`
+y la página de inicio a 1920×1080, mide los elementos del mapa de `design/mockups/README.md`
+(sección 001) y no encuentra diferencias fuera de tolerancia; en el navegador, ningún recurso se
+pide a un dominio externo.
 
 **Acceptance Scenarios**:
 
 1. **Given** el servidor de desarrollo arrancado, **When** se abre la página de inicio a
-   1920×1080, **Then** se ven la barra superior, la barra lateral fija de 256 px y el contenido
-   vacío, como describen los criterios visuales.
+   1920×1080, **Then** la barra lateral, la barra superior y el contenido coinciden con la
+   medición del boceto (±2 px; colores, radios y fuentes exactos) y con los criterios visuales.
 2. **Given** la página de inicio abierta, **When** se revisan las peticiones de red, **Then**
    todas (CSS, JS, fuentes, íconos, imágenes) se sirven desde la propia intranet.
-3. **Given** una ventana de menos de 1280 px de ancho, **When** se abre la página de inicio,
-   **Then** la barra lateral se oculta y se abre como panel desplegable desde un botón de la barra
-   superior.
+3. **Given** la página de inicio abierta en cualquier ancho de ventana, **When** se hace clic en
+   el logo, **Then** la barra lateral se esconde y la barra superior y el contenido ocupan todo el
+   ancho; otro clic la vuelve a mostrar, y el estado elegido se mantiene al cambiar de página.
 4. **Given** una URL que no existe, **When** se abre, **Then** se muestra la página 404 en
    español con el layout público y un enlace al inicio; lo mismo para 403 y 500 con su mensaje.
 
@@ -171,10 +181,19 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
 - **FR-016**: MUST existir páginas de error 403, 404 y 500 en español sobre la plantilla pública,
   con un mensaje claro y un enlace al inicio; la 500 MUST renderizarse sin consultar la base de
   datos.
-- **FR-017**: MUST existir un endpoint de salud público (sin sesión) que responda con éxito
-  mientras la aplicación esté viva, sin consultar la base de datos y sin exponer información
-  interna. MUST quedar marcado como público para que siga accesible cuando la spec 002 haga todo
+- **FR-017**: MUST existir un único endpoint de salud público (sin sesión) que responda con éxito
+  (HTTP 200) mientras la aplicación esté viva, sin consultar la base de datos y sin exponer
+  información interna. Una caída de MySQL MUST NOT hacer que el contenedor se marque como no
+  saludable. MUST quedar marcado como público para que siga accesible cuando la spec 002 haga todo
   privado por defecto.
+
+- **FR-026**: Los elementos del layout MUST llevar los atributos `data-ui` del mapa de elementos
+  de `design/mockups/README.md` (sección 001); el ítem activo, además, `aria-current="page"`.
+- **FR-027**: El logo MUST ser un botón accesible (`aria-expanded`, `aria-controls`) que esconde y
+  muestra la barra lateral en cualquier tamaño de pantalla y recuerda el estado entre páginas. Sin
+  estado elegido, la barra lateral empieza visible desde 1280 px de ancho y escondida por debajo;
+  el estado elegido con el clic manda sobre ese valor inicial. Es la
+  única pieza de JavaScript propio de esta spec (art. VI: justificada por este requisito).
 
 **Estilos y recursos estáticos**
 
@@ -218,8 +237,8 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
   README y el archivo de entorno de ejemplo, en menos de 15 minutos (sin contar descargas).
 - **SC-002**: El 100 % de los recursos que carga la página de inicio provienen de la propia
   intranet (0 peticiones externas).
-- **SC-003**: El layout base cumple los 8 criterios visuales y `ui-verifier` no reporta
-  diferencias abiertas contra la referencia visual.
+- **SC-003**: El layout base cumple los 8 criterios visuales y la medición de `ui-verifier`
+  contra `empleados.html` no tiene diferencias fuera de tolerancia ni diferencias visuales abiertas.
 - **SC-004**: Un color fijo fuera de tokens o temas, un error de ruff o un test en rojo ponen la
   integración continua en rojo el 100 % de las veces.
 - **SC-005**: La cobertura de la suite es ≥ 80 % y `ruff` no reporta nada al cerrar la spec.
@@ -229,25 +248,29 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
 ## Interfaz *(obligatoria: si la spec no tiene pantallas, escribir solo "Sin interfaz")*
 
 **Referencia visual**: barra superior y barra lateral de
-`design/mockups/005-expedientes-rh/empleados.png`, con las medidas de `design/tokens.md`
-(sección "001-fundacion / layout base" de `design/mockups/README.md`). El contenido central queda
+`design/mockups/005-expedientes-rh/empleados.html` (se mide en ego-browser; `empleados.png` solo
+como vista previa).
+
+**Mapa de elementos**: `design/mockups/README.md`, sección "001-fundacion / layout base", con sus
+diferencias intencionales (clic en el logo; textos de ejemplo). El contenido central queda
 vacío. Las capturas aprobadas quedan en `specs/001-fundacion/capturas/` y sirven de referencia del
 layout a las specs siguientes.
 
 **Criterios visuales** (los revisa `ui-verifier` al cerrar la historia 2):
-1. Barra superior de ancho completo en `--color-primary`, con el logo (`--logo`) y el nombre de la
-   empresa en blanco a la izquierda.
-2. Barra lateral fija a la izquierda de `--sidebar-width` (256 px) en escritorio; su bloque
-   superior en `--color-primary` muestra avatar circular (`--radius-full`), nombre y rol
-   (marcadores fijos).
-3. Lista de módulos con ícono de Material Symbols y texto; el módulo activo resaltado con
-   `--color-primary` y el resto en `--color-text`.
+1. Barra superior en `--color-primary`, de 64 px de alto, que empieza en el borde derecho de la
+   barra lateral (x = 256 px); a la izquierda, el logo dentro de un cuadro redondeado y el nombre de
+   la empresa en blanco.
+2. Barra lateral de `--sidebar-width` (256 px) y alto completo, fondo `--color-surface`; su bloque
+   superior en degradado azul marino muestra avatar circular de 64 px, nombre y rol (marcadores
+   fijos) centrados.
+3. Lista de módulos con ícono de Material Symbols de 20 px y texto; el módulo activo como píldora
+   de fondo `--color-primary`, texto blanco y radio de 12 px; el resto en `--color-text-muted`.
 4. "Cerrar sesión" al pie de la barra lateral, con ícono y texto en `--color-danger`.
 5. Área de contenido sobre `--color-bg` (y `--bg-image`), con ancho máximo `--content-max`; en
    esta spec, vacía o con una tarjeta blanca (`--color-surface`, `--radius-md`) de bienvenida.
 6. Todo el texto en Inter (`--font-base`), cuerpo de 14 px.
-7. Debajo de 1280 px de ancho la barra lateral se oculta y un botón con ícono de menú en la barra
-   superior la abre como panel desplegable.
+7. Clic en el logo esconde o muestra la barra lateral en cualquier ancho; con la lateral
+   escondida, la barra superior y el contenido ocupan todo el ancho.
 8. Páginas 403/404/500 sobre la plantilla pública (sin barra lateral): código, mensaje en español
    y botón "Ir al inicio" en `--color-primary`.
 
@@ -261,8 +284,12 @@ layout a las specs siguientes.
 
 ## Assumptions
 
-- El endpoint de salud es de "vida" (la app responde) y no comprueba MySQL: así un corte del
-  servidor de base de datos no provoca reinicios en cadena del contenedor en el NAS.
+- El endpoint de salud es de "vida" (la app responde) y no comprueba MySQL, decisión confirmada
+  en la sesión de aclaraciones: así un corte del servidor de base de datos no provoca reinicios en
+  cadena del contenedor en el NAS.
+- En pantallas de menos de 1280 px la barra lateral empieza escondida (si no, dejaría poco espacio
+  al contenido), decisión confirmada en la sesión de aclaraciones; el clic en el logo funciona
+  igual y su estado manda.
 - La página de inicio y los marcadores de la barra lateral son provisionales; el contenido real del
   inicio se define en una spec posterior.
 - El nombre de la empresa y el logo usan un texto ("Intranet LC") y un `logo.svg` provisionales

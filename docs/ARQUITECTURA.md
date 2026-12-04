@@ -236,7 +236,14 @@ static/img/themes/<slug>/        # fondo, logo…
 
 ### 9.4 Verificación visual
 
-Tres capas: (1) prevención — tokens únicos, test de colores fijos, README de bocetos; (2) tests funcionales con el cliente de pruebas de Django en cada tarea; (3) al cerrar cada historia con interfaz (con o sin boceto), el subagente `ui-verifier` (`.pi/agents/ui-verifier.md`) usa **ego-browser** contra el servidor de desarrollo: entra con un usuario de `seed_dev`, revisa los "Criterios visuales" de la spec con el snapshot de texto y compara una captura a 1920×1080 con la **referencia visual** de la spec: el `.png` del boceto o, si la pantalla no tiene boceto, la captura aprobada de la pantalla cuyo patrón reutiliza (p. ej. el directorio de la 005 para listados, su modal para formularios). Una pantalla sin boceto se construye solo con tokens, el layout base y patrones existentes. Las capturas quedan en `specs/NNN-*/capturas/` y el usuario las aprueba en el PR. No hay comparación píxel a píxel (se reconsidera solo si las pantallas empiezan a desviarse).
+Tres capas:
+1. **Prevención:** tokens únicos, test de colores fijos, `design/mockups/README.md` con diferencias intencionales y mapa de elementos.
+2. **Tests funcionales** con el cliente de pruebas de Django en cada tarea (estructura, textos, permisos, parciales HTMX).
+3. **Medición al cerrar cada historia con interfaz:** el subagente `ui-verifier` (`.pi/agents/ui-verifier.md`) abre con **ego-browser**, a 1920×1080, la referencia (el `.html` del boceto o, sin boceto, la pantalla aprobada en `localhost`) y la intranet (entrando con un usuario de `seed_dev`); mide en ambas los elementos del mapa (posición, tamaño, colores, radios, fuentes) y compara (±2 px; colores, radios y fuentes exactos). Luego revisa con el snapshot los criterios no medibles y compara una captura de cada una para degradados y composición.
+
+Una pantalla sin boceto se construye solo con tokens, el layout base y patrones existentes. Las capturas quedan en `specs/NNN-*/capturas/` y el usuario las aprueba en el PR. No hay comparación píxel a píxel de la página completa (los textos de ejemplo del boceto y el render de fuentes la harían fallar siempre).
+
+**Convención `data-ui`:** cada elemento que aparece en un mapa de elementos se marca en la plantilla con `data-ui="<nombre>"` (p. ej. `topbar`, `sidebar`, `nav-item`); el ítem activo además con `aria-current="page"`. Los nombres no se cambian sin actualizar el mapa.
 
 `seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios (empleado, jefe, RH, TI) con contraseñas solo de desarrollo y datos de ejemplo; **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003 expedientes, 004 roles).
 
