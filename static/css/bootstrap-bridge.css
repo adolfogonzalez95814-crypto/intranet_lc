@@ -1,0 +1,22 @@
+/* Conecta los tokens con Bootstrap, una sola vez (docs/ARQUITECTURA.md §11.4). */
+:root {
+  --bs-primary: var(--color-primary);
+  --bs-body-bg: var(--color-bg);
+  --bs-body-color: var(--color-text);
+  --bs-border-color: var(--color-border);
+  --bs-border-radius: var(--radius);
+  --bs-body-font-family: var(--font-base);
+  --bs-link-color: var(--color-link);
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--color-primary);
+  --bs-btn-border-color: var(--color-primary);
+  --bs-btn-hover-bg: var(--color-primary-hover);
+  --bs-btn-hover-border-color: var(--color-primary-hover);
+  --bs-btn-active-bg: var(--color-primary-hover);
+  --bs-btn-active-border-color: var(--color-primary-hover);
+  --bs-btn-color: var(--color-surface);
+  --bs-btn-hover-color: var(--color-surface);
+  --bs-btn-active-color: var(--color-surface);
+}
