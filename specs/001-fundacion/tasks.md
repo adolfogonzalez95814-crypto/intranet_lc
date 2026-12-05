@@ -99,15 +99,15 @@
 
 ### Tests for User Story 3 (RED primero)
 
-- [ ] T030 [US3] Escribir en `apps/core/tests/test_health.py` el test RED de `/salud/` (`core:health`): 200, cuerpo exacto `{"status": "ok"}`, sin sesión, `assertNumQueries(0)`, sin cabeceras propias de versión/configuración (FR-017)
+- [x] T030 [US3] Escribir en `apps/core/tests/test_health.py` el test RED de `/salud/` (`core:health`): 200, cuerpo exacto `{"status": "ok"}`, sin sesión, `assertNumQueries(0)`, sin cabeceras propias de versión/configuración (FR-017)
 
 ### Implementation for User Story 3
 
-- [ ] T031 [US3] Implementar `health` en `apps/core/views.py` (`JsonResponse({"status": "ok"})`, sin BD ni autenticación, marcada como pública con un comentario/atributo explícito para que la spec 002 la exceptúe del login obligatorio) y su ruta `/salud/` en `apps/core/urls.py` hasta dejar T030 en verde (FR-017)
-- [ ] T032 [P] [US3] Crear `Dockerfile` multi-stage (builder con cabeceras MySQL y `uv sync --no-dev --frozen`; final `python:3.13-slim`, usuario no root, `collectstatic`, `HEALTHCHECK` contra `/salud/`, Gunicorn con 2 workers) y `.dockerignore` (FR-023)
-- [ ] T033 [P] [US3] Crear `deploy/compose.yml` genérico de referencia para el NAS con `mem_limit` ~512 MB y `env_file` externo (FR-023)
-- [ ] T034 [P] [US3] Crear `.github/workflows/ci.yml`: push y PR, servicio `mysql:8.4`, `uv sync --frozen`, `ruff format --check`, `ruff check`, `pytest` (FR-024)
-- [ ] T035 [US3] Validar US3 con `quickstart.md` pasos 9 y 11: construir imagen, *healthy* en < 60 s, `/salud/` en 200 con MySQL detenido, uso < 512 MB en reposo (`docker stats` 60 s después del arranque, sin tráfico), y PR de prueba en rojo ante un color fijo (SC-004, SC-006)
+- [x] T031 [US3] Implementar `health` en `apps/core/views.py` (`JsonResponse({"status": "ok"})`, sin BD ni autenticación, marcada como pública con un comentario/atributo explícito para que la spec 002 la exceptúe del login obligatorio) y su ruta `/salud/` en `apps/core/urls.py` hasta dejar T030 en verde (FR-017)
+- [x] T032 [P] [US3] Crear `Dockerfile` multi-stage (builder con cabeceras MySQL y `uv sync --no-dev --frozen`; final `python:3.13-slim`, usuario no root, `collectstatic`, `HEALTHCHECK` contra `/salud/`, Gunicorn con 2 workers) y `.dockerignore` (FR-023)
+- [x] T033 [P] [US3] Crear `deploy/compose.yml` genérico de referencia para el NAS con `mem_limit` ~512 MB y `env_file` externo (FR-023)
+- [x] T034 [P] [US3] Crear `.github/workflows/ci.yml`: push y PR, servicio `mysql:8.4`, `uv sync --frozen`, `ruff format --check`, `ruff check`, `pytest` (FR-024)
+- [x] T035 [US3] Validar US3 con `quickstart.md` pasos 9 y 11: construir imagen, *healthy* en < 60 s, `/salud/` en 200 con MySQL detenido, uso < 512 MB en reposo (`docker stats` 60 s después del arranque, sin tráfico), y PR de prueba en rojo ante un color fijo (SC-004, SC-006)
 
 **Checkpoint**: las tres historias completas.
 
