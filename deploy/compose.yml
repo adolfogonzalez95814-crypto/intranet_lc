@@ -1,0 +1,10 @@
+# Referencia genérica para el NAS. MySQL vive en un servidor aparte (DB_HOST en el env_file).
+services:
+  web:
+    image: intranet-lc:latest
+    restart: unless-stopped
+    mem_limit: 512m
+    env_file:
+      - ${INTRANET_ENV_FILE:-/volume1/docker/intranet/.env}
+    ports:
+      - "8000:8000"
