@@ -85,7 +85,7 @@
 - [X] T026 [US2] Implementar `apps/core/views.py` (`home`, `health` aún no) y `apps/core/urls.py` (`core:home`), `apps/core/templates/core/home.html` con la tarjeta de bienvenida, y registrar `apps.core` y el context processor en `config/settings/base.py` y `config/urls.py` (FR-015)
 - [X] T027 [P] [US2] Crear `templates/errors/{403,404}.html` sobre `base_public.html` y `templates/errors/500.html` autónoma (mismas hojas de estilo, sin herencia ni contexto) y cablear `handler403/404/500` en `config/urls.py` y `CSRF_FAILURE_VIEW` (FR-016)
 - [X] T028 [US2] Dejar en verde T017–T020 y ejecutar la suite completa con `uv run pytest -q --cov`; ajustar CSS/plantillas que el test de colores señale (FR-021, FR-022)
-- [ ] T029 [US2] Cierre visual: delegar en `ui-verifier` la medición de la página de inicio a 1920×1080 contra `design/mockups/005-expedientes-rh/empleados.html` (mapa sección 001), comprobar 0 peticiones externas y guardar capturas aprobadas en `specs/001-fundacion/capturas/`; cada diferencia se corrige o se anota en `design/mockups/README.md` (SC-002, SC-003)
+- [X] T029 [US2] Cierre visual: delegar en `ui-verifier` la medición de la página de inicio a 1920×1080 contra `design/mockups/005-expedientes-rh/empleados.html` (mapa sección 001), comprobar 0 peticiones externas y guardar capturas aprobadas en `specs/001-fundacion/capturas/`; cada diferencia se corrige o se anota en `design/mockups/README.md` (SC-002, SC-003)
 
 **Checkpoint**: US1 y US2 funcionan de forma independiente.
 

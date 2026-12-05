@@ -31,6 +31,8 @@ Referencia: barra superior y barra lateral de `005-expedientes-rh/empleados.html
 **Diferencias intencionales**
 - Clic en el logo esconde o muestra la barra lateral, en cualquier tamaño (no está en el boceto). Con la lateral escondida, la barra superior y el contenido ocupan todo el ancho; la medición se hace con la lateral visible.
 - Textos de ejemplo ("Nombre de la Empresa", "Nombre del módulo") no se comparan.
+- Medido en la 001 (1920×1080, Edge + CDP): posiciones y tamaños dentro de ±2 px, salvo el ancho de los textos de ejemplo. Diferencias intencionales de color y tipografía: el boceto usa la paleta de Tailwind y la intranet usa `tokens.css` (texto, fondo del contenido, rojo de "Cerrar sesión", color del rol); el cuerpo es de 14 px (criterio 6) y el del boceto de 16 px; la parada intermedia del degradado de la barra lateral usa `--color-secondary`; el logo es la imagen provisional `static/img/logo.svg`; el rol usa 12 px (etiqueta de `tokens.md`) y no 11 px.
+- "Cerrar sesión" deshabilitado se atenúa (opacidad), porque aún no tiene destino (spec 002).
 
 ## 002-autenticacion / `login`
 
