@@ -107,7 +107,7 @@
 - [x] T032 [P] [US3] Crear `Dockerfile` multi-stage (builder con cabeceras MySQL y `uv sync --no-dev --frozen`; final `python:3.13-slim`, usuario no root, `collectstatic`, `HEALTHCHECK` contra `/salud/`, Gunicorn con 2 workers) y `.dockerignore` (FR-023)
 - [x] T033 [P] [US3] Crear `deploy/compose.yml` genérico de referencia para el NAS con `mem_limit` ~512 MB y `env_file` externo (FR-023)
 - [x] T034 [P] [US3] Crear `.github/workflows/ci.yml`: push y PR, servicio `mysql:8.4`, `uv sync --frozen`, `ruff format --check`, `ruff check`, `pytest` (FR-024)
-- [x] T035 [US3] Validar US3 con `quickstart.md` pasos 9 y 11: construir imagen, *healthy* en < 60 s, `/salud/` en 200 con MySQL detenido, uso < 512 MB en reposo (`docker stats` 60 s después del arranque, sin tráfico), y PR de prueba en rojo ante un color fijo (SC-004, SC-006)
+- [x] T035 [US3] Validar US3 con `quickstart.md` pasos 9 y 11: construir imagen, *healthy* en < 60 s, `/salud/` en 200 con MySQL detenido, uso < 512 MB en reposo (`docker stats` 60 s después del arranque, sin tráfico), y PR de prueba en rojo ante un color fijo (SC-004, SC-006) — *evidencia: imagen healthy en 10 s, 90 MiB en reposo; CI en rojo ante `#ff0000` en `static/css/app.css:329`, run 47554677795 (rama de prueba `test/ci-color-fijo`, ya borrada), con ruff en verde y 65 tests en verde*
 
 **Checkpoint**: las tres historias completas.
 
