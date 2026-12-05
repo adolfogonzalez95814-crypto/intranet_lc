@@ -34,5 +34,5 @@ USER app
 EXPOSE 8000
 # Usa el primer ALLOWED_HOSTS como Host para que Django no rechace la petición.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
-    CMD python -c "import os,urllib.request as u; h=os.environ.get('ALLOWED_HOSTS','localhost').split(',')[0].strip(); u.urlopen(u.Request('http://127.0.0.1:8000/salud/',headers={'Host':h}),timeout=4)"
+    CMD python -c "import os,urllib.request as u; h=os.environ.get('ALLOWED_HOSTS','localhost').split(',')[0].strip(); h='localhost' if h in ('','*') else h.lstrip('.'); u.urlopen(u.Request('http://127.0.0.1:8000/salud/',headers={'Host':h}),timeout=4)"
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]

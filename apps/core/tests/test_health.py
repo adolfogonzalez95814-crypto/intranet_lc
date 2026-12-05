@@ -26,3 +26,9 @@ def test_health_does_not_expose_version_or_config(client):
     names = {h.lower() for h in response.headers}
     assert not {n for n in names if "version" in n or n.startswith("x-powered")}
     assert "server" not in names
+
+
+def test_health_ok_without_database_access(client):
+    response = client.get(reverse("core:health"))
+    assert response.status_code == 200
+    assert response.content == b'{"status": "ok"}'

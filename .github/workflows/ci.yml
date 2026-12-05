@@ -21,8 +21,9 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
     env:
       DB_NAME: intranet
-      DB_USER: intranet
-      DB_PASSWORD: intranet_ci
+      # root: Django necesita crear la base test_intranet
+      DB_USER: root
+      DB_PASSWORD: root_ci
       DB_HOST: 127.0.0.1
     steps:
       - uses: actions/checkout@v4
