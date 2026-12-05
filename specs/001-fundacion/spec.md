@@ -21,6 +21,13 @@
 - Q: ¿El endpoint de salud del contenedor debe comprobar también que MySQL responde, o solo que la aplicación está viva? → A: Solo "vida": responde 200 si la app corre, sin consultar la base de datos. Un solo endpoint.
 - Q: ¿En pantallas de menos de 1280 px la barra lateral debe empezar escondida, o visible como en escritorio? → A: Empieza escondida por debajo de 1280 px; el estado que la persona elija con el clic en el logo se recuerda y manda sobre ese valor inicial.
 
+### Session 2026-11-30 (checklist de revisión)
+
+- Q: ¿Zona horaria e idioma? → A: `America/Mexico_City` y `es-mx`, con `USE_TZ` activo.
+- Q: ¿Cómo se crean cuentas "normales" por línea de comandos? → A: No en esta spec: solo existe `createsuperuser` (cuentas de TI). Las cuentas normales llegan con `/admin` y las specs 003/008.
+- Q: ¿Por debajo de 1280 px la barra lateral visible se superpone o desplaza el contenido? → A: Desplaza el contenido, igual que en escritorio.
+- Q: ¿Qué marcadores fijos muestra la barra lateral y qué hay en el inicio? → A: Dos módulos, "Home" (activo en el inicio) y "Empleados/Usuarios"; el inicio muestra una tarjeta de bienvenida.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Arrancar el proyecto en local con su base de datos (Priority: P1)
@@ -53,6 +60,11 @@ una cuenta de TI con correo y contraseña desde la línea de comandos.
 4. **Given** falta una variable obligatoria en producción (p. ej. la clave secreta), **When** se
    arranca la aplicación, **Then** falla al inicio con un mensaje que nombra la variable que falta,
    en lugar de usar un valor inventado.
+5. **Given** una cuenta de TI creada con `createsuperuser`, **When** entra a `/admin` con su correo y
+   contraseña, **Then** ve la lista de cuentas identificadas por correo, sin campo de nombre de
+   usuario.
+6. **Given** la app arrancada, **When** se consulta la hora actual y se abre `/admin`, **Then** la
+   hora local corresponde a `America/Mexico_City` y los textos de Django aparecen en español.
 
 ---
 
@@ -62,7 +74,7 @@ Al abrir la página de inicio se ve el armazón de la intranet, igual al del boc
 barra lateral blanca de 256 px y alto completo, con un bloque superior en degradado azul marino
 (avatar, nombre y rol, por ahora marcadores fijos), lista de módulos de ejemplo y "Cerrar sesión"
 abajo en rojo; a su derecha, la barra superior azul marino con el logo y el nombre de la empresa;
-debajo, el área de contenido vacía. Un clic en el logo esconde o muestra la barra lateral en
+debajo, el área de contenido con una tarjeta de bienvenida. Un clic en el logo esconde o muestra la barra lateral en
 cualquier tamaño de pantalla. Todo carga sin salir a internet. Las páginas públicas y las de error
 usan un layout sin barra lateral.
 
@@ -79,13 +91,20 @@ pide a un dominio externo.
 1. **Given** el servidor de desarrollo arrancado, **When** se abre la página de inicio a
    1920×1080, **Then** la barra lateral, la barra superior y el contenido coinciden con la
    medición del boceto (±2 px; colores, radios y fuentes exactos) y con los criterios visuales.
+   La medición se hace solo a 1920×1080; por debajo de 1280 px se comprueba solo FR-027.
 2. **Given** la página de inicio abierta, **When** se revisan las peticiones de red, **Then**
    todas (CSS, JS, fuentes, íconos, imágenes) se sirven desde la propia intranet.
 3. **Given** la página de inicio abierta en cualquier ancho de ventana, **When** se hace clic en
    el logo, **Then** la barra lateral se esconde y la barra superior y el contenido ocupan todo el
    ancho; otro clic la vuelve a mostrar, y el estado elegido se mantiene al cambiar de página.
 4. **Given** una URL que no existe, **When** se abre, **Then** se muestra la página 404 en
-   español con el layout público y un enlace al inicio; lo mismo para 403 y 500 con su mensaje.
+   español con el layout público y un enlace al inicio; lo mismo para la 403 con su mensaje. La
+   500 se ve igual, pero es una página autónoma (FR-016).
+5. **Given** la página de inicio abierta, **When** se revisa la barra lateral, **Then** muestra
+   "Nombre Apellido", "Rol del usuario", "Home" como módulo activo, "Empleados/Usuarios" sin
+   destino y "Cerrar sesión" deshabilitado, y el contenido muestra solo la tarjeta de bienvenida.
+6. **Given** un formulario enviado por POST sin token CSRF, **When** la app lo recibe, **Then**
+   responde con la página 403 en español.
 
 ---
 
@@ -120,12 +139,14 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
 
 - Correo con mayúsculas o espacios al crear una cuenta: se guarda normalizado (minúsculas, sin
   espacios); dos correos que solo difieren en eso son la misma cuenta.
-- MySQL caído o inaccesible: las páginas que tocan la base responden con la página 500 y el
-  endpoint de salud sigue respondiendo (es de "vida", no de base de datos; ver Assumptions).
+- MySQL caído o inaccesible: las páginas que consultan la base (en esta spec, `/admin`)
+  responden con la página 500; el inicio, las páginas de error y el endpoint de salud siguen
+  respondiendo (es de "vida", no de base de datos; ver Assumptions).
 - Conexiones cerradas por MySQL (`wait_timeout`): la app las detecta y reconecta sin error visible.
-- `DEBUG` desactivado: se muestran las páginas de error personalizadas y nunca una traza.
-- Error al renderizar la página 500: se usa una página 500 mínima que no depende de la base de
-  datos ni del contexto de la petición.
+- `DEBUG` desactivado: se muestran las páginas de error personalizadas y nunca una traza; el
+  error completo va a la salida estándar del contenedor (logs de Docker).
+- Fallo de la base de datos o del contexto de la petición: la 500 no depende de ninguno de los dos
+  (FR-016), así que se muestra igual.
 - Archivo de tema en `static/css/themes/` con colores fijos: está permitido y el test no falla.
 
 ## Requirements *(mandatory)*
@@ -140,34 +161,49 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
 - **FR-002**: La configuración MUST dividirse en base, desarrollo y producción, y MUST leer de
   variables de entorno todo valor que cambie por entorno o sea secreto (clave secreta, `DEBUG`,
   hosts permitidos, credenciales de base de datos). Ningún secreto MUST estar en el repositorio.
+  Desarrollo MAY usar valores por defecto solo para `DEBUG` (verdadero), `ALLOWED_HOSTS`
+  (`localhost`, `127.0.0.1`), `DB_HOST` (`127.0.0.1`), `DB_PORT` (`3306`) y una `SECRET_KEY`
+  marcada como insegura; las credenciales de la base siempre salen del entorno.
 - **FR-003**: El archivo de entorno de ejemplo (`.env.example`) MUST documentar cada variable que
   la configuración lee, con un comentario en español y un valor de ejemplo no secreto.
 - **FR-004**: En producción, la ausencia de una variable obligatoria MUST impedir el arranque con
-  un error que la nombre.
+  un error que la nombre. Son obligatorias: `SECRET_KEY`, `ALLOWED_HOSTS`,
+  `CSRF_TRUSTED_ORIGINS`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `DB_HOST` (`DB_PORT` toma
+  `3306` si falta).
 - **FR-005**: La configuración de producción MUST tener `DEBUG` falso y cookies de sesión y CSRF
-  seguras (`Secure`).
+  seguras (`Secure`), confiar en la cabecera `X-Forwarded-Proto` del proxy HTTPS del NAS y
+  aceptar solo los orígenes de `CSRF_TRUSTED_ORIGINS`. HSTS lo configura el proxy, no Django.
 
 **Base de datos**
 
 - **FR-006**: La conexión a MySQL 8.4 MUST usar `utf8mb4` con colación `utf8mb4_0900_ai_ci`,
-  `sql_mode` estricto, `CONN_MAX_AGE = 60` y `CONN_HEALTH_CHECKS` activo, según
+  `sql_mode` estricto (incluye `STRICT_TRANS_TABLES`, `NO_ZERO_IN_DATE`, `NO_ZERO_DATE`,
+  `ERROR_FOR_DIVISION_BY_ZERO` y `NO_ENGINE_SUBSTITUTION`), `CONN_MAX_AGE = 60` y `CONN_HEALTH_CHECKS` activo, según
   `docs/ARQUITECTURA.md` §2.
 - **FR-007**: El repositorio MUST incluir `compose.dev.yml`, que levanta MySQL 8.4 local con esa
   configuración de caracteres y modo estricto.
 - **FR-008**: Los tests MUST ejecutarse contra la base de desarrollo o de CI, nunca contra una base
   real.
+- **FR-028**: La zona horaria MUST ser `America/Mexico_City` con `USE_TZ` activo, y el idioma
+  `es-mx`.
 
 **Cuentas**
 
 - **FR-009**: MUST existir un modelo de cuenta propio (app `accounts`) declarado como modelo de
   usuario del proyecto antes de la primera migración, con el correo como identificador único y sin
   nombre de usuario, según `docs/ARQUITECTURA.md` §11.1.
-- **FR-010**: El correo MUST guardarse normalizado (sin espacios, en minúsculas) y MUST ser único
-  tras la normalización.
-- **FR-011**: La creación de cuentas por línea de comandos (normal y de TI) MUST pedir correo y
-  contraseña; la de TI MUST dejar `is_staff` y `is_superuser` activos.
+- **FR-010**: El correo MUST guardarse normalizado (sin espacios al inicio ni al final y todo en
+  minúsculas, incluida la parte antes de la @) y MUST ser único tras la normalización. Un correo
+  vacío, mal formado o duplicado MUST rechazarse con el mensaje de validación de Django en
+  español, sin crear la cuenta. Se aceptan los correos que acepta el validador de correo de
+  Django (incluidos dominios con acentos), sin convertirlos.
+- **FR-011**: La creación de cuentas de TI por línea de comandos (`createsuperuser`) MUST pedir
+  solo correo y contraseña y dejar `is_staff` y `is_superuser` activos. No hay comando para
+  cuentas normales en esta spec.
 - **FR-012**: Esta spec MUST NOT agregar pantallas de cuentas (login, logout, cambio de
-  contraseña ni personalización de la consola de TI).
+  contraseña ni personalización de la consola de TI). La consola de TI (`/admin`) MUST quedar
+  habilitada con `User` registrado, con solo el ajuste necesario para trabajar con correo en lugar
+  de nombre de usuario.
 
 **Layout, errores y salud**
 
@@ -175,15 +211,26 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
   pública sin barra lateral, ambas con `lang="es"` y el atributo `data-theme` preparado para
   temas (vacío mientras no exista el modelo de temas), según `docs/ARQUITECTURA.md` §9.2.
 - **FR-014**: El nombre de usuario, el rol y los módulos de la barra lateral MUST ser marcadores
-  fijos; las specs 002 y 004 los reemplazan.
-- **FR-015**: MUST existir una página de inicio que use la plantilla base con el área de contenido
-  vacía, para ver el layout.
-- **FR-016**: MUST existir páginas de error 403, 404 y 500 en español sobre la plantilla pública,
+  fijos; las specs 002 y 004 los reemplazan. Marcadores: avatar circular con el ícono genérico
+  `person` de Material Symbols, nombre "Nombre Apellido", rol "Rol del usuario" y dos módulos:
+  "Home" (ícono `home`, enlaza al inicio y está activo en él) y "Empleados/Usuarios" (ícono
+  `group`, sin destino: inerte hasta la spec 005). "Cerrar sesión" se muestra deshabilitado
+  (`aria-disabled="true"`, sin destino) hasta la spec 002.
+- **FR-015**: MUST existir una página de inicio que use la plantilla base y muestre en el área de
+  contenido solo una tarjeta de bienvenida con el texto "Bienvenido a la Intranet LC".
+- **FR-016**: MUST existir páginas de error 403 y 404 en español sobre la plantilla pública, y una
+  500 autónoma con el mismo aspecto (ver abajo), todas
   con un mensaje claro y un enlace al inicio; la 500 MUST renderizarse sin consultar la base de
-  datos.
+  datos. Textos: 403 "Acceso denegado" / "No tienes permiso para ver esta página."; 404 "Página
+  no encontrada" / "La página que buscas no existe o se movió."; 500 "Error del servidor" /
+  "Ocurrió un problema inesperado. Intenta de nuevo en unos minutos." La 500 es una página
+  autónoma con el mismo aspecto que la plantilla pública (mismas hojas de estilo), pero sin
+  heredar plantillas ni usar el contexto de la petición. En esta spec la 403 aparece ante un
+  fallo de CSRF o una denegación explícita (`PermissionDenied`).
 - **FR-017**: MUST existir un único endpoint de salud público (sin sesión) que responda con éxito
   (HTTP 200) mientras la aplicación esté viva, sin consultar la base de datos y sin exponer
-  información interna. Una caída de MySQL MUST NOT hacer que el contenedor se marque como no
+  información interna: su cuerpo es exactamente `{"status": "ok"}`, sin cabeceras propias además de las que pone
+  Django (ninguna con la versión de la app o del servidor). Una caída de MySQL MUST NOT hacer que el contenedor se marque como no
   saludable. MUST quedar marcado como público para que siga accesible cuando la spec 002 haga todo
   privado por defecto.
 
@@ -193,7 +240,10 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
   muestra la barra lateral en cualquier tamaño de pantalla y recuerda el estado entre páginas. Sin
   estado elegido, la barra lateral empieza visible desde 1280 px de ancho y escondida por debajo;
   el estado elegido con el clic manda sobre ese valor inicial. Es la
-  única pieza de JavaScript propio de esta spec (art. VI: justificada por este requisito).
+  única pieza de JavaScript propio de esta spec (art. VI: justificada por este requisito). El estado elegido se recuerda en el navegador (también
+  tras cerrarlo) hasta que se vuelva a hacer clic. Por debajo de 1280 px la barra lateral visible
+  desplaza el contenido, igual que en escritorio. Sin JavaScript, la barra lateral se muestra
+  según el ancho (visible desde 1280 px).
 
 **Estilos y recursos estáticos**
 
@@ -205,9 +255,11 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
   Material Symbols Outlined y el logo MUST servirse como archivos locales en `static/`; ninguna
   página MUST pedir recursos a un dominio externo.
 - **FR-021**: Un test automático MUST fallar si encuentra colores fijos (`#rgb`, `#rrggbb`,
-  `rgb(`, `rgba(`, `hsl(`) en CSS o plantillas propias fuera de `static/css/tokens.css` y
-  `static/css/themes/`, indicando archivo y línea. Las librerías de terceros en `static/` quedan
-  excluidas.
+  `rgb(`, `rgba(`, `hsl(`, `hsla(` o nombres de color como `white` o `red`; se permiten
+  `transparent`, `currentColor` e `inherit`) o una `font-family` distinta de `var(--…)` en CSS
+  o plantillas propias (incluidos los atributos `style="…"`) fuera de `static/css/tokens.css` y
+  `static/css/themes/`, indicando archivo y línea. Las librerías de terceros quedan
+  excluidas: archivos minificados (`*.min.css`, `*.min.js`) y `static/fonts/`.
 
 **Calidad, contenedor e integración continua**
 
@@ -235,9 +287,9 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
 
 - **SC-001**: Una persona nueva en el equipo pone en marcha el proyecto en local, solo con el
   README y el archivo de entorno de ejemplo, en menos de 15 minutos (sin contar descargas).
-- **SC-002**: El 100 % de los recursos que carga la página de inicio provienen de la propia
-  intranet (0 peticiones externas).
-- **SC-003**: El layout base cumple los 8 criterios visuales y la medición de `ui-verifier`
+- **SC-002**: El 100 % de los recursos que cargan la página de inicio y las páginas de error
+  provienen de la propia intranet (0 peticiones externas).
+- **SC-003**: El layout base cumple los 9 criterios visuales y la medición de `ui-verifier`
   contra `empleados.html` no tiene diferencias fuera de tolerancia ni diferencias visuales abiertas.
 - **SC-004**: Un color fijo fuera de tokens o temas, un error de ruff o un test en rojo ponen la
   integración continua en rojo el 100 % de las veces.
@@ -252,27 +304,33 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
 como vista previa).
 
 **Mapa de elementos**: `design/mockups/README.md`, sección "001-fundacion / layout base", con sus
-diferencias intencionales (clic en el logo; textos de ejemplo). El contenido central queda
-vacío. Las capturas aprobadas quedan en `specs/001-fundacion/capturas/` y sirven de referencia del
+diferencias intencionales (clic en el logo; textos de ejemplo). El contenido central muestra
+solo la tarjeta de bienvenida. Las capturas aprobadas quedan en `specs/001-fundacion/capturas/` y sirven de referencia del
 layout a las specs siguientes.
 
 **Criterios visuales** (los revisa `ui-verifier` al cerrar la historia 2):
-1. Barra superior en `--color-primary`, de 64 px de alto, que empieza en el borde derecho de la
-   barra lateral (x = 256 px); a la izquierda, el logo dentro de un cuadro redondeado y el nombre de
+1. Barra superior en `--color-primary`, de 64 px de alto, que con la lateral visible empieza en
+   su borde derecho (x = 256 px) y con la lateral escondida en x = 0; a la izquierda, el logo dentro de un cuadro redondeado y el nombre de
    la empresa en blanco.
 2. Barra lateral de `--sidebar-width` (256 px) y alto completo, fondo `--color-surface`; su bloque
    superior en degradado azul marino muestra avatar circular de 64 px, nombre y rol (marcadores
    fijos) centrados.
-3. Lista de módulos con ícono de Material Symbols de 20 px y texto; el módulo activo como píldora
+3. Lista de módulos con ícono de Material Symbols de 20 px (relleno y grosor como en el boceto)
+   y texto; el módulo activo como píldora
    de fondo `--color-primary`, texto blanco y radio de 12 px; el resto en `--color-text-muted`.
 4. "Cerrar sesión" al pie de la barra lateral, con ícono y texto en `--color-danger`.
 5. Área de contenido sobre `--color-bg` (y `--bg-image`), con ancho máximo `--content-max`; en
-   esta spec, vacía o con una tarjeta blanca (`--color-surface`, `--radius-md`) de bienvenida.
+   esta spec contiene solo la tarjeta blanca de bienvenida (`--color-surface`, `--radius-md`).
 6. Todo el texto en Inter (`--font-base`), cuerpo de 14 px.
 7. Clic en el logo esconde o muestra la barra lateral en cualquier ancho; con la lateral
    escondida, la barra superior y el contenido ocupan todo el ancho.
-8. Páginas 403/404/500 sobre la plantilla pública (sin barra lateral): código, mensaje en español
+8. Páginas 403 y 404 sobre la plantilla pública y 500 autónoma con el mismo aspecto (sin barra
+   lateral): código, mensaje en español
    y botón "Ir al inicio" en `--color-primary`.
+9. Hover y foco: los ítems no activos cambian de fondo al pasar el puntero, como en el boceto; el
+   logo y "Cerrar sesión" solo cambian el cursor, sin cambio de color. Al navegar con teclado, el
+   logo, los ítems y "Cerrar sesión" muestran un contorno de foco de 2 px en `--color-primary`
+   sobre fondo claro y en `--color-surface` sobre la barra superior.
 
 ## Permisos *(obligatoria si la spec muestra o modifica datos)*
 

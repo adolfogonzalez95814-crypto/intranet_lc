@@ -34,8 +34,9 @@
 - Excepción: 001 es la base técnica; el stack (Python 3.13, Django 5.2, MySQL 8.4, uv, Bootstrap,
   HTMX) lo fija la constitución (art. III) y el usuario lo pidió explícitamente. La spec nombra ese
   stack y rutas de `docs/ARQUITECTURA.md`, pero deja el código y la configuración exacta para
-  `plan.md`. Sus "usuarios" son el equipo de desarrollo y TI.
+  `plan.md`. Sus "usuarios" son el equipo de desarrollo y TI. La excepción alcanza también a los
+  criterios de éxito (SC-003, SC-004, SC-005), porque miden herramientas fijas del proyecto.
 - SC-006 (memoria < 512 MB) se mide en local con Docker Desktop; en el NAS se confirma al
   desplegar.
-- Decisión tomada sin preguntar (documentada en Assumptions): endpoint de salud de "vida", sin
-  comprobar MySQL. Si se prefiere que compruebe la base, cambiar FR-017 en `/speckit.clarify`.
+- Endpoint de salud de "vida" (sin comprobar MySQL) confirmado en la sesión de aclaraciones del
+  2026-11-30.

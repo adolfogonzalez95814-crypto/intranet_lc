@@ -8,7 +8,7 @@ Cada pantalla con boceto tiene aquí su **mapa de elementos** (selector en el bo
 
 ## 001-fundacion / layout base
 
-Referencia: barra superior y barra lateral de `005-expedientes-rh/empleados.html`. El contenido central queda vacío; nombre, rol y módulos son marcadores fijos hasta las specs 002 y 004.
+Referencia: barra superior y barra lateral de `005-expedientes-rh/empleados.html`. El contenido central muestra solo una tarjeta de bienvenida (no se compara con el boceto); nombre, rol y módulos ("Home" y "Empleados/Usuarios") son marcadores fijos hasta las specs 002 y 004.
 
 **Mapa de elementos**
 
