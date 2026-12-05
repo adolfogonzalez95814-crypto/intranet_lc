@@ -2,6 +2,7 @@
 {% block title %}Acceso denegado · Intranet LC{% endblock %}
 {% block content %}
 <section class="error-card">
+  <p class="error-card__code" data-ui="error-code">403</p>
   <h1>Acceso denegado</h1>
   <p>No tienes permiso para ver esta página.</p>
   <a class="btn btn-primary" href="{% url 'core:home' %}">Ir al inicio</a>

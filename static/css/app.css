@@ -247,7 +247,7 @@ html[data-sidebar="closed"] .sidebar {
   text-decoration: none;
   transition: background-color 0.15s, color 0.15s;
 }
-a.sidebar__item[href]:hover {
+a.sidebar__item[href]:not([aria-current]):hover {
   background-color: var(--color-primary-soft);
   color: var(--color-text);
 }
@@ -309,6 +309,13 @@ a.sidebar__item[href]:hover {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+}
+.error-card .error-card__code {
+  margin: 0 0 var(--space-xs);
+  font-size: 48px;
+  line-height: 56px;
+  font-weight: 700;
+  color: var(--color-primary);
 }
 .error-card h1 {
   margin: 0 0 var(--space-sm);

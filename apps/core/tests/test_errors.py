@@ -56,3 +56,17 @@ def test_500_template_does_not_inherit():
     source = (Path(settings.BASE_DIR) / "templates/errors/500.html").read_text(encoding="utf-8")
     assert "{% extends" not in source
     assert "{% include" not in source
+
+
+@pytest.mark.parametrize(
+    ("path", "code"), [("/denegado/", "403"), ("/no-existe/", "404"), ("/falla/", "500")]
+)
+@override_settings(DEBUG=False)
+def test_error_pages_show_their_code(path, code):
+    response = Client(raise_request_exception=False).get(path)
+    assert f'data-ui="error-code">{code}<' in response.content.decode()
+
+
+def test_hover_rule_excludes_active_sidebar_item():
+    css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
+    assert "a.sidebar__item[href]:not([aria-current]):hover" in css
