@@ -271,24 +271,30 @@ Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cer
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 
+
 class UserManager(BaseUserManager):
     use_in_migrations = True
+
     def create_user(self, email, password=None, **extra):
         user = self.model(email=email, **extra)
         user.set_password(password)
         user.save(using=self._db)
         return user
+
     def create_superuser(self, email, password, **extra):
         return self.create_user(email, password, is_staff=True, is_superuser=True, **extra)
 
+
 class User(AbstractUser):
-    username = None                          # se entra con el correo
+    username = None  # se entra con el correo
     email = models.EmailField("correo", unique=True)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
     objects = UserManager()
+
     class Meta:
         db_table = "users"
+
     def save(self, *args, **kwargs):
         self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
@@ -297,29 +303,43 @@ class User(AbstractUser):
 ```python
 # forms.py — el campo se llama "username" en Django, pero recibe el correo
 from django.contrib.auth.forms import AuthenticationForm
+
+
 class LoginForm(AuthenticationForm):
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
 
+
 # urls.py
 app_name = "accounts"
 urlpatterns = [
-    path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html",
-         authentication_form=LoginForm, redirect_authenticated_user=True), name="login"),
+    path(
+        "login/",
+        auth_views.LoginView.as_view(
+            template_name="accounts/login.html",
+            authentication_form=LoginForm,
+            redirect_authenticated_user=True,
+        ),
+        name="login",
+    ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
-    path("contrasena/", auth_views.PasswordChangeView.as_view(
-         template_name="accounts/password_change.html",
-         success_url=reverse_lazy("core:home")), name="password_change"),   # voluntario
+    path(
+        "contrasena/",
+        auth_views.PasswordChangeView.as_view(
+            template_name="accounts/password_change.html", success_url=reverse_lazy("core:home")
+        ),
+        name="password_change",
+    ),  # voluntario
 ]
 ```
 
 ```python
 # config/settings/base.py (extracto)
-AUTH_USER_MODEL = "accounts.User"           # spec 001: antes de la primera migración
+AUTH_USER_MODEL = "accounts.User"  # spec 001: antes de la primera migración
 MIDDLEWARE = [
     # ... los de Django por defecto ...
-    "django.contrib.auth.middleware.LoginRequiredMiddleware",   # spec 002
-    "apps.authz.middleware.PermissionsMiddleware",              # spec 004
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",  # spec 002
+    "apps.authz.middleware.PermissionsMiddleware",  # spec 004
 ]
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "core:home"
@@ -339,32 +359,39 @@ Plantilla de login: input `name="username" type="email"` con etiqueta "Correo el
 class Department(models.Model):
     name = models.CharField("nombre", max_length=100, unique=True)
     receives_tickets = models.BooleanField(default=False)
+
     class Meta:
         db_table = "departments"
 
-class Branch(models.Model):                  # sucursal: solo filtra, no da permisos
+
+class Branch(models.Model):  # sucursal: solo filtra, no da permisos
     name = models.CharField("nombre", max_length=100, unique=True)
     is_active = models.BooleanField(default=True)
+
     class Meta:
         db_table = "branches"
 
+
 # apps/employees/models.py
 class Employee(models.Model):
-    user = models.OneToOneField("accounts.User", null=True, blank=True,
-                                on_delete=models.SET_NULL, related_name="employee")
+    user = models.OneToOneField(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="employee"
+    )
     employee_number = models.CharField("número de empleado", max_length=20, unique=True)
     first_name = models.CharField("nombre", max_length=100)
     last_name = models.CharField("apellidos", max_length=100)
-    email = models.EmailField("correo empresarial", unique=True)    # = correo de acceso
+    email = models.EmailField("correo empresarial", unique=True)  # = correo de acceso
     phone = models.CharField("teléfono empresarial", max_length=30)
-    birth_date = models.DateField("fecha de nacimiento")            # dato personal (P5, P11)
+    birth_date = models.DateField("fecha de nacimiento")  # dato personal (P5, P11)
     position = models.CharField("puesto", max_length=100)
     department = models.ForeignKey("org.Department", null=True, on_delete=models.PROTECT)
     branch = models.ForeignKey("org.Branch", null=True, on_delete=models.PROTECT)
-    manager = models.ForeignKey("self", null=True, blank=True,
-                                on_delete=models.SET_NULL, related_name="subordinates")
+    manager = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="subordinates"
+    )
     hire_date = models.DateField("fecha de ingreso")
     is_active = models.BooleanField(default=True)
+
     class Meta:
         db_table = "employees"
 ```
@@ -376,11 +403,12 @@ class Employee(models.Model):
 @transaction.atomic
 def handle(self, *args, **opts):
     ti, _ = Role.objects.get_or_create(name="TI", defaults={"is_system": True})
-    for code, scopes in PERMISSIONS.items():          # scopes ordenados de menor a mayor
+    for code, scopes in PERMISSIONS.items():  # scopes ordenados de menor a mayor
         perm, _ = Permission.objects.update_or_create(code=code)
-        RolePermission.objects.update_or_create(role=ti, permission=perm,
-                                                defaults={"scope": scopes[-1]})
-    Permission.objects.exclude(code__in=PERMISSIONS).delete()   # catálogo cerrado
+        RolePermission.objects.update_or_create(
+            role=ti, permission=perm, defaults={"scope": scopes[-1]}
+        )
+    Permission.objects.exclude(code__in=PERMISSIONS).delete()  # catálogo cerrado
 ```
 
 ### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 007)
@@ -405,16 +433,19 @@ def handle(self, *args, **opts):
 ```python
 # apps/core/models.py (spec 007)
 class Theme(models.Model):
-    slug = models.SlugField(unique=True)          # debe existir static/css/themes/<slug>.css
+    slug = models.SlugField(unique=True)  # debe existir static/css/themes/<slug>.css
     name = models.CharField(max_length=80)
     starts_on = models.DateField(null=True, blank=True)
     ends_on = models.DateField(null=True, blank=True)
-    forced = models.BooleanField(default=False)   # activar ya, ignorando fechas
+    forced = models.BooleanField(default=False)  # activar ya, ignorando fechas
+
 
 # apps/core/context_processors.py
 def theme(request):
     today = timezone.localdate()
-    t = (Theme.objects.filter(forced=True).first()
-         or Theme.objects.filter(starts_on__lte=today, ends_on__gte=today).first())
+    t = (
+        Theme.objects.filter(forced=True).first()
+        or Theme.objects.filter(starts_on__lte=today, ends_on__gte=today).first()
+    )
     return {"theme_slug": t.slug if t else None}
 ```

@@ -294,23 +294,30 @@ Se calculan **en cada petición** con una consulta. Un cambio de rol se refleja 
 ```python
 # apps/authz/loader.py
 def load_permissions(user) -> dict[str, str]:
-    rows = (RolePermission.objects.filter(role__user_roles__user=user)
-            .values_list("permission__code", "scope"))
+    rows = RolePermission.objects.filter(role__user_roles__user=user).values_list(
+        "permission__code", "scope"
+    )
     result = {}
     for code, scope in rows:
         if code not in result or SCOPE_RANK[scope] > SCOPE_RANK[result[code]]:
             result[code] = scope
     return result
 
+
 # apps/authz/middleware.py
 class PermissionsMiddleware:
-    def __init__(self, get_response): self.get_response = get_response
+    def __init__(self, get_response):
+        self.get_response = get_response
+
     def __call__(self, request):
         u = request.user
         if u.is_authenticated:
             u.perms = load_permissions(u)
-            emp = (Employee.objects.filter(user_id=u.id)
-                   .values("id", "department_id", "manager_id").first())
+            emp = (
+                Employee.objects.filter(user_id=u.id)
+                .values("id", "department_id", "manager_id")
+                .first()
+            )
             u.employee_id = emp["id"] if emp else None
             u.department_id = emp["department_id"] if emp else None
         return self.get_response(request)
@@ -321,29 +328,32 @@ class PermissionsMiddleware:
 ```python
 # apps/authz/authorize.py
 def authorize(user, perm: str, resource=None) -> bool:
-    if user is None or not user.is_active:                       # 1
+    if user is None or not user.is_active:  # 1
         return False
-    if perm not in PERMISSIONS:                                  # 2
+    if perm not in PERMISSIONS:  # 2
         logger.error("Permiso fuera del catálogo: %s", perm)
         return False
     if any(rule(user, perm, resource) for rule in BLOCK_RULES):  # 3
         return False
     if any(rule(user, perm, resource) for rule in GRANT_RULES):  # 4
         return True
-    scope = user.perms.get(perm)                                 # 5
-    if scope is None:                                            # 6
+    scope = user.perms.get(perm)  # 5
+    if scope is None:  # 6
         return False
-    if resource is None:                                         # 7
+    if resource is None:  # 7
         return True
-    if scope == "all":                                           # 8
+    if scope == "all":  # 8
         return True
-    owner_id, department_id = describe(resource)                 # sección 4
-    if (scope == "department" and user.department_id is not None
-            and department_id == user.department_id):            # 9
+    owner_id, department_id = describe(resource)  # sección 4
+    if (
+        scope == "department"
+        and user.department_id is not None
+        and department_id == user.department_id
+    ):  # 9
         return True
-    if owner_id == user.id:                                      # 10
+    if owner_id == user.id:  # 10
         return True
-    return False                                                 # 11
+    return False  # 11
 ```
 
 ### 9.5 Uso en vistas, servicios y listados
@@ -356,6 +366,7 @@ def assign_ticket(request, pk):
     ...
     services.assign_ticket(actor=request.user, ticket_id=pk, **form.cleaned_data)
 
+
 # apps/tickets/services.py — verificación específica
 def assign_ticket(actor, ticket_id, assignee):
     ticket = Ticket.objects.get(pk=ticket_id)
@@ -365,10 +376,12 @@ def assign_ticket(actor, ticket_id, assignee):
         ...
         log_event(actor, "tickets.assign", ticket)
 
+
 # apps/tickets/selectors.py — listado: el alcance se convierte en WHERE
 def list_tickets(user):
-    return (Ticket.objects.filter(scope_filter(user, "tickets.view", "ticket"))
-            .select_related("requester", "department"))
+    return Ticket.objects.filter(scope_filter(user, "tickets.view", "ticket")).select_related(
+        "requester", "department"
+    )
 ```
 
 - Las vistas **nunca** usan `Model.objects` directamente: lecturas en `selectors`, escrituras en `services`.
