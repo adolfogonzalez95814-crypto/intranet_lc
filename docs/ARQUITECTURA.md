@@ -266,39 +266,7 @@ Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cer
 
 ### 11.1 Cuenta (`apps/accounts`, spec 001 el modelo; 002 las vistas)
 
-```python
-# models.py
-from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.db import models
-
-
-class UserManager(BaseUserManager):
-    use_in_migrations = True
-
-    def create_user(self, email, password=None, **extra):
-        user = self.model(email=email, **extra)
-        user.set_password(password)
-        user.save(using=self._db)
-        return user
-
-    def create_superuser(self, email, password, **extra):
-        return self.create_user(email, password, is_staff=True, is_superuser=True, **extra)
-
-
-class User(AbstractUser):
-    username = None  # se entra con el correo
-    email = models.EmailField("correo", unique=True)
-    USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = []
-    objects = UserManager()
-
-    class Meta:
-        db_table = "users"
-
-    def save(self, *args, **kwargs):
-        self.email = self.email.strip().lower()
-        super().save(*args, **kwargs)
-```
+`models.py` (implementado en la spec 001): [`apps/accounts/models.py`](../apps/accounts/models.py).
 
 ```python
 # forms.py — el campo se llama "username" en Django, pero recibe el correo

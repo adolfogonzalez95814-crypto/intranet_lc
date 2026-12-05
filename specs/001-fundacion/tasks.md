@@ -115,8 +115,8 @@
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T036 [P] Reemplazar `docs/ARQUITECTURA.md` §11.1 por la ruta real de `apps/accounts/models.py` (regla de §11) y actualizar `CONTEXTO_PROYECTO.md` con el estado de la spec 001
-- [ ] T037 Pasada final: `uv run pytest -q --cov` (≥ 80 %), `ruff` sin reportes, `quickstart.md` completo (SC-001, SC-005) y `git status` limpio de `.env*`
+- [x] T036 [P] Reemplazar `docs/ARQUITECTURA.md` §11.1 por la ruta real de `apps/accounts/models.py` (regla de §11) y actualizar `CONTEXTO_PROYECTO.md` con el estado de la spec 001
+- [x] T037 Pasada final: `uv run pytest -q --cov` (≥ 80 %), `ruff` sin reportes, `quickstart.md` completo (SC-001, SC-005) y `git status` limpio de `.env*`
 
 ---
 
