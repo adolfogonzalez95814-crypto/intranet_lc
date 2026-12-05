@@ -53,10 +53,10 @@
 ### Implementation for User Story 1
 
 - [X] T012 [US1] Implementar `User` y `UserManager` en `apps/accounts/models.py` (`db_table="users"`, `AbstractUser` con `username=None`, `USERNAME_FIELD="email"`, `use_in_migrations=True`, `save()` normalizador) siguiendo `docs/ARQUITECTURA.md` §11.1; `User.email` y demás campos según data-model.md `User.email`, `User.is_staff`, `User.is_superuser` (FR-009, FR-010, FR-011)
-- [ ] T013 [US1] Generar `apps/accounts/migrations/0001_initial.py` con `makemigrations` (primera migración del proyecto, tras declarar `AUTH_USER_MODEL`) y aplicar `migrate` contra MySQL local (FR-009)
+- [X] T013 [US1] Generar `apps/accounts/migrations/0001_initial.py` con `makemigrations` (primera migración del proyecto, tras declarar `AUTH_USER_MODEL`) y aplicar `migrate` contra MySQL local (FR-009)
 - [X] T014 [US1] Registrar `User` en `apps/accounts/admin.py` con `UserAdmin` ajustado a correo (sin `username`; `add_fieldsets` con correo y contraseña) y cablear `config/urls.py` con `/admin/` hasta dejar T009–T011 en verde (FR-012)
 - [X] T015 [P] [US1] Escribir `README.md` en español: arranque local, tests y construcción de la imagen (FR-025)
-- [ ] T016 [US1] Validar US1 con `quickstart.md` pasos 1–4 y 8; verificar en MySQL que la BD usa `utf8mb4`/`utf8mb4_0900_ai_ci` y `sql_mode` estricto (AC1)
+- [X] T016 [US1] Validar US1 con `quickstart.md` pasos 1–4 y 8; verificar en MySQL que la BD usa `utf8mb4`/`utf8mb4_0900_ai_ci` y `sql_mode` estricto (AC1)
 
 **Checkpoint**: US1 funcional e independiente (MVP).
 

@@ -20,9 +20,17 @@ class UserManager(BaseUserManager):
         return self.create_user(email, password, **extra)
 
 
+class NormalizedEmailField(models.EmailField):
+    """Correo sin espacios en los extremos y en minúsculas, también al validar."""
+
+    def to_python(self, value):
+        value = super().to_python(value)
+        return value.strip().lower() if isinstance(value, str) else value
+
+
 class User(AbstractUser):
     username = None  # se entra con el correo
-    email = models.EmailField("correo", unique=True)
+    email = NormalizedEmailField("correo", unique=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

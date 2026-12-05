@@ -3,7 +3,7 @@
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 
 User = get_user_model()
 pytestmark = pytest.mark.django_db
@@ -24,7 +24,7 @@ def test_email_is_normalized_on_save():
 
 def test_email_unique_after_normalizing():
     User.objects.create_user("ana@empresa.com", "clave-Segura-123")
-    with pytest.raises(IntegrityError):
+    with pytest.raises(IntegrityError), transaction.atomic():
         User.objects.create_user("ANA@Empresa.com ", "clave-Segura-123")
     assert User.objects.count() == 1
 
