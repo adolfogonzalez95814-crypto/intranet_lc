@@ -18,11 +18,11 @@
 
 **Purpose**: proyecto uv, configuración y herramientas de calidad
 
-- [ ] T001 Crear el proyecto con uv en `pyproject.toml` (Python 3.13, Django 5.2) y agregar con `uv add`: `mysqlclient`, `gunicorn`, `whitenoise`; dev: `pytest`, `pytest-django`, `pytest-cov`, `ruff` (FR-001, FR-022)
-- [ ] T002 [P] Configurar en `pyproject.toml` pytest-django (`DJANGO_SETTINGS_MODULE=config.settings.dev`), cobertura con `--cov-fail-under=80` y ruff (FR-022)
-- [ ] T003 [P] Crear `compose.dev.yml` con MySQL 8.4 local (`utf8mb4`, `utf8mb4_0900_ai_ci`, `sql_mode` estricto de FR-006) (FR-007)
+- [X] T001 Crear el proyecto con uv en `pyproject.toml` (Python 3.13, Django 5.2) y agregar con `uv add`: `mysqlclient`, `gunicorn`, `whitenoise`; dev: `pytest`, `pytest-django`, `pytest-cov`, `ruff` (FR-001, FR-022)
+- [X] T002 [P] Configurar en `pyproject.toml` pytest-django (`DJANGO_SETTINGS_MODULE=config.settings.dev`), cobertura con `--cov-fail-under=80` y ruff (FR-022)
+- [X] T003 [P] Crear `compose.dev.yml` con MySQL 8.4 local (`utf8mb4`, `utf8mb4_0900_ai_ci`, `sql_mode` estricto de FR-006) (FR-007)
 - [ ] T004 [P] Crear `.env.example` con cada variable que lee la configuración, comentario en español y valor de ejemplo no secreto (FR-003)
-- [ ] T005 Crear el esqueleto de carpetas: `manage.py`, `config/{__init__,urls,wsgi}.py`, `config/settings/__init__.py`, `apps/accounts/`, `apps/core/` con sus `__init__.py`, `apps.py` y `tests/` (plan: Source Code)
+- [X] T005 Crear el esqueleto de carpetas: `manage.py`, `config/{__init__,urls,wsgi}.py`, `config/settings/__init__.py`, `apps/accounts/`, `apps/core/` con sus `__init__.py`, `apps.py` y `tests/` (plan: Source Code)
 
 ---
 
@@ -30,9 +30,9 @@
 
 **Purpose**: settings por entorno y conexión MySQL
 
-- [ ] T006 Escribir en `tests/test_settings_env.py` los tests RED: `prod` sin cada variable obligatoria de FR-004 lanza `ImproperlyConfigured` nombrándola; `DB_PORT` por defecto `3306`; `dev` usa los defaults permitidos de FR-002 y exige credenciales de BD; `prod` con `DEBUG` falso, cookies `Secure`, `SECURE_PROXY_SSL_HEADER` y `CSRF_TRUSTED_ORIGINS` tomado solo de la variable de entorno (FR-002, FR-004, FR-005)
-- [ ] T007 Implementar `config/settings/base.py` con helper `env(name, default=None, required=False)`, `TIME_ZONE="America/Mexico_City"`, `USE_TZ=True`, `LANGUAGE_CODE="es-mx"`, `AUTH_USER_MODEL="accounts.User"`, `INSTALLED_APPS` con `apps.accounts` (creada en T005), MySQL (`OPTIONS` charset, `init_command` con `sql_mode` estricto y `SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci`, `CONN_MAX_AGE=60`, `CONN_HEALTH_CHECKS=True`, `TEST` con mismo charset/colación), WhiteNoise y `STATIC_ROOT` (FR-002, FR-006, FR-008, FR-028)
-- [ ] T008 [P] Implementar `config/settings/dev.py` (defaults de FR-002) y `config/settings/prod.py` (obligatorias de FR-004, `DEBUG=False`, cookies `Secure`, `SECURE_PROXY_SSL_HEADER`, `CSRF_TRUSTED_ORIGINS`) hasta dejar T006 en verde (FR-002, FR-004, FR-005)
+- [X] T006 Escribir en `tests/test_settings_env.py` los tests RED: `prod` sin cada variable obligatoria de FR-004 lanza `ImproperlyConfigured` nombrándola; `DB_PORT` por defecto `3306`; `dev` usa los defaults permitidos de FR-002 y exige credenciales de BD; `prod` con `DEBUG` falso, cookies `Secure`, `SECURE_PROXY_SSL_HEADER` y `CSRF_TRUSTED_ORIGINS` tomado solo de la variable de entorno (FR-002, FR-004, FR-005)
+- [X] T007 Implementar `config/settings/base.py` con helper `env(name, default=None, required=False)`, `TIME_ZONE="America/Mexico_City"`, `USE_TZ=True`, `LANGUAGE_CODE="es-mx"`, `AUTH_USER_MODEL="accounts.User"`, `INSTALLED_APPS` con `apps.accounts` (creada en T005), MySQL (`OPTIONS` charset, `init_command` con `sql_mode` estricto y `SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci`, `CONN_MAX_AGE=60`, `CONN_HEALTH_CHECKS=True`, `TEST` con mismo charset/colación), WhiteNoise y `STATIC_ROOT` (FR-002, FR-006, FR-008, FR-028)
+- [X] T008 [P] Implementar `config/settings/dev.py` (defaults de FR-002) y `config/settings/prod.py` (obligatorias de FR-004, `DEBUG=False`, cookies `Secure`, `SECURE_PROXY_SSL_HEADER`, `CSRF_TRUSTED_ORIGINS`) hasta dejar T006 en verde (FR-002, FR-004, FR-005)
 
 **Checkpoint**: settings verdes; las historias pueden empezar.
 
@@ -46,16 +46,16 @@
 
 ### Tests for User Story 1 (RED primero)
 
-- [ ] T009 [P] [US1] Escribir en `apps/accounts/tests/test_models.py` los tests RED de `User` y `UserManager`: normaliza `email` (strip + minúsculas completo), único tras normalizar, rechaza vacío/mal formado/duplicado con mensaje de validación en español sin crear cuenta, `create_superuser` activa `is_staff` e `is_superuser`, `REQUIRED_FIELDS == []`, `username` inexistente; campo `User.email` según data-model.md `User.email` (FR-009, FR-010, FR-011)
-- [ ] T010 [P] [US1] Escribir en `apps/accounts/tests/test_commands.py` el test RED de `createsuperuser` (`call_command` con correo y contraseña, sin pedir username) y en `apps/accounts/tests/test_admin.py` el test RED de que `/admin/` lista cuentas por correo sin campo de usuario para una cuenta de TI (FR-011, FR-012)
-- [ ] T011 [P] [US1] Escribir en `apps/core/tests/test_i18n.py` el test RED de zona horaria `America/Mexico_City` y textos de `/admin/login/` en español (FR-028)
+- [X] T009 [P] [US1] Escribir en `apps/accounts/tests/test_models.py` los tests RED de `User` y `UserManager`: normaliza `email` (strip + minúsculas completo), único tras normalizar, rechaza vacío/mal formado/duplicado con mensaje de validación en español sin crear cuenta, `create_superuser` activa `is_staff` e `is_superuser`, `REQUIRED_FIELDS == []`, `username` inexistente; campo `User.email` según data-model.md `User.email` (FR-009, FR-010, FR-011)
+- [X] T010 [P] [US1] Escribir en `apps/accounts/tests/test_commands.py` el test RED de `createsuperuser` (`call_command` con correo y contraseña, sin pedir username) y en `apps/accounts/tests/test_admin.py` el test RED de que `/admin/` lista cuentas por correo sin campo de usuario para una cuenta de TI (FR-011, FR-012)
+- [X] T011 [P] [US1] Escribir en `apps/core/tests/test_i18n.py` el test RED de zona horaria `America/Mexico_City` y textos de `/admin/login/` en español (FR-028)
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Implementar `User` y `UserManager` en `apps/accounts/models.py` (`db_table="users"`, `AbstractUser` con `username=None`, `USERNAME_FIELD="email"`, `use_in_migrations=True`, `save()` normalizador) siguiendo `docs/ARQUITECTURA.md` §11.1; `User.email` y demás campos según data-model.md `User.email`, `User.is_staff`, `User.is_superuser` (FR-009, FR-010, FR-011)
+- [X] T012 [US1] Implementar `User` y `UserManager` en `apps/accounts/models.py` (`db_table="users"`, `AbstractUser` con `username=None`, `USERNAME_FIELD="email"`, `use_in_migrations=True`, `save()` normalizador) siguiendo `docs/ARQUITECTURA.md` §11.1; `User.email` y demás campos según data-model.md `User.email`, `User.is_staff`, `User.is_superuser` (FR-009, FR-010, FR-011)
 - [ ] T013 [US1] Generar `apps/accounts/migrations/0001_initial.py` con `makemigrations` (primera migración del proyecto, tras declarar `AUTH_USER_MODEL`) y aplicar `migrate` contra MySQL local (FR-009)
-- [ ] T014 [US1] Registrar `User` en `apps/accounts/admin.py` con `UserAdmin` ajustado a correo (sin `username`; `add_fieldsets` con correo y contraseña) y cablear `config/urls.py` con `/admin/` hasta dejar T009–T011 en verde (FR-012)
-- [ ] T015 [P] [US1] Escribir `README.md` en español: arranque local, tests y construcción de la imagen (FR-025)
+- [X] T014 [US1] Registrar `User` en `apps/accounts/admin.py` con `UserAdmin` ajustado a correo (sin `username`; `add_fieldsets` con correo y contraseña) y cablear `config/urls.py` con `/admin/` hasta dejar T009–T011 en verde (FR-012)
+- [X] T015 [P] [US1] Escribir `README.md` en español: arranque local, tests y construcción de la imagen (FR-025)
 - [ ] T016 [US1] Validar US1 con `quickstart.md` pasos 1–4 y 8; verificar en MySQL que la BD usa `utf8mb4`/`utf8mb4_0900_ai_ci` y `sql_mode` estricto (AC1)
 
 **Checkpoint**: US1 funcional e independiente (MVP).
