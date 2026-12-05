@@ -1,0 +1,10 @@
+{% extends "base_public.html" %}
+{% block title %}Página no encontrada · Intranet LC{% endblock %}
+{% block content %}
+<section class="error-card">
+  <p class="error-card__code" data-ui="error-code">404</p>
+  <h1>Página no encontrada</h1>
+  <p>La página que buscas no existe o se movió.</p>
+  <a class="btn btn-primary" href="{% url 'core:home' %}">Ir al inicio</a>
+</section>
+{% endblock %}

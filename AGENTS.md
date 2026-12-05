@@ -16,7 +16,7 @@ Lee **solo la sección** que la tarea necesita (`grep -n "^#" archivo` y lee ese
 | Inicio de sesión | `mem_context` + la fase activa de `tasks.md` (no el archivo entero) |
 | Permisos | `docs/PERMISOS.md`: catálogo §3, alcances §4, algoritmo §5, reglas §6, matriz §7, código §9, auditoría §10, tests §12 |
 | Arquitectura | `docs/ARQUITECTURA.md`: infraestructura §2, carpetas §3, capas §4, consola vs intranet §5, cuentas §7, HTMX §9.1, temas §9.2, verificación visual §9.4, despliegue §10, código de referencia §11 |
-| Interfaz | `design/tokens.md`, la sección de tu spec en `design/mockups/README.md` (sus diferencias mandan sobre el boceto) y el `.png` de la referencia visual |
+| Interfaz | `design/tokens.md`, la sección de tu spec en `design/mockups/README.md` (sus diferencias mandan sobre el boceto) y el `.png` del boceto solo como vista previa (la referencia que se mide es su `.html`) |
 | Una spec | `specs/NNN-*/spec.md`, `plan.md`, `tasks.md` |
 | Estado, pendientes, historial | `CONTEXTO_PROYECTO.md` (solo la sección que se pregunta) |
 
@@ -64,11 +64,11 @@ Va por ODD (sin spec) solo si cumple **todo**: corrige o ajusta algo existente; 
 
 ## Verificación de interfaz
 
-Toda historia con interfaz, **con o sin boceto**, tiene en su `spec.md` una **referencia visual** y **"Criterios visuales"**. Sin boceto, la referencia es una pantalla ya aprobada (su captura en `specs/NNN-*/capturas/`) y se construye solo con `design/tokens.md`, el layout base y sus patrones: nunca se inventa un estilo nuevo. Los tests funcionales van primero; al cerrar la historia delega en el subagente **`ui-verifier`** (procedimiento en `.pi/agents/ui-verifier.md`, contexto en `ARQUITECTURA.md` §9.4). Cada diferencia se corrige o se anota como intencional en `design/mockups/README.md`.
+Toda historia con interfaz, **con o sin boceto**, tiene en su `spec.md` una **referencia visual** y **"Criterios visuales"**. Sin boceto, la referencia es una pantalla ya aprobada (su captura en `specs/NNN-*/capturas/`) y se construye solo con `design/tokens.md`, el layout base y sus patrones: nunca se inventa un estilo nuevo. Los elementos clave de cada pantalla llevan atributos `data-ui` según el **mapa de elementos** de `design/mockups/README.md`. Los tests funcionales van primero; al cerrar la historia delega en el subagente **`ui-verifier`**, que mide la referencia y la intranet con ego-browser y compara los valores (procedimiento en `.pi/agents/ui-verifier.md`, contexto en `ARQUITECTURA.md` §9.4). Cada diferencia se corrige o se anota como intencional en `design/mockups/README.md`.
 
 ## Ahorro de tokens
 
-- No abras completos: los `.html` de los bocetos (usa el `.png`; para un texto exacto, `grep`), `design/sistema-diseno.md` (los valores están en `tokens.md`), ni documentos largos cuando basta una sección.
+- No leas como texto los `.html` de los bocetos (15–20 mil tokens): `ui-verifier` los **abre en ego-browser para medirlos**; para un texto exacto, `grep`. Tampoco abras completos `design/sistema-diseno.md` (los valores están en `tokens.md`), ni documentos largos cuando basta una sección.
 - Búsquedas amplias en el código: delégalas al Explorer; tú recibe solo el mapa.
 - Salidas de comandos: cortas (`-q`, `--tb=short`, `| tail`).
 - Lo que ya está en `specs/` o en estos documentos no se guarda en engram: solo decisiones nuevas, problemas y el resumen de cierre.

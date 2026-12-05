@@ -61,7 +61,8 @@ Los bocetos usan **Material Symbols Outlined**. Se sirve como fuente local en `s
 ## Layout base (spec 001, `base.html`)
 
 Tomado de los bocetos de empleados:
-- **Barra superior** azul marino (`--color-primary`) con ícono y nombre de la empresa.
-- **Barra lateral** de 256 px: bloque superior azul marino con avatar, nombre y rol del usuario; lista de módulos con el activo resaltado; "Cerrar sesión" abajo en `--color-danger`.
+- **Barra superior** azul marino (`--color-primary`), de 64 px de alto, que empieza en el borde derecho de la barra lateral; a la izquierda, el logo en un cuadro redondeado y el nombre de la empresa.
+- **Barra lateral** de 256 px y alto completo, fondo blanco: bloque superior con degradado azul marino, avatar circular de 64 px, nombre y rol; lista de módulos (ícono de 20 px + texto) con el activo como píldora azul marino y texto blanco; "Cerrar sesión" abajo en `--color-danger`.
 - **Contenido** sobre `--color-bg`, con tarjetas blancas.
-- Responsive: debajo de 1280 px la barra lateral se vuelve un panel desplegable.
+- **Clic en el logo** esconde o muestra la barra lateral, en cualquier tamaño de pantalla (comportamiento propio, no está en el boceto); al esconderla, la barra superior y el contenido ocupan todo el ancho.
+- Las medidas exactas no se copian aquí: se miden del `.html` del boceto (ver `design/mockups/README.md`).

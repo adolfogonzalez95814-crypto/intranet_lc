@@ -4,12 +4,35 @@ Exportados de Stitch (HTML con Tailwind + captura PNG). Son **referencia visual*
 
 Cada boceto se enlaza desde la `spec.md` de su spec. **Las diferencias de esta lista mandan sobre el boceto.**
 
-Toda spec con interfaz (con o sin boceto) incluye en `spec.md` una sección **"Criterios visuales"** (5–10 puntos verificables: posición, jerarquía, colores por token, estados). Cómo se verifican: `docs/ARQUITECTURA.md` §9.4. Si una diferencia con el boceto es intencional, se anota aquí.
+Cada pantalla con boceto tiene aquí su **mapa de elementos** (selector en el boceto ↔ `[data-ui]` en la intranet), que `ui-verifier` usa para medir ambos con ego-browser; se agrega al especificar la pantalla. Toda spec con interfaz (con o sin boceto) incluye en `spec.md` una sección **"Criterios visuales"** (5–10 puntos verificables: posición, jerarquía, colores por token, estados). Cómo se verifican: `docs/ARQUITECTURA.md` §9.4. Si una diferencia con el boceto es intencional, se anota aquí.
 
-## 001-fundacion / layout base (sin boceto propio)
+## 001-fundacion / layout base
 
-- La referencia es la **barra superior y la barra lateral** de `005-expedientes-rh/empleados.png`, con las medidas de `design/tokens.md`. El contenido central queda vacío.
-- Nombre de usuario, rol y módulos son marcadores fijos hasta las specs 002 y 004.
+Referencia: barra superior y barra lateral de `005-expedientes-rh/empleados.html`. El contenido central muestra solo una tarjeta de bienvenida (no se compara con el boceto); nombre, rol y módulos ("Home" y "Empleados/Usuarios") son marcadores fijos hasta las specs 002 y 004.
+
+**Mapa de elementos**
+
+| Elemento | En el boceto (`empleados.html`) | En la intranet |
+|---|---|---|
+| Barra superior | `header` | `[data-ui="topbar"]` |
+| Logo (botón que esconde/muestra la lateral) | `header > div > div:first-child` | `[data-ui="logo"]` |
+| Nombre de la empresa | `header > div > span` | `[data-ui="company"]` |
+| Barra lateral | `aside` | `[data-ui="sidebar"]` |
+| Bloque de usuario | `aside > div:first-child` | `[data-ui="user-block"]` |
+| Avatar | `aside .w-16.h-16` | `[data-ui="avatar"]` |
+| Nombre de usuario | `aside > div:first-child .font-headline-sm` | `[data-ui="user-name"]` |
+| Rol | `aside > div:first-child .font-label-sm` | `[data-ui="user-role"]` |
+| Menú | `aside nav` | `[data-ui="nav"]` |
+| Ítem activo | `aside nav a.bg-primary-container` | `[data-ui="nav-item"][aria-current="page"]` |
+| Ítem normal | `aside nav a:not(.bg-primary-container)` | `[data-ui="nav-item"]:not([aria-current])` |
+| Cerrar sesión | `aside a.text-error` | `[data-ui="logout"]` |
+| Contenido | `main` | `[data-ui="content"]` |
+
+**Diferencias intencionales**
+- Clic en el logo esconde o muestra la barra lateral, en cualquier tamaño (no está en el boceto). Con la lateral escondida, la barra superior y el contenido ocupan todo el ancho; la medición se hace con la lateral visible.
+- Textos de ejemplo ("Nombre de la Empresa", "Nombre del módulo") no se comparan.
+- Medido en la 001 (1920×1080, Edge + CDP): posiciones y tamaños dentro de ±2 px, salvo el ancho de los textos de ejemplo. Diferencias intencionales de color y tipografía: el boceto usa la paleta de Tailwind y la intranet usa `tokens.css` (texto, fondo del contenido, rojo de "Cerrar sesión", color del rol); el cuerpo es de 14 px (criterio 6) y el del boceto de 16 px; la parada intermedia del degradado de la barra lateral usa `--color-secondary`; el logo es la imagen provisional `static/img/logo.svg`; el rol usa 12 px (etiqueta de `tokens.md`) y no 11 px.
+- "Cerrar sesión" deshabilitado se atenúa (opacidad), porque aún no tiene destino (spec 002).
 
 ## 002-autenticacion / `login`
 

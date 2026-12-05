@@ -236,7 +236,14 @@ static/img/themes/<slug>/        # fondo, logo…
 
 ### 9.4 Verificación visual
 
-Tres capas: (1) prevención — tokens únicos, test de colores fijos, README de bocetos; (2) tests funcionales con el cliente de pruebas de Django en cada tarea; (3) al cerrar cada historia con interfaz (con o sin boceto), el subagente `ui-verifier` (`.pi/agents/ui-verifier.md`) usa **ego-browser** contra el servidor de desarrollo: entra con un usuario de `seed_dev`, revisa los "Criterios visuales" de la spec con el snapshot de texto y compara una captura a 1920×1080 con la **referencia visual** de la spec: el `.png` del boceto o, si la pantalla no tiene boceto, la captura aprobada de la pantalla cuyo patrón reutiliza (p. ej. el directorio de la 005 para listados, su modal para formularios). Una pantalla sin boceto se construye solo con tokens, el layout base y patrones existentes. Las capturas quedan en `specs/NNN-*/capturas/` y el usuario las aprueba en el PR. No hay comparación píxel a píxel (se reconsidera solo si las pantallas empiezan a desviarse).
+Tres capas:
+1. **Prevención:** tokens únicos, test de colores fijos, `design/mockups/README.md` con diferencias intencionales y mapa de elementos.
+2. **Tests funcionales** con el cliente de pruebas de Django en cada tarea (estructura, textos, permisos, parciales HTMX).
+3. **Medición al cerrar cada historia con interfaz:** el subagente `ui-verifier` (`.pi/agents/ui-verifier.md`) abre con **ego-browser**, a 1920×1080, la referencia (el `.html` del boceto o, sin boceto, la pantalla aprobada en `localhost`) y la intranet (entrando con un usuario de `seed_dev`); mide en ambas los elementos del mapa (posición, tamaño, colores, radios, fuentes) y compara (±2 px; colores, radios y fuentes exactos). Luego revisa con el snapshot los criterios no medibles y compara una captura de cada una para degradados y composición.
+
+Una pantalla sin boceto se construye solo con tokens, el layout base y patrones existentes. Las capturas quedan en `specs/NNN-*/capturas/` y el usuario las aprueba en el PR. No hay comparación píxel a píxel de la página completa (los textos de ejemplo del boceto y el render de fuentes la harían fallar siempre).
+
+**Convención `data-ui`:** cada elemento que aparece en un mapa de elementos se marca en la plantilla con `data-ui="<nombre>"` (p. ej. `topbar`, `sidebar`, `nav-item`); el ítem activo además con `aria-current="page"`. Los nombres no se cambian sin actualizar el mapa.
 
 `seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios (empleado, jefe, RH, TI) con contraseñas solo de desarrollo y datos de ejemplo; **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003 expedientes, 004 roles).
 
@@ -259,60 +266,48 @@ Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cer
 
 ### 11.1 Cuenta (`apps/accounts`, spec 001 el modelo; 002 las vistas)
 
-```python
-# models.py
-from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.db import models
-
-class UserManager(BaseUserManager):
-    use_in_migrations = True
-    def create_user(self, email, password=None, **extra):
-        user = self.model(email=email, **extra)
-        user.set_password(password)
-        user.save(using=self._db)
-        return user
-    def create_superuser(self, email, password, **extra):
-        return self.create_user(email, password, is_staff=True, is_superuser=True, **extra)
-
-class User(AbstractUser):
-    username = None                          # se entra con el correo
-    email = models.EmailField("correo", unique=True)
-    USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = []
-    objects = UserManager()
-    class Meta:
-        db_table = "users"
-    def save(self, *args, **kwargs):
-        self.email = self.email.strip().lower()
-        super().save(*args, **kwargs)
-```
+`models.py` (implementado en la spec 001): [`apps/accounts/models.py`](../apps/accounts/models.py).
 
 ```python
 # forms.py — el campo se llama "username" en Django, pero recibe el correo
 from django.contrib.auth.forms import AuthenticationForm
+
+
 class LoginForm(AuthenticationForm):
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
 
+
 # urls.py
 app_name = "accounts"
 urlpatterns = [
-    path("login/", auth_views.LoginView.as_view(template_name="accounts/login.html",
-         authentication_form=LoginForm, redirect_authenticated_user=True), name="login"),
+    path(
+        "login/",
+        auth_views.LoginView.as_view(
+            template_name="accounts/login.html",
+            authentication_form=LoginForm,
+            redirect_authenticated_user=True,
+        ),
+        name="login",
+    ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
-    path("contrasena/", auth_views.PasswordChangeView.as_view(
-         template_name="accounts/password_change.html",
-         success_url=reverse_lazy("core:home")), name="password_change"),   # voluntario
+    path(
+        "contrasena/",
+        auth_views.PasswordChangeView.as_view(
+            template_name="accounts/password_change.html", success_url=reverse_lazy("core:home")
+        ),
+        name="password_change",
+    ),  # voluntario
 ]
 ```
 
 ```python
 # config/settings/base.py (extracto)
-AUTH_USER_MODEL = "accounts.User"           # spec 001: antes de la primera migración
+AUTH_USER_MODEL = "accounts.User"  # spec 001: antes de la primera migración
 MIDDLEWARE = [
     # ... los de Django por defecto ...
-    "django.contrib.auth.middleware.LoginRequiredMiddleware",   # spec 002
-    "apps.authz.middleware.PermissionsMiddleware",              # spec 004
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",  # spec 002
+    "apps.authz.middleware.PermissionsMiddleware",  # spec 004
 ]
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "core:home"
@@ -332,32 +327,39 @@ Plantilla de login: input `name="username" type="email"` con etiqueta "Correo el
 class Department(models.Model):
     name = models.CharField("nombre", max_length=100, unique=True)
     receives_tickets = models.BooleanField(default=False)
+
     class Meta:
         db_table = "departments"
 
-class Branch(models.Model):                  # sucursal: solo filtra, no da permisos
+
+class Branch(models.Model):  # sucursal: solo filtra, no da permisos
     name = models.CharField("nombre", max_length=100, unique=True)
     is_active = models.BooleanField(default=True)
+
     class Meta:
         db_table = "branches"
 
+
 # apps/employees/models.py
 class Employee(models.Model):
-    user = models.OneToOneField("accounts.User", null=True, blank=True,
-                                on_delete=models.SET_NULL, related_name="employee")
+    user = models.OneToOneField(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="employee"
+    )
     employee_number = models.CharField("número de empleado", max_length=20, unique=True)
     first_name = models.CharField("nombre", max_length=100)
     last_name = models.CharField("apellidos", max_length=100)
-    email = models.EmailField("correo empresarial", unique=True)    # = correo de acceso
+    email = models.EmailField("correo empresarial", unique=True)  # = correo de acceso
     phone = models.CharField("teléfono empresarial", max_length=30)
-    birth_date = models.DateField("fecha de nacimiento")            # dato personal (P5, P11)
+    birth_date = models.DateField("fecha de nacimiento")  # dato personal (P5, P11)
     position = models.CharField("puesto", max_length=100)
     department = models.ForeignKey("org.Department", null=True, on_delete=models.PROTECT)
     branch = models.ForeignKey("org.Branch", null=True, on_delete=models.PROTECT)
-    manager = models.ForeignKey("self", null=True, blank=True,
-                                on_delete=models.SET_NULL, related_name="subordinates")
+    manager = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="subordinates"
+    )
     hire_date = models.DateField("fecha de ingreso")
     is_active = models.BooleanField(default=True)
+
     class Meta:
         db_table = "employees"
 ```
@@ -369,11 +371,12 @@ class Employee(models.Model):
 @transaction.atomic
 def handle(self, *args, **opts):
     ti, _ = Role.objects.get_or_create(name="TI", defaults={"is_system": True})
-    for code, scopes in PERMISSIONS.items():          # scopes ordenados de menor a mayor
+    for code, scopes in PERMISSIONS.items():  # scopes ordenados de menor a mayor
         perm, _ = Permission.objects.update_or_create(code=code)
-        RolePermission.objects.update_or_create(role=ti, permission=perm,
-                                                defaults={"scope": scopes[-1]})
-    Permission.objects.exclude(code__in=PERMISSIONS).delete()   # catálogo cerrado
+        RolePermission.objects.update_or_create(
+            role=ti, permission=perm, defaults={"scope": scopes[-1]}
+        )
+    Permission.objects.exclude(code__in=PERMISSIONS).delete()  # catálogo cerrado
 ```
 
 ### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 007)
@@ -398,16 +401,19 @@ def handle(self, *args, **opts):
 ```python
 # apps/core/models.py (spec 007)
 class Theme(models.Model):
-    slug = models.SlugField(unique=True)          # debe existir static/css/themes/<slug>.css
+    slug = models.SlugField(unique=True)  # debe existir static/css/themes/<slug>.css
     name = models.CharField(max_length=80)
     starts_on = models.DateField(null=True, blank=True)
     ends_on = models.DateField(null=True, blank=True)
-    forced = models.BooleanField(default=False)   # activar ya, ignorando fechas
+    forced = models.BooleanField(default=False)  # activar ya, ignorando fechas
+
 
 # apps/core/context_processors.py
 def theme(request):
     today = timezone.localdate()
-    t = (Theme.objects.filter(forced=True).first()
-         or Theme.objects.filter(starts_on__lte=today, ends_on__gte=today).first())
+    t = (
+        Theme.objects.filter(forced=True).first()
+        or Theme.objects.filter(starts_on__lte=today, ends_on__gte=today).first()
+    )
     return {"theme_slug": t.slug if t else None}
 ```

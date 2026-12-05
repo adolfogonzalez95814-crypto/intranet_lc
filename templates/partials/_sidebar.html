@@ -1,0 +1,22 @@
+<aside class="sidebar" id="sidebar" data-ui="sidebar" aria-label="Menú principal">
+  <div class="sidebar__user" data-ui="user-block">
+    <div class="sidebar__avatar" data-ui="avatar"><span class="material-symbols-outlined" aria-hidden="true">person</span></div>
+    <div>
+      <div class="sidebar__name" data-ui="user-name">Nombre Apellido</div>
+      <div class="sidebar__role" data-ui="user-role">Rol del usuario</div>
+    </div>
+  </div>
+  <nav class="sidebar__nav" data-ui="nav" aria-label="Módulos">
+    <a class="sidebar__item" data-ui="nav-item" href="{% url 'core:home' %}" aria-current="page">
+      <span class="material-symbols-outlined" aria-hidden="true">home</span><span>Home</span>
+    </a>
+    <span class="sidebar__item" data-ui="nav-item">
+      <span class="material-symbols-outlined" aria-hidden="true">group</span><span>Empleados/Usuarios</span>
+    </span>
+  </nav>
+  <div class="sidebar__footer">
+    <a class="sidebar__item sidebar__item--logout" data-ui="logout" role="link" aria-disabled="true">
+      <span class="material-symbols-outlined" aria-hidden="true">logout</span><span>Cerrar sesión</span>
+    </a>
+  </div>
+</aside>

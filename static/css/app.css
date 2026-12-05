@@ -1,0 +1,328 @@
+/* Estilos propios de la Intranet LC. Solo var(--…) para colores y fuentes. */
+
+/* Fuentes locales */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/inter-latin-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/inter-latin-500.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/inter-latin-600.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/inter-latin-700.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/inter-latin-ext-400.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/inter-latin-ext-500.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/inter-latin-ext-600.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/inter-latin-ext-700.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../fonts/material-symbols-outlined.woff2") format("woff2");
+}
+
+/* La fuente de íconos no es parte de la marca: no la cambian los temas. */
+:root {
+  --font-icons: "Material Symbols Outlined";
+  --topbar-height: 64px;
+  --sidebar-offset: 0px;
+}
+@media (min-width: 1280px) {
+  html:not([data-sidebar]) {
+    --sidebar-offset: var(--sidebar-width);
+  }
+}
+html[data-sidebar="open"] {
+  --sidebar-offset: var(--sidebar-width);
+}
+html[data-sidebar="closed"] {
+  --sidebar-offset: 0px;
+}
+
+.material-symbols-outlined {
+  font-family: var(--font-icons);
+  font-weight: 400;
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+body {
+  font-size: 14px;
+  line-height: 20px;
+  background-color: var(--color-bg);
+  background-image: var(--bg-image);
+  color: var(--color-text);
+}
+h1, h2, h3, h4 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Barra superior */
+.topbar {
+  position: fixed;
+  top: 0;
+  left: var(--sidebar-offset);
+  right: 0;
+  height: var(--topbar-height);
+  z-index: 1030;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0 var(--space-lg);
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+}
+.topbar__logo {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--color-surface) 15%, transparent);
+  background-image: var(--logo);
+  background-size: 28px 28px;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.topbar :focus-visible {
+  outline-color: var(--color-surface);
+}
+.topbar__company {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Barra lateral */
+.sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sidebar-width);
+  z-index: 1040;
+  display: none;
+  flex-direction: column;
+  background-color: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+@media (min-width: 1280px) {
+  html:not([data-sidebar]) .sidebar {
+    display: flex;
+  }
+}
+html[data-sidebar="open"] .sidebar {
+  display: flex;
+}
+html[data-sidebar="closed"] .sidebar {
+  display: none;
+}
+.sidebar__user {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-lg);
+  background-image: linear-gradient(
+    135deg,
+    var(--color-primary) 0%,
+    var(--color-secondary) 60%,
+    var(--color-primary-hover) 100%
+  );
+  color: var(--color-surface);
+}
+.sidebar__avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin: 2px 0 10px;
+  border-radius: var(--radius-full);
+  background-color: color-mix(in srgb, var(--color-surface) 25%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-surface) 30%, transparent);
+}
+.sidebar__avatar .material-symbols-outlined {
+  font-size: 34px;
+}
+.sidebar__name {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.sidebar__role {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.sidebar__nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md) var(--space-sm);
+  overflow-y: auto;
+}
+.sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 10px var(--space-md);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s, color 0.15s;
+}
+a.sidebar__item[href]:not([aria-current]):hover {
+  background-color: var(--color-primary-soft);
+  color: var(--color-text);
+}
+.sidebar__item[aria-current="page"] {
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+}
+.sidebar__item:not([href]) {
+  cursor: default;
+}
+.sidebar__footer {
+  padding: var(--space-sm) var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--color-border);
+}
+.sidebar__item--logout {
+  color: var(--color-danger);
+}
+.sidebar__item[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Contenido */
+.content {
+  min-height: 100vh;
+  margin-left: var(--sidebar-offset);
+  padding: var(--topbar-height) var(--space-xl) 0;
+}
+.content__inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-lg) 0;
+}
+.card-lc {
+  padding: var(--space-lg);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.card-lc h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+}
+
+/* Páginas públicas y de error */
+.public {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-lg);
+}
+.error-card {
+  width: 100%;
+  max-width: 480px;
+  padding: var(--space-xl);
+  text-align: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.error-card .error-card__code {
+  margin: 0 0 var(--space-xs);
+  font-size: 48px;
+  line-height: 56px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+.error-card h1 {
+  margin: 0 0 var(--space-sm);
+  font-size: 24px;
+  line-height: 32px;
+}
+.error-card p {
+  margin: 0 0 var(--space-lg);
+  color: var(--color-text-muted);
+}

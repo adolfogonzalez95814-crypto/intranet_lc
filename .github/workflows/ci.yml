@@ -1,0 +1,36 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: intranet
+          MYSQL_USER: intranet
+          MYSQL_PASSWORD: intranet_ci
+          MYSQL_ROOT_PASSWORD: root_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot_ci"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      DB_NAME: intranet
+      # root: Django necesita crear la base test_intranet
+      DB_USER: root
+      DB_PASSWORD: root_ci
+      DB_HOST: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cabeceras de MySQL
+        run: sudo apt-get update && sudo apt-get install -y libmysqlclient-dev pkg-config
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff format --check
+      - run: uv run ruff check
+      - run: uv run pytest -q --tb=short

@@ -1,0 +1,44 @@
+/* Tokens de diseño de la Intranet LC (fuente: design/tokens.md).
+   Único lugar, junto con themes/, donde se escriben colores y fuentes fijos. */
+:root {
+  /* Colores */
+  --color-primary: #05174f;
+  --color-primary-hover: #020c2e;
+  --color-primary-soft: #e8ecf8;
+  --color-secondary: #1b357d;
+  --color-link: #2563eb;
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-border: #e2e8f0;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --color-success: #0f766e;
+  --color-success-soft: #f0fdfa;
+  --color-warning: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-info: #1d4ed8;
+  --color-info-soft: #eff6ff;
+
+  /* Tipografía */
+  --font-base: "Inter", system-ui, sans-serif;
+
+  /* Forma y espacio */
+  --radius-sm: 0.25rem;
+  --radius: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-full: 9999px;
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --sidebar-width: 256px;
+  --content-max: 1600px;
+
+  /* Imagen de marca (los temas las sobrescriben) */
+  --bg-image: none;
+  --logo: url("../img/logo.svg");
+}
