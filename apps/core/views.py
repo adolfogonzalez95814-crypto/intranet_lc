@@ -1,10 +1,22 @@
-from django.http import HttpResponseServerError
+from django.http import HttpResponseServerError, JsonResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
 
 
 def home(request):
     return render(request, "core/home.html")
+
+
+def health(request):
+    """Salud del servicio (FR-017): sin BD ni autenticación.
+
+    PÚBLICA a propósito: `is_public = True` es la marca que la spec 002 debe leer
+    para exceptuarla del login obligatorio.
+    """
+    return JsonResponse({"status": "ok"})
+
+
+health.is_public = True
 
 
 def forbidden(request, exception=None):
