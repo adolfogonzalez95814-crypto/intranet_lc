@@ -21,7 +21,7 @@
 - [X] T001 Crear el proyecto con uv en `pyproject.toml` (Python 3.13, Django 5.2) y agregar con `uv add`: `mysqlclient`, `gunicorn`, `whitenoise`; dev: `pytest`, `pytest-django`, `pytest-cov`, `ruff` (FR-001, FR-022)
 - [X] T002 [P] Configurar en `pyproject.toml` pytest-django (`DJANGO_SETTINGS_MODULE=config.settings.dev`), cobertura con `--cov-fail-under=80` y ruff (FR-022)
 - [X] T003 [P] Crear `compose.dev.yml` con MySQL 8.4 local (`utf8mb4`, `utf8mb4_0900_ai_ci`, `sql_mode` estricto de FR-006) (FR-007)
-- [ ] T004 [P] Crear `.env.example` con cada variable que lee la configuración, comentario en español y valor de ejemplo no secreto (FR-003)
+- [X] T004 [P] Crear `.env.example` con cada variable que lee la configuración, comentario en español y valor de ejemplo no secreto (FR-003)
 - [X] T005 Crear el esqueleto de carpetas: `manage.py`, `config/{__init__,urls,wsgi}.py`, `config/settings/__init__.py`, `apps/accounts/`, `apps/core/` con sus `__init__.py`, `apps.py` y `tests/` (plan: Source Code)
 
 ---
