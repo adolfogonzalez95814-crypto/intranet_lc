@@ -282,7 +282,8 @@ niega y no crea nada.
   abre la pantalla de acceso, y cerrar sesión en un solo clic.
 - **SC-002**: El 100 % de las direcciones de la intranet, salvo la pantalla de acceso y la salud
   del contenedor, redirigen a la pantalla de acceso cuando no hay sesión (comprobado sobre todas
-  las rutas registradas).
+  las rutas registradas). Las direcciones de la consola `/admin` pueden redirigir, en cambio, al acceso
+  nativo de la consola (`/admin/login/`), que también es público; sin sesión no muestran contenido.
 - **SC-003**: Los tres casos de credenciales inválidas muestran exactamente el mismo mensaje y no
   hay forma de distinguir si el correo existe.
 - **SC-004**: TI puede crear una cuenta y entregar su contraseña inicial en menos de 1 minuto, y la

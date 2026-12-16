@@ -1,3 +1,4 @@
+from django.contrib.auth.decorators import login_not_required
 from django.http import HttpResponseServerError, JsonResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
@@ -7,16 +8,13 @@ def home(request):
     return render(request, "core/home.html")
 
 
+@login_not_required
 def health(request):
     """Salud del servicio (FR-017): sin BD ni autenticación.
 
-    PÚBLICA a propósito: `is_public = True` es la marca que la spec 002 debe leer
-    para exceptuarla del login obligatorio.
+    PÚBLICA a propósito: `@login_not_required` la exceptúa del login obligatorio (FR-009).
     """
     return JsonResponse({"status": "ok"})
-
-
-health.is_public = True
 
 
 def forbidden(request, exception=None):
