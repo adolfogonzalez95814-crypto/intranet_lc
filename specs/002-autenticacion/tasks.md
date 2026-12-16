@@ -14,7 +14,7 @@
 
 ## Phase 1: Foundational (auditoría y configuración)
 
-- [ ] T201 Test RED y app `apps/audit`: `AuditLog` según data-model.md, `log_event` en `services.py`, migración `0001`, `AuditLogAdmin` de solo lectura; registrar la app en `INSTALLED_APPS` (FR-021, FR-022)
+- [x] T201 Test RED y app `apps/audit`: `AuditLog` según data-model.md, `log_event` en `services.py`, migración `0001`, `AuditLogAdmin` de solo lectura; registrar la app en `INSTALLED_APPS` (FR-021, FR-022)
 - [ ] T202 Test RED y ajustes de `config/settings/base.py`: `LoginRequiredMiddleware`, `LOGIN_URL`, `LOGIN_REDIRECT_URL`, `LOGOUT_REDIRECT_URL`, `SESSION_COOKIE_AGE=32400`, `SESSION_EXPIRE_AT_BROWSER_CLOSE=True` (FR-009, FR-011)
 
 ---
