@@ -5,8 +5,8 @@
 {% include "partials/_head.html" %}
 </head>
 <body>
-<main class="public">
+{% block body %}<main class="public">
 {% block content %}{% endblock %}
-</main>
+</main>{% endblock %}
 </body>
 </html>
