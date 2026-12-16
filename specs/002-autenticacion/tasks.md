@@ -48,7 +48,7 @@
 
 ## Phase 5: User Story 5 - Datos de prueba (P3)
 
-- [ ] T211 [US5] Tests RED y comando `seed_dev` (crea, idempotente, se niega con `DEBUG` falso sin tocar nada) (FR-024, FR-025)
+- [x] T211 [US5] Tests RED y comando `seed_dev` (crea, idempotente, se niega con `DEBUG` falso sin tocar nada) (FR-024, FR-025)
 
 ---
 

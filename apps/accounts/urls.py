@@ -24,6 +24,6 @@ urlpatterns = [
         ),
         name="login",
     ),
-    path("password/", PasswordChangeView.as_view(), name="password_change"),
+    path("contrasena/", PasswordChangeView.as_view(), name="password_change"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]
