@@ -42,7 +42,7 @@
 
 ## Phase 4: User Story 4 - Cambio voluntario de contraseña (P3)
 
-- [ ] T210 [US4] Tests RED en `apps/accounts/tests/test_password_change.py` (escenarios 1–3 de US4, otras sesiones invalidadas) y vista, `password_change.html` con `data-ui`, mensaje de éxito (FR-012–FR-014)
+- [x] T210 [US4] Tests RED en `apps/accounts/tests/test_password_change.py` (escenarios 1–3 de US4, otras sesiones invalidadas) y vista, `password_change.html` con `data-ui`, mensaje de éxito (FR-012–FR-014)
 
 ---
 

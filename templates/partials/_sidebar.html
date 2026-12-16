@@ -15,6 +15,9 @@
     </span>
   </nav>
   <div class="sidebar__footer">
+    <a class="sidebar__item" data-ui="password-change-link" href="{% url 'accounts:password_change' %}">
+      <span class="material-symbols-outlined" aria-hidden="true">key</span><span>Cambiar contraseña</span>
+    </a>
     <form method="post" action="{% url 'accounts:logout' %}">
       {% csrf_token %}
       <button type="submit" class="sidebar__item sidebar__item--logout" data-ui="logout">
