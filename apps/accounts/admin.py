@@ -1,7 +1,17 @@
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
 from .models import User
+from .passwords import generate_password
+
+
+class UserAddForm(forms.ModelForm):
+    """Alta sin contraseña: la clave inicial la genera el sistema (FR-016, FR-017)."""
+
+    class Meta:
+        model = User
+        fields = ("email", "first_name", "last_name")
 
 
 @admin.register(User)
@@ -18,4 +28,22 @@ class UserAdmin(DjangoUserAdmin):
         ),
         ("Fechas importantes", {"fields": ("last_login", "date_joined")}),
     )
-    add_fieldsets = ((None, {"classes": ("wide",), "fields": ("email", "password1", "password2")}),)
+    add_form = UserAddForm
+    add_fieldsets = (
+        (None, {"classes": ("wide",), "fields": ("email", "first_name", "last_name")}),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            super().save_model(request, obj, form, change)
+            return
+        password = generate_password()
+        obj.set_password(password)
+        obj.is_staff = False
+        obj.is_superuser = False
+        super().save_model(request, obj, form, change)
+        messages.warning(
+            request,
+            f"Contraseña inicial de {obj.email}: {password}. Se muestra una sola vez; "
+            "entréguela a la persona de forma segura.",
+        )

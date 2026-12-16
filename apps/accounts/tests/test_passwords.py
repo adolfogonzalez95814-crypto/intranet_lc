@@ -23,3 +23,13 @@ def test_is_alphanumeric():
 
 def test_differs_on_each_call():
     assert len({generate_password() for _ in range(50)}) == 50
+
+
+def test_alphabet_is_exact_alnum_minus_ambiguous():
+    import string
+
+    from apps.accounts.passwords import ALPHABET
+
+    expected = set(string.ascii_letters + string.digits) - set(AMBIGUOUS)
+    assert set(ALPHABET) == expected
+    assert len(ALPHABET) == 57

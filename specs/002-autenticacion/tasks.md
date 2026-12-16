@@ -35,7 +35,7 @@
 ## Phase 3: User Story 3 - Consola de TI (P2)
 
 - [x] T207 [US3] Tests RED y `accounts/passwords.py` (`generate_password`: longitud 12, sin caracteres ambiguos, distinta en cada llamada) (FR-017)
-- [ ] T208 [US3] Tests RED y alta sin contraseña en `UserAdmin` (`add_form`, `save_model`, clave mostrada una vez, duplicado sin distinguir mayúsculas, no staff sin acceso, clave ausente de `LogEntry`) (FR-015–FR-017, FR-020)
+- [x] T208 [US3] Tests RED y alta sin contraseña en `UserAdmin` (`add_form`, `save_model`, clave mostrada una vez, duplicado sin distinguir mayúsculas, no staff sin acceso, clave ausente de `LogEntry`) (FR-015–FR-017, FR-020)
 - [ ] T209 [US3] Tests RED y `services.reset_password` + acción "Restablecer contraseña" (clave nueva, anterior inválida, sesión del afectado invalidada, un `users.reset_password` sin clave, atomicidad si falla `log_event`, auto-restablecimiento) (FR-018, FR-019, FR-023)
 
 ---
