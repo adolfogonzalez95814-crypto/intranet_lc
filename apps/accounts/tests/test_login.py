@@ -194,3 +194,9 @@ def test_logout_by_get_does_not_end_the_session(client, user):
 
     assert response.status_code == 405
     assert client.session[SESSION_KEY] == str(user.pk)
+
+
+def test_login_page_carries_next_into_the_form(client):
+    response = client.get(reverse("accounts:login"), {"next": "/admin/"})
+
+    assert 'name="next" value="/admin/"' in response.content.decode()

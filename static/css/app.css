@@ -265,6 +265,18 @@ a.sidebar__item[href]:not([aria-current]):hover {
 .sidebar__item--logout {
   color: var(--color-danger);
 }
+button.sidebar__item--logout {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+button.sidebar__item--logout:hover {
+  background-color: var(--color-danger-soft);
+}
 .sidebar__item[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
