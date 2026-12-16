@@ -54,9 +54,9 @@
 
 ## Phase 6: Polish
 
-- [ ] T212 `ui-verifier` sobre el login (SC-007) y captura en `specs/002-autenticacion/capturas/`; diferencias anotadas en `design/mockups/README.md`, junto con `password-change-*` al mapa
-- [ ] T213 Verificación visual de la tarjeta de cambio de contraseña y de la barra lateral (criterios 8–9) con captura
-- [ ] T214 Documentación: reemplazar §11.1 de `docs/ARQUITECTURA.md` por la ruta real, `README.md` (seed_dev), `CONTEXTO_PROYECTO.md`; marcar tareas
+- [x] T212 `ui-verifier` sobre el login (SC-007) y captura en `specs/002-autenticacion/capturas/`; diferencias anotadas en `design/mockups/README.md`, junto con `password-change-*` al mapa
+- [x] T213 Verificación visual de la tarjeta de cambio de contraseña y de la barra lateral (criterios 8–9) con captura
+- [x] T214 Documentación: reemplazar §11.1 de `docs/ARQUITECTURA.md` por la ruta real, `README.md` (seed_dev), `CONTEXTO_PROYECTO.md`; marcar tareas
 - [ ] T215 Suite completa con cobertura ≥ 80 %, `quickstart.md` de punta a punta y cierre (`mem_session_summary`, `engram sync`)
 
 ## Dependencies

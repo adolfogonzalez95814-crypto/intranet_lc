@@ -14,7 +14,8 @@ Intranet corporativa de Lopez Castro. Monolito Django 5.2 + HTMX + Bootstrap 5.3
 3. Instala dependencias: `uv sync`
 4. Aplica migraciones: `uv run --env-file <archivo-de-entorno> python manage.py migrate`
 5. Crea una cuenta de TI (pide correo y contraseña): `uv run --env-file <archivo-de-entorno> python manage.py createsuperuser`
-6. Arranca el servidor: `uv run --env-file <archivo-de-entorno> python manage.py runserver`
+6. (Opcional, solo desarrollo) Crea usuarios de prueba: `uv run --env-file <archivo-de-entorno> python manage.py seed_dev` (imprime `ti@dev.local` y `empleado@dev.local` con sus contraseñas; se niega a correr con `DEBUG` apagado y repetirlo no duplica).
+7. Arranca el servidor: `uv run --env-file <archivo-de-entorno> python manage.py runserver`
 
 La configuración se lee de variables de entorno; `--env-file` las carga para ese comando.
 

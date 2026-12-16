@@ -291,15 +291,17 @@ urlpatterns = [
         name="login",
     ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
-    path(
-        "contrasena/",
-        auth_views.PasswordChangeView.as_view(
-            template_name="accounts/password_change.html", success_url=reverse_lazy("core:home")
-        ),
-        name="password_change",
-    ),  # voluntario
+    path("contrasena/", PasswordChangeView.as_view(), name="password_change"),  # voluntario
 ]
+
+
+class PasswordChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
+    template_name = "accounts/password_change.html"
+    success_url = reverse_lazy("core:home")
+    success_message = "Su contraseña se cambió correctamente."
 ```
+
+Implementado en la spec 002 (ver [`apps/accounts/urls.py`](../apps/accounts/urls.py), [`services.py`](../apps/accounts/services.py), [`passwords.py`](../apps/accounts/passwords.py) y [`admin.py`](../apps/accounts/admin.py)): alta sin contraseña (clave inicial generada y mostrada una vez), acción "Restablecer contraseña" con permiso `change` y `users.reset_password` auditado, y los mensajes se muestran también en el acceso (para que TI vea su propia clave al restablecerla).
 
 ```python
 # config/settings/base.py (extracto)
