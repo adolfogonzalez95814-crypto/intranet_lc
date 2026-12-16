@@ -84,3 +84,26 @@ def test_new_account_is_never_forced_to_change_password(client, ana):
         == 302
     )
     assert client.get("/").status_code == 200
+
+
+def test_reset_password_message_never_shown_to_next_user(ana):
+    ti = get_user_model().objects.create_superuser("ti@empresa.com", "clave-TI-999-abc")
+    c = Client()
+    c.force_login(ti)
+    c.post(
+        "/admin/accounts/user/",
+        {"action": "reset_password", "_selected_action": [ti.pk]},
+        follow=True,
+    )
+    r = c.post("/cuenta/login/", {"username": "ana@empresa.com", "password": OLD}, follow=True)
+    assert "Nueva contraseña de" not in r.content.decode().split('data-ui="user-block"')[-1]
+
+
+def test_submitted_passwords_not_echoed(logged):
+    html = post(logged, old="secreto-equivocado-XYZ").content.decode()
+    assert "secreto-equivocado-XYZ" not in html and NEW not in html
+
+
+def test_confirmation_shown_once(logged):
+    post(logged)
+    assert "Su contraseña se cambió correctamente" not in logged.get("/").content.decode()

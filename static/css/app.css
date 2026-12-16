@@ -437,6 +437,14 @@ button.sidebar__item--logout:hover {
   color: var(--color-danger);
   font-weight: 500;
 }
+.login__notice {
+  margin-bottom: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius);
+  background-color: var(--color-info-soft);
+  color: var(--color-info);
+  font-weight: 500;
+}
 .login-field {
   margin-bottom: var(--space-md);
 }

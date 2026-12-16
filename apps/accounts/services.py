@@ -1,10 +1,12 @@
 from django.db import transaction
+from django.views.decorators.debug import sensitive_variables
 
 from apps.audit.services import log_event
 
 from .passwords import generate_password
 
 
+@sensitive_variables("password")
 def reset_password(actor, user):
     """Genera una contraseña nueva para `user` y la devuelve (FR-018, FR-019).
 

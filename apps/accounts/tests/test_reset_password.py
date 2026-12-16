@@ -115,3 +115,24 @@ def test_self_reset_is_allowed_and_closes_own_session(client, ti):
     assert AuditLog.objects.filter(action="users.reset_password", entity_id=str(ti.pk)).count() == 1
     follow = client.get("/admin/")
     assert follow.status_code == 302 and "login" in follow["Location"]
+
+
+def test_view_only_staff_cannot_reset_passwords(client, ti):
+    from django.contrib.auth.models import Permission
+
+    viewer = User.objects.create_user("view@empresa.com", "clave-View-123", is_staff=True)
+    viewer.user_permissions.add(Permission.objects.get(codename="view_user"))
+    client.force_login(viewer)
+    _reset(client, ti)
+    ti.refresh_from_db()
+    assert ti.check_password("clave-Ti-123")
+    assert AuditLog.objects.count() == 0
+
+
+def test_self_reset_shows_new_password_on_rendered_page(client, ti):
+    client.force_login(ti)
+    body = _reset(client, ti).content.decode()
+    match = re.search(r"ti@empresa\.com: ([A-Za-z0-9]{12})\.", body)
+    assert match
+    ti.refresh_from_db()
+    assert ti.check_password(match.group(1))

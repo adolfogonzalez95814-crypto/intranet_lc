@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.views.decorators.debug import sensitive_variables
 
 from . import services
 from .models import User
@@ -35,6 +36,7 @@ class UserAdmin(DjangoUserAdmin):
         (None, {"classes": ("wide",), "fields": ("email", "first_name", "last_name")}),
     )
 
+    @sensitive_variables("password")
     def save_model(self, request, obj, form, change):
         if change:
             super().save_model(request, obj, form, change)
@@ -50,7 +52,8 @@ class UserAdmin(DjangoUserAdmin):
             "entréguela a la persona de forma segura.",
         )
 
-    @admin.action(description="Restablecer contraseña")
+    @admin.action(description="Restablecer contraseña", permissions=["change"])
+    @sensitive_variables("password")
     def reset_password(self, request, queryset):
         for user in queryset:
             password = services.reset_password(request.user, user)
