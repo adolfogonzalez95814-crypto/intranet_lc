@@ -22,3 +22,19 @@
   });
   sync();
 })();
+
+// Pantalla de acceso: el botón del ojo muestra u oculta la contraseña.
+(function () {
+  var toggle = document.querySelector('[data-ui="password-toggle"]');
+  var input = document.querySelector('[data-ui="password-input"]');
+  if (!toggle || !input) return;
+  var icon = toggle.querySelector(".material-symbols-outlined");
+
+  toggle.addEventListener("click", function () {
+    var show = input.type === "password";
+    input.type = show ? "text" : "password";
+    toggle.setAttribute("aria-pressed", show ? "true" : "false");
+    toggle.setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+    if (icon) icon.textContent = show ? "visibility_off" : "visibility";
+  });
+})();

@@ -26,7 +26,7 @@
 - [x] T203 [US1] Tests RED en `apps/accounts/tests/test_login.py` (escenarios 1–7 de US1, campos vacíos, correo mal formado) y `LoginForm`, `accounts/urls.py` (`/cuenta/`), `templates/accounts/login.html` con los `data-ui` del mapa y `app.css`; incluir `config/urls.py` (FR-001–FR-006, FR-026, FR-027 salvo el JS)
 - [x] T204 [US2] Tests RED en `tests/test_routes_private.py` (SC-002 sobre todas las rutas; salud y login públicos; sesión de 9 h y expiración; vista nueva privada) y `health` con `@login_not_required` retirando `is_public`; ajustar tests de 001 que asumían inicio público (FR-009, FR-010, FR-011)
 - [x] T205 [US1] Tests RED del layout (nombre con fallback al correo; "Cerrar sesión" por POST) y `_sidebar.html` (FR-007, FR-008)
-- [ ] T206 [P] [US1] Botón mostrar/ocultar contraseña en `static/js/app.js` y estilos (FR-027); verificación manual del toggle
+- [x] T206 [P] [US1] Botón mostrar/ocultar contraseña en `static/js/app.js` y estilos (FR-027); verificación manual del toggle
 
 **Checkpoint**: MVP; el login se puede medir con `ui-verifier`.
 

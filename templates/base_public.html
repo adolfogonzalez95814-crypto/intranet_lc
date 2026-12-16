@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es" data-theme="{{ theme_slug }}">
 <head>
 <title>{% block title %}Intranet LC{% endblock %}</title>
@@ -8,5 +8,6 @@
 {% block body %}<main class="public">
 {% block content %}{% endblock %}
 </main>{% endblock %}
+<script src="{% static 'js/app.js' %}"></script>
 </body>
 </html>
