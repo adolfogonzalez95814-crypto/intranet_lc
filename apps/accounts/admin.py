@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
+from . import services
 from .models import User
 from .passwords import generate_password
 
@@ -28,6 +29,7 @@ class UserAdmin(DjangoUserAdmin):
         ),
         ("Fechas importantes", {"fields": ("last_login", "date_joined")}),
     )
+    actions = ["reset_password"]
     add_form = UserAddForm
     add_fieldsets = (
         (None, {"classes": ("wide",), "fields": ("email", "first_name", "last_name")}),
@@ -47,3 +49,13 @@ class UserAdmin(DjangoUserAdmin):
             f"Contraseña inicial de {obj.email}: {password}. Se muestra una sola vez; "
             "entréguela a la persona de forma segura.",
         )
+
+    @admin.action(description="Restablecer contraseña")
+    def reset_password(self, request, queryset):
+        for user in queryset:
+            password = services.reset_password(request.user, user)
+            messages.warning(
+                request,
+                f"Nueva contraseña de {user.email}: {password}. Se muestra una sola vez; "
+                "entréguela a la persona de forma segura.",
+            )
