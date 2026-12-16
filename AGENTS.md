@@ -64,6 +64,8 @@ Va por ODD (sin spec) solo si cumple **todo**: corrige o ajusta algo existente; 
 
 ## Verificación de interfaz
 
+**Toda confirmación visual o de comportamiento en el navegador la hace el agente con ego-browser (ego lite), sin pedírsela al usuario.** Si hace falta servidor y la BD no está disponible, usa uno temporal con SQLite fuera del repo (settings en `$TEMP`) y apágalo al terminar.
+
 Toda historia con interfaz, **con o sin boceto**, tiene en su `spec.md` una **referencia visual** y **"Criterios visuales"**. Sin boceto, la referencia es una pantalla ya aprobada (su captura en `specs/NNN-*/capturas/`) y se construye solo con `design/tokens.md`, el layout base y sus patrones: nunca se inventa un estilo nuevo. Los elementos clave de cada pantalla llevan atributos `data-ui` según el **mapa de elementos** de `design/mockups/README.md`. Los tests funcionales van primero; al cerrar la historia delega en el subagente **`ui-verifier`**, que mide la referencia y la intranet con ego-browser y compara los valores (procedimiento en `.pi/agents/ui-verifier.md`, contexto en `ARQUITECTURA.md` §9.4). Cada diferencia se corrige o se anota como intencional en `design/mockups/README.md`.
 
 ## Ahorro de tokens
