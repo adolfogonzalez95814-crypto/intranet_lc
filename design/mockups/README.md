@@ -65,6 +65,8 @@ Referencia: `002-autenticacion/login.html`. Los selectores se obtuvieron abrién
 
 Medidas del boceto a 1587×1040 (x, y, ancho×alto): barra superior 0,0 · 1587×68; tarjeta 940,229 · 509×602; título 1108,342 · 174×36; campos 989,460 y 989,546 · 411×44; botón 989,610 · 411×44; aviso 989,686 · 411×96.
 
+Medidas del boceto a 1920×1080 (T212; la intranet coincide con ellas): barra superior padding 16/64, logo 36×36 (radio 8) en x 64, nombre en x 110; bienvenida x 304 · 576×232 (título 60/68 px, etiqueta 14 px peso 600); tarjeta x 1107, y 249 · 509×602 (padding 48); marca 16 px peso 400 con gap 12; título peso 600; formulario 344 de alto; botón de contraseña 32×32 (radio 8); aviso 96 de alto con padding 14 e ícono `support_agent`; pie 1440×48 centrado. En el `password-change-form` y el resto de la pantalla de cambio de contraseña (`password-change-card`, `password-change-submit`, `password-change-link`) no hay boceto: se construyen con los patrones de la intranet.
+
 **Diferencias intencionales**
 
 - El campo dice **"Correo electrónico"** (no "Usuario o correo"): se entra solo con el correo corporativo.

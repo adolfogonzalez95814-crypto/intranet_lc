@@ -299,6 +299,9 @@ button.sidebar__item--logout:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
+.card-lc--narrow {
+  max-width: 480px;
+}
 .card-lc h1 {
   margin: 0;
   font-size: 24px;
@@ -353,18 +356,18 @@ button.sidebar__item--logout:hover {
   height: 68px;
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  padding: 0 var(--space-lg);
+  gap: 10px;
+  padding: 16px 64px;
   background-color: var(--color-primary);
   color: var(--color-surface);
 }
 .login__logo {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   background-color: color-mix(in srgb, var(--color-surface) 15%, transparent);
   background-image: var(--logo);
-  background-size: 28px 28px;
+  background-size: 26px 26px;
   background-position: center;
   background-repeat: no-repeat;
 }
@@ -379,25 +382,25 @@ button.sidebar__item--logout:hover {
   align-items: center;
   justify-items: center;
   gap: var(--space-xl);
-  padding: var(--space-xl) var(--space-lg);
-  max-width: var(--content-max);
+  padding: var(--space-xl) 64px;
+  max-width: 1440px;
   width: 100%;
   margin: 0 auto;
 }
 .login__welcome {
-  max-width: 480px;
+  max-width: 576px;
 }
 .login__eyebrow {
   margin: 0 0 var(--space-sm);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: 0.12em;
   color: var(--color-secondary);
 }
 .login__welcome-title {
   margin: 0;
-  font-size: 36px;
-  line-height: 44px;
+  font-size: 60px;
+  line-height: 68px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--color-text);
@@ -405,28 +408,30 @@ button.sidebar__item--logout:hover {
 .login__card {
   width: 100%;
   max-width: 509px;
-  padding: var(--space-xl);
+  padding: 48px;
   background-color: var(--color-surface);
   border-radius: var(--radius-lg);
 }
 .login__brand {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-md);
-  font-weight: 700;
+  gap: 12px;
+  margin-bottom: 45px;
+  font-size: 16px;
+  font-weight: 400;
   color: var(--color-primary);
 }
 .login__title {
   margin: 0;
   font-size: 28px;
   line-height: 36px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--color-text);
 }
 .login__subtitle {
-  margin: var(--space-xs) 0 var(--space-lg);
+  margin: 4px 0 33px;
+  line-height: 24px;
   color: var(--color-text-muted);
 }
 .login__alert {
@@ -446,12 +451,13 @@ button.sidebar__item--logout:hover {
   font-weight: 500;
 }
 .login-field {
-  margin-bottom: var(--space-md);
+  margin-bottom: 24px;
 }
 .login-field__label {
   display: block;
-  margin-bottom: var(--space-xs);
+  margin-bottom: var(--space-sm);
   font-size: 12px;
+  line-height: 16px;
   font-weight: 600;
   color: var(--color-text);
 }
@@ -480,11 +486,12 @@ button.sidebar__item--logout:hover {
 }
 .login-field__toggle {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 44px;
-  height: 44px;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
   border: 0;
+  border-radius: 8px;
   background: none;
   color: var(--color-text-muted);
   cursor: pointer;
@@ -515,9 +522,11 @@ button.sidebar__item--logout:hover {
 }
 .login__help {
   display: flex;
+  align-items: center;
+  min-height: 96px;
   gap: var(--space-sm);
-  margin-top: var(--space-lg);
-  padding: var(--space-md);
+  margin-top: 20px;
+  padding: 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-primary-soft);
@@ -531,7 +540,10 @@ button.sidebar__item--logout:hover {
   color: var(--color-secondary);
 }
 .login__footer {
-  padding: var(--space-md);
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 14px var(--space-md);
   text-align: center;
   font-size: 12px;
   color: var(--color-text-muted);
@@ -542,6 +554,6 @@ button.sidebar__item--logout:hover {
     justify-items: stretch;
   }
   .login__card {
-    justify-self: center;
+    justify-self: end;
   }
 }
