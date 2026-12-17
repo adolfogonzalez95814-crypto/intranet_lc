@@ -37,7 +37,10 @@ def forward(apps, schema_editor):
 def reverse(apps, schema_editor):
     user_model = apps.get_model("accounts", "User")
     for user in user_model.objects.all():
-        user_model.objects.filter(pk=user.pk).update(email=user.legacy_email, username=None)
+        # Las cuentas creadas después de migrar no tienen correo anterior: se les da uno
+        # único y reconocible para que la unicidad del correo de la 002 se pueda restaurar.
+        email = user.legacy_email or f"{user.username}@sin-correo.invalid"
+        user_model.objects.filter(pk=user.pk).update(email=email, username=None)
 
 
 class Migration(migrations.Migration):

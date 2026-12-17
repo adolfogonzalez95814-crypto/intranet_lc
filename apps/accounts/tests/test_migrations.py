@@ -5,7 +5,7 @@ import importlib
 import pytest
 from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import make_password
-from django.db import connection
+from django.db import IntegrityError, connection
 from django.db.migrations.executor import MigrationExecutor
 
 OLD = [("accounts", "0001_initial"), ("audit", "0001_initial")]
@@ -88,12 +88,13 @@ def test_backward_restores_emails_and_removes_usernames(old_state):
     _create(old_state, "ana.lopez@lopezcastro.com")
     _create(old_state, "Ana.Lopez@otro.com")
     _forward(old_state)
-    restored = _migrate(OLD).get_model("accounts", "User")
+    restored_apps = _migrate(OLD)
+    restored = restored_apps.get_model("accounts", "User")
     emails = list(restored.objects.order_by("id").values_list("email", flat=True))
     assert emails == ["ana.lopez@lopezcastro.com", "ana.lopez@otro.com"]
     assert "username" not in {f.name for f in restored._meta.get_fields()}
-    with pytest.raises(Exception):  # noqa: B017 - la unicidad del correo vuelve
-        _create(restored, "ana.lopez@lopezcastro.com")
+    with pytest.raises(IntegrityError):
+        _create(restored_apps, "ana.lopez@lopezcastro.com")
 
 
 def test_username_function_orders_and_trims_to_150():
@@ -109,3 +110,18 @@ def test_username_function_orders_and_trims_to_150():
 def test_username_function_skips_already_assigned_suffix():
     module = importlib.import_module("apps.accounts.migrations.0003_username_backfill")
     assert module.build_usernames(["ana", "ana2@x.com", "ana"]) == ["ana", "ana2", "ana3"]
+
+
+def test_backward_works_with_accounts_created_after_migrating(old_state):
+    _create(old_state, "ana@lopezcastro.com")
+    new_apps = _forward(old_state)
+    users = new_apps.get_model("accounts", "User")
+    users.objects.create(username="nueva1", password="x")
+    users.objects.create(username="nueva2", password="x")
+    restored = _migrate(OLD).get_model("accounts", "User")
+    emails = set(restored.objects.values_list("email", flat=True))
+    assert emails == {
+        "ana@lopezcastro.com",
+        "nueva1@sin-correo.invalid",
+        "nueva2@sin-correo.invalid",
+    }
