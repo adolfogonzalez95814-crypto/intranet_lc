@@ -474,7 +474,8 @@ que ambos usuarios entran con su nombre de usuario y con el correo de su emplead
   correo", FR-021), FR-002 (la normalización vale para usuario o correo, FR-021), FR-008 (sin
   nombre, la barra muestra el nombre de usuario, FR-024), FR-016 (el alta pide nombre de usuario,
   no correo, FR-019), FR-020 (lo único es el nombre de usuario, FR-014) y el caso "Correo mal
-  formado", que deja de aplicar. FR-003 se conserva con su mensaje. También sustituye la decisión 17
+  formado", que deja de aplicar. FR-003 (mismo mensaje genérico en todos los casos) se conserva,
+  con el texto nuevo "Usuario o contraseña incorrectos" (FR-023). También sustituye la decisión 17
   de `CONTEXTO_PROYECTO.md` en "acceso solo con correo".
 
 ### Key Entities
@@ -540,8 +541,8 @@ consola no tiene mapa.
 1. Pantalla de acceso: el primer campo se etiqueta "Usuario o correo", con el mismo tamaño,
    ícono y estilo que tenía "Correo electrónico"; no cambia ninguna otra medida de la 002.
 2. Pantalla de acceso: el campo acepta texto (no es de tipo correo), así que el navegador no
-   rechaza un nombre de usuario; el error de credenciales sigue siendo "Correo o contraseña
-   incorrectos".
+   rechaza un nombre de usuario; el error de credenciales pasa a ser "Usuario o contraseña
+   incorrectos" (FR-023), con el mismo estilo y posición que en la 002.
 3. Consola (revisión funcional, sin medir): secciones "Departamentos", "Sucursales" y "Empleados"
    con títulos en español.
 4. Consola: el listado de departamentos muestra nombre y "Recibe tickets"; el de sucursales,
