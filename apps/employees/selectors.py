@@ -13,3 +13,8 @@ def manager_chain_ids(employee):
         manager_ids = Employee.objects.filter(pk=current_id).values_list("manager_id", flat=True)
         current_id = manager_ids.first()
     return chain
+
+
+def managers_with_subordinates():
+    """Empleados que son jefe directo de al menos otro empleado."""
+    return Employee.objects.filter(subordinates__isnull=False).distinct()
