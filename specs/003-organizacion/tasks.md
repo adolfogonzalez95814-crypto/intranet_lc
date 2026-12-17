@@ -37,8 +37,8 @@ por nombre de usuario.
 
 **Purpose**: piezas que usan todas las historias.
 
-- [ ] T301 Tests RED y apps vacías `apps/org` y `apps/employees` (`__init__.py`, `apps.py` con `verbose_name` "Organización" y "Empleados", `tests/__init__.py`) registradas en `INSTALLED_APPS` de `config/settings/base.py` (criterio visual 3)
-- [ ] T302 [P] Tests RED y ayudantes de auditoría en `apps/audit/services.py`: `audit_values(instance, fields)` y `audit_changes(before, after)` con el formato de [data-model.md § Auditoría](data-model.md#auditoría) (FK como `{"id", "label"}` o `null`, fechas ISO, sin cambios → `{}`), tests en `apps/audit/tests/test_audit.py`; agregar los códigos `departments.*`, `branches.*`, `employees.*`, `users.create`, `users.update` a `docs/PERMISOS.md` §10 antes de usarlos (constitución VIII; FR-029, FR-030, FR-034)
+- [X] T301 Tests RED y apps vacías `apps/org` y `apps/employees` (`__init__.py`, `apps.py` con `verbose_name` "Organización" y "Empleados", `tests/__init__.py`) registradas en `INSTALLED_APPS` de `config/settings/base.py` (criterio visual 3)
+- [X] T302 [P] Tests RED y ayudantes de auditoría en `apps/audit/services.py`: `audit_values(instance, fields)` y `audit_changes(before, after)` con el formato de [data-model.md § Auditoría](data-model.md#auditoría) (FK como `{"id", "label"}` o `null`, fechas ISO, sin cambios → `{}`), tests en `apps/audit/tests/test_audit.py`; agregar los códigos `departments.*`, `branches.*`, `employees.*`, `users.create`, `users.update` a `docs/PERMISOS.md` §10 antes de usarlos (constitución VIII; FR-029, FR-030, FR-034)
 
 **Checkpoint**: apps registradas, formato de cambios listo y códigos en la fuente única.
 

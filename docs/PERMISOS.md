@@ -410,9 +410,9 @@ Se registra en `audit_log` (vía `log_event()` dentro de los `services`):
 - Altas, bajas y descargas de documentos.
 - Cambios de estado y asignaciones de tickets.
 - Altas y bajas de empleados, y cambios de departamento o de jefe.
-- Altas y ediciones de departamentos y sucursales hechas en la consola de TI (spec 003).
-- Altas y ediciones de empleados hechas en la consola de TI, con sus cambios de departamento, sucursal, jefe y correo (spec 003). Se guardan los valores anterior y nuevo; el cambio y su registro se guardan juntos o ninguno.
-- Altas de cuentas con su nombre de usuario, cambios de nombre de usuario y el vínculo, cambio o retiro del empleado de una cuenta, hechos por TI en la consola (spec 003). Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno.
+- Altas y ediciones de departamentos y sucursales hechas en la consola de TI (spec 003): `departments.create`, `departments.update`, `branches.create` y `branches.update`.
+- Altas y ediciones de empleados hechas en la consola de TI, con sus cambios de departamento, sucursal, jefe y correo (spec 003): `employees.create` y `employees.update`. Se guardan los valores anterior y nuevo; el cambio y su registro se guardan juntos o ninguno.
+- Altas de cuentas con su nombre de usuario, cambios de nombre de usuario y el vínculo, cambio o retiro del empleado de una cuenta, hechos por TI en la consola (spec 003): `users.create` y `users.update`. Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno.
 - Restablecimiento de contraseñas (`users.reset_password`).
 - Toda respuesta `DENY` en endpoints de escritura (para detectar errores o abusos).
 
