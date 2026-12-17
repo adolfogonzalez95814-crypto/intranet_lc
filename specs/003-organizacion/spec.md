@@ -383,7 +383,7 @@ que ambos usuarios entran con su nombre de usuario y con el correo de su emplead
 - **FR-014**: Todo usuario DEBE tener un nombre de usuario único sin distinguir mayúsculas, que TI
   define al crearlo en `/admin`. El sistema DEBE guardarlo sin espacios en los extremos y en
   minúsculas, y DEBE rechazar con un mensaje claro un nombre repetido. *Inferido:* hasta 150
-  caracteres, solo letras, números y `.`, `_`, `-`, `+`, sin espacios ni "@" (así nunca se
+  caracteres, solo letras sin acentos (a-z), números y `.`, `_`, `-`, `+`, sin espacios ni "@" (así nunca se
   confunde con un correo).
 - **FR-015**: El usuario NO DEBE tener correo propio: su correo de acceso es el de su empleado
   vinculado. Si cambia el correo del empleado, el correo de acceso cambia en ese mismo momento y el

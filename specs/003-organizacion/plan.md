@@ -29,7 +29,7 @@ guardados de cuentas (ítem 1) y cambia el contrato de acceso de la 002 (ítem 3
 **Testing**: pytest-django; cobertura ≥ 80 %; tests de migración ida y vuelta; `ui-verifier` solo sobre la pantalla de acceso (historia 5)
 **Target Platform**: Docker Compose en NAS (~4 GB RAM) + MySQL en Windows Server (fijo)
 **Project Type**: Monolito web Django con plantillas en servidor (fijo)
-**Apps afectadas**: `apps/org` (nueva), `apps/employees` (nueva), `apps/accounts` (modelo, migraciones, backend, selectors, services, forms, admin, `seed_dev`), `config/settings/base.py`, `templates/partials/_sidebar.html`, `templates/accounts/login.html` (solo si el widget no basta)
+**Apps afectadas**: `apps/org` (nueva), `apps/employees` (nueva), `apps/accounts` (modelo, migraciones, backend, selectors, services, forms, admin, `seed_dev`), `apps/audit` (ayudantes de cambios; búsqueda del admin por `user__username`), `config/settings/base.py`, `templates/partials/_sidebar.html`, `templates/accounts/login.html` (solo si el widget no basta)
 **Permisos**: ninguno del catálogo (§3); consola por `is_staff`, como en la 002
 **Constraints**: sin dependencias nuevas; sin JavaScript propio; sin pantallas nuevas en la intranet; la migración de cuentas MUST ser reversible y no perder datos
 
@@ -81,12 +81,13 @@ apps/employees/    __init__ apps models selectors services admin migrations/0001
 apps/accounts/     models.py (username, legacy_email, sin email; manager por username)
                    migrations/0002_username_add  0003_username_backfill  0004_username_required
                    backends.py (nuevo)  selectors.py (nuevo)  services.py (+create_user, update_user)
-                   forms.py (LoginForm, UserAddForm/UserChangeForm con "Empleado")  admin.py
+                   forms.py (LoginForm; UserAddForm se muda desde admin.py; UserChangeForm con "Empleado")  admin.py
                    management/commands/seed_dev.py  tests/
+apps/audit/        services.py (+audit_values, audit_changes: formato de data-model § Auditoría)  admin.py (búsqueda)
 config/settings/   base.py (INSTALLED_APPS + org, employees; AUTHENTICATION_BACKENDS)
 templates/         partials/_sidebar.html (default:user.username)
 docs/              PERMISOS.md §10 (códigos)  ARQUITECTURA.md §7/§11 (estado real)
-CONTEXTO_PROYECTO.md (decisión 17 sustituida, 003 cerrada)
+CONTEXTO_PROYECTO.md (decisión 17 sustituida, 003 cerrada)  README.md (seed_dev con usuarios)
 ```
 
 **Structure Decision**: `org` y `employees` separadas como dice `docs/ARQUITECTURA.md` §3;
@@ -127,7 +128,8 @@ de funciones (backend y admin) para no crear importación circular en la carga d
   y es único (mensaje "Ese correo ya pertenece a otro empleado."). Admin: `is_active` de solo
   lectura, `has_delete_permission → False` (sin acción en lote), `autocomplete_fields = ["manager"]`,
   sucursales ofrecidas = activas + la actual, `list_select_related`, búsqueda por nombre, apellidos,
-  número y correo, filtros por departamento, sucursal, estado y un `SimpleListFilter` "Jefe directo"
+  número y correo (sucursales desde `org.selectors.assignable_branches`), filtros por departamento,
+  sucursal, estado y un `SimpleListFilter` "Jefe directo"
   que solo lista empleados con subordinados (no 2,000 opciones).
 - **Usuario ↔ empleado** ([R7](research.md)): el vínculo vive en `Employee.user` (`OneToOne`,
   `SET_NULL`, `related_name="employee"`). Los formularios de usuario del admin agregan un campo no

@@ -60,7 +60,7 @@ leen de `user.employee` (FR-020).
 
 Migraciones: `0002_username_add` → `0003_username_backfill` → `0004_username_required`
 (detalle en [research R2](research.md#r2-migración-de-las-cuentas-de-la-002)).
-`employees.0001_initial` depende de `accounts.0004` y `org.0001`.
+`employees.0001_initial` depende de `accounts.0004` y `org.0002`.
 
 ## Auditoría
 

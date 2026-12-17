@@ -7,7 +7,8 @@ Decisiones técnicas de la 003. Formato: decisión, razón, alternativas descart
 - **Decisión**: `username = CharField("nombre de usuario", max_length=150, unique=True)` guardado
   con `strip().lower()` (en `save()`, en el manager y en el formulario); validador
   `RegexValidator(r"^[a-z0-9._+-]+\Z")` con mensaje "Use solo letras sin acentos, números y . _ -
-  +, sin espacios ni @." aplicado después de normalizar. `USERNAME_FIELD = "username"`,
+  +, sin espacios ni @." aplicado después de normalizar; repetido → "Ya existe un usuario con ese
+  nombre de usuario." junto al campo. `USERNAME_FIELD = "username"`,
   `REQUIRED_FIELDS = []`.
 - **Razón**: FR-014 pide unicidad sin mayúsculas y que nunca parezca un correo. Guardar en
   minúsculas hace que el `unique` simple baste en cualquier BD. Se limita a ASCII porque la
@@ -79,8 +80,10 @@ Decisiones técnicas de la 003. Formato: decisión, razón, alternativas descart
   recorrer desde el jefe propuesto hacia arriba (`employees.selectors.manager_chain_ids`, a lo sumo
   tantos pasos como empleados) y rechazar si aparece `self.pk`; (c) si `branch` cambia a una
   inactiva → error; (d) correo normalizado y único con mensaje "Ese correo ya pertenece a otro
-  empleado."; número de empleado sin espacios de los extremos y único. Las reglas están en el modelo
-  para que la 005 las reutilice desde su formulario.
+  empleado."; número de empleado sin espacios de los extremos y único ("Ya existe un empleado con
+  ese número."). Las reglas están en el modelo para que la 005 las reutilice desde su formulario.
+  Las sucursales que se ofrecen salen de `org.selectors.assignable_branches(current)` (activas + la
+  actual).
 - **Razón**: FR-007, FR-009, FR-010; SC-003. Solo TI edita en la 003, así que dos ediciones
   simultáneas que formen un ciclo son improbables; se documenta, no se bloquea.
 - **Alternativas**: `limit_choices_to={"is_active": True}` en `branch` (rompería la edición de
