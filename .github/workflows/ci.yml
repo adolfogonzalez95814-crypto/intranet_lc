@@ -31,8 +31,8 @@ jobs:
       - name: Cabeceras de MySQL
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libmysqlclient-dev pkg-config
       - uses: astral-sh/setup-uv@v5
-      # mysqlclient se recompila contra las cabeceras de este runner: la rueda en caché enlazaba otra libmysqlclient
-      - run: uv sync --frozen --reinstall-package mysqlclient
+      # mysqlclient se recompila contra las cabeceras de este runner: la rueda compilada en la caché de uv enlazaba otra libmysqlclient (.so.24)
+      - run: uv sync --frozen --reinstall-package mysqlclient --no-cache
       - run: uv run ruff format --check
       - run: uv run ruff check
       - run: uv run pytest -q --tb=short
