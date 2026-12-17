@@ -427,7 +427,8 @@ que ambos usuarios entran con su nombre de usuario y con el correo de su emplead
 **Migración de las cuentas existentes**
 
 - **FR-025**: Al aplicar esta spec, cada cuenta existente DEBE recibir como nombre de usuario la
-  parte antes de la @ de su correo actual, en minúsculas. *Inferido:* si ese nombre ya lo tiene
+  parte antes de la @ de su correo actual, en minúsculas y sin acentos (`josé.lópez` → `jose.lopez`);
+  los demás caracteres no permitidos se quitan. *Inferido:* si ese nombre ya lo tiene
   otra cuenta, se agrega un sufijo numérico empezando en 2 (`ana.lopez2`, `ana.lopez3`…), en el
   orden de alta de las cuentas.
 - **FR-026**: Las cuentas existentes DEBEN conservar su contraseña, nombre, apellidos, estado y

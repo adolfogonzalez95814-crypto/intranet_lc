@@ -23,7 +23,8 @@ Decisiones técnicas de la 003. Formato: decisión, razón, alternativas descart
   1. `0002_username_add`: `AddField username` (nulo, sin `unique`), `AddField legacy_email`
      (`EmailField`, `blank=True`, `default=""`), `AlterField email` (sin `unique`, `default=""`).
   2. `0003_username_backfill`: `RunPython(forward, reverse)` atómica. `forward` recorre `User` por
-     `date_joined, id`; base = parte antes de la @ en minúsculas, sin caracteres fuera de
+     `date_joined, id`; base = parte antes de la @ en minúsculas, sin acentos (`josé` → `jose`, `ñ` → `n`; NFKD sin marcas
+     combinantes), sin caracteres fuera de
      `[a-z0-9._+-]`, `"usuario"` si queda vacía, recortada a `150 − len(sufijo)`; sufijo `2`, `3`…
      hasta que no choque con ningún nombre ya asignado; copia `email` a `legacy_email`. `reverse`
      copia `legacy_email` a `email` y pone `username = None`.

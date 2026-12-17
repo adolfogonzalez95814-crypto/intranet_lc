@@ -77,11 +77,12 @@ def test_existing_account_logs_in_with_username_and_old_password(old_state):
 def test_forward_handles_forbidden_chars_and_empty_local_part(old_state):
     _create(old_state, "o'brien+x@a.com")
     _create(old_state, "ñandú@a.com")
+    _create(old_state, "José.López@a.com")
     _create(old_state, "@a.com")
     _create(old_state, "!!!@a.com")
     users = _forward(old_state).get_model("accounts", "User")
     names = list(users.objects.order_by("id").values_list("username", flat=True))
-    assert names == ["obrien+x", "and", "usuario", "usuario2"]
+    assert names == ["obrien+x", "nandu", "jose.lopez", "usuario", "usuario2"]
 
 
 def test_backward_restores_emails_and_removes_usernames(old_state):

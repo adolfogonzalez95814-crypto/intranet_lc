@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 from django.db import migrations
 
@@ -10,13 +11,16 @@ FALLBACK = "usuario"
 def build_usernames(emails):
     """Un nombre de usuario por correo, en el orden dado (R2 de la spec 003).
 
-    Base: parte local en minúsculas sin caracteres fuera de `[a-z0-9._+-]` (`usuario` si queda
+    Base: parte local en minúsculas, sin acentos (`josé` → `jose`, `ñ` → `n`) y sin caracteres fuera de `[a-z0-9._+-]` (`usuario` si queda
     vacía). Si choca con un nombre ya asignado se le suma `2`, `3`… recortando la base para no
     pasar de 150 caracteres. Vive aquí, sin importar código de la app, porque la app puede cambiar.
     """
     taken, names = set(), []
     for email in emails:
         local = (email or "").partition("@")[0].strip().lower()
+        local = "".join(
+            char for char in unicodedata.normalize("NFKD", local) if not unicodedata.combining(char)
+        )
         base = INVALID_CHARS.sub("", local)[:MAX_LENGTH] or FALLBACK
         name, counter = base, 1
         while name in taken:
