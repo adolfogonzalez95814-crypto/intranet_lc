@@ -12,7 +12,7 @@ NEW = "clave-Nueva-456-xyz"
 
 @pytest.fixture
 def ana():
-    return get_user_model().objects.create_user("ana@empresa.com", OLD)
+    return get_user_model().objects.create_user("ana", OLD)
 
 
 @pytest.fixture
@@ -79,15 +79,12 @@ def test_invalid_input_shows_errors_and_keeps_password(logged, ana, kwargs):
 
 
 def test_new_account_is_never_forced_to_change_password(client, ana):
-    assert (
-        client.post("/cuenta/login/", {"username": "ana@empresa.com", "password": OLD}).status_code
-        == 302
-    )
+    assert client.post("/cuenta/login/", {"username": "ana", "password": OLD}).status_code == 302
     assert client.get("/").status_code == 200
 
 
 def test_reset_password_message_never_shown_to_next_user(ana):
-    ti = get_user_model().objects.create_superuser("ti@empresa.com", "clave-TI-999-abc")
+    ti = get_user_model().objects.create_superuser("ti", "clave-TI-999-abc")
     c = Client()
     c.force_login(ti)
     c.post(
@@ -95,7 +92,7 @@ def test_reset_password_message_never_shown_to_next_user(ana):
         {"action": "reset_password", "_selected_action": [ti.pk]},
         follow=True,
     )
-    r = c.post("/cuenta/login/", {"username": "ana@empresa.com", "password": OLD}, follow=True)
+    r = c.post("/cuenta/login/", {"username": "ana", "password": OLD}, follow=True)
     assert "Nueva contraseña de" not in r.content.decode().split('data-ui="user-block"')[-1]
 
 

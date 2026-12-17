@@ -8,32 +8,32 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def ti_client(client):
-    user = get_user_model().objects.create_superuser("ti@empresa.com", "clave-Segura-123")
+    user = get_user_model().objects.create_superuser("ti", "clave-Segura-123")
     client.force_login(user)
     return client
 
 
-def test_admin_lists_accounts_by_email(ti_client):
+def test_admin_lists_accounts_by_username(ti_client):
     response = ti_client.get("/admin/accounts/user/")
     assert response.status_code == 200
-    assert "ti@empresa.com" in response.content.decode()
+    assert "ti" in response.content.decode()
 
 
-def test_admin_add_form_has_email_and_no_username(ti_client):
+def test_admin_add_form_has_username_and_no_email(ti_client):
     response = ti_client.get("/admin/accounts/user/add/")
     html = response.content.decode()
     assert response.status_code == 200
-    assert 'name="email"' in html
-    assert 'name="username"' not in html
+    assert 'name="username"' in html
+    assert 'name="email"' not in html
     assert 'name="password1"' not in html
     assert 'name="password2"' not in html
 
 
-def test_admin_change_form_has_no_username(ti_client):
+def test_admin_change_form_has_username_and_no_email(ti_client):
     user = get_user_model().objects.get()
     html = ti_client.get(f"/admin/accounts/user/{user.pk}/change/").content.decode()
-    assert 'name="email"' in html
-    assert 'name="username"' not in html
+    assert 'name="username"' in html
+    assert 'name="email"' not in html
 
 
 # --- T208: alta sin contraseña (FR-015–FR-017, FR-020) ---
@@ -43,7 +43,7 @@ User = get_user_model()
 
 
 def _add(client, **data):
-    payload = {"email": "nueva@empresa.com", "first_name": "", "last_name": ""}
+    payload = {"username": "nueva", "first_name": "", "last_name": ""}
     payload.update(data)
     return client.post(ADD_URL, payload, follow=True)
 
@@ -57,9 +57,9 @@ def _shown_password(response):
     )
 
 
-def test_add_form_asks_only_email_and_names(ti_client):
+def test_add_form_asks_only_username_and_names(ti_client):
     html = ti_client.get(ADD_URL).content.decode()
-    for name in ("email", "first_name", "last_name"):
+    for name in ("username", "first_name", "last_name"):
         assert f'name="{name}"' in html
     assert "password" not in html.lower().split("<form", 1)[1].split("</form>", 1)[0].replace(
         "csrfmiddlewaretoken", ""
@@ -68,7 +68,7 @@ def test_add_form_asks_only_email_and_names(ti_client):
 
 def test_add_creates_account_with_generated_password_shown_once(ti_client):
     response = _add(ti_client, first_name="Ana", last_name="Pérez")
-    user = User.objects.get(email="nueva@empresa.com")
+    user = User.objects.get(username="nueva")
     message, password = _shown_password(response)
     assert user.check_password(password)
     assert user.password != password and password not in user.password
@@ -80,15 +80,15 @@ def test_add_creates_account_with_generated_password_shown_once(ti_client):
 def test_add_account_is_not_staff_and_cannot_enter_console(ti_client, client):
     response = _add(ti_client)
     _, password = _shown_password(response)
-    user = User.objects.get(email="nueva@empresa.com")
+    user = User.objects.get(username="nueva")
     assert not user.is_staff and not user.is_superuser
     client.logout()
-    assert client.login(username="nueva@empresa.com", password=password)
+    assert client.login(username="nueva", password=password)
     assert client.get("/admin/").status_code == 302
 
 
-def test_add_rejects_duplicate_email_ignoring_case(ti_client):
-    response = _add(ti_client, email="TI@Empresa.com")
+def test_add_rejects_duplicate_username_ignoring_case(ti_client):
+    response = _add(ti_client, username="TI")
     assert response.status_code == 200
     assert "ya existe" in response.content.decode().lower()
     assert User.objects.count() == 1

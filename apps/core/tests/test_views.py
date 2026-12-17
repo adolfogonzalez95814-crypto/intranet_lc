@@ -36,7 +36,7 @@ class Page(HTMLParser):
 def response(client, db):
     from django.contrib.auth import get_user_model
 
-    client.force_login(get_user_model().objects.create_user("ana@empresa.com", "clave-Segura-123"))
+    client.force_login(get_user_model().objects.create_user("ana", "clave-Segura-123"))
     return client.get(reverse("core:home"))
 
 

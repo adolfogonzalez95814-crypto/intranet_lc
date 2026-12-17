@@ -10,9 +10,7 @@ pytestmark = pytest.mark.django_db
 
 
 def home_html(client, **user_fields):
-    user = get_user_model().objects.create_user(
-        "ana.lopez@empresa.com", "clave-Segura-123", **user_fields
-    )
+    user = get_user_model().objects.create_user("ana.lopez", "clave-Segura-123", **user_fields)
     client.force_login(user)
     return client.get(reverse("core:home")).content.decode()
 
@@ -31,7 +29,7 @@ def test_sidebar_shows_first_and_last_name(client):
 def test_sidebar_falls_back_to_the_email_without_names(client):
     html = home_html(client)
 
-    assert user_name(html) == "ana.lopez@empresa.com"
+    assert user_name(html) == "ana.lopez"
 
 
 def test_role_and_modules_stay_placeholders(client):

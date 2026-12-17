@@ -18,12 +18,12 @@ PASSWORD_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z0-9]{12})(?![A-Za-z0-9])")
 
 @pytest.fixture
 def ti(db):
-    return User.objects.create_superuser("ti@empresa.com", "clave-Ti-123")
+    return User.objects.create_superuser("ti", "clave-Ti-123")
 
 
 @pytest.fixture
 def ana(db):
-    return User.objects.create_user("ana@empresa.com", "clave-Ana-123")
+    return User.objects.create_user("ana", "clave-Ana-123")
 
 
 def _reset(client, *users):
@@ -69,7 +69,7 @@ def test_service_is_atomic_when_audit_fails(ti, ana):
 def test_action_shows_password_once_and_old_one_stops_working(client, ti, ana):
     client.force_login(ti)
     response = _reset(client, ana)
-    new = _shown(response, "ana@empresa.com")
+    new = _shown(response, "ana")
     ana.refresh_from_db()
     assert ana.check_password(new) and not ana.check_password("clave-Ana-123")
     assert new not in client.get(LIST_URL).content.decode()
@@ -79,17 +79,17 @@ def test_action_shows_password_once_and_old_one_stops_working(client, ti, ana):
 
 
 def test_action_resets_each_selected_account_with_its_own_password(client, ti, ana):
-    otra = User.objects.create_user("otra@empresa.com", "clave-Otra-123")
+    otra = User.objects.create_user("otra", "clave-Otra-123")
     client.force_login(ti)
     response = _reset(client, ana, otra)
-    assert _shown(response, "ana@empresa.com") != _shown(response, "otra@empresa.com")
+    assert _shown(response, "ana") != _shown(response, "otra")
     assert AuditLog.objects.filter(action="users.reset_password").count() == 2
 
 
 def test_two_consecutive_resets_only_last_works(client, ti, ana):
     client.force_login(ti)
-    first = _shown(_reset(client, ana), "ana@empresa.com")
-    second = _shown(_reset(client, ana), "ana@empresa.com")
+    first = _shown(_reset(client, ana), "ana")
+    second = _shown(_reset(client, ana), "ana")
     ana.refresh_from_db()
     assert first != second
     assert ana.check_password(second) and not ana.check_password(first)
@@ -120,7 +120,7 @@ def test_self_reset_is_allowed_and_closes_own_session(client, ti):
 def test_view_only_staff_cannot_reset_passwords(client, ti):
     from django.contrib.auth.models import Permission
 
-    viewer = User.objects.create_user("view@empresa.com", "clave-View-123", is_staff=True)
+    viewer = User.objects.create_user("view", "clave-View-123", is_staff=True)
     viewer.user_permissions.add(Permission.objects.get(codename="view_user"))
     client.force_login(viewer)
     _reset(client, ti)
@@ -132,7 +132,7 @@ def test_view_only_staff_cannot_reset_passwords(client, ti):
 def test_self_reset_shows_new_password_on_rendered_page(client, ti):
     client.force_login(ti)
     body = _reset(client, ti).content.decode()
-    match = re.search(r"ti@empresa\.com: ([A-Za-z0-9]{12})\.", body)
+    match = re.search(r"ti: ([A-Za-z0-9]{12})\.", body)
     assert match
     ti.refresh_from_db()
     assert ti.check_password(match.group(1))

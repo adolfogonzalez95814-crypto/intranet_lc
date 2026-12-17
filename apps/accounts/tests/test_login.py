@@ -35,7 +35,7 @@ class Page(HTMLParser):
 @pytest.fixture
 def user():
     return get_user_model().objects.create_user(
-        "ana.lopez@empresa.com", PASSWORD, first_name="Ana", last_name="López"
+        "ana.lopez", PASSWORD, first_name="Ana", last_name="López"
     )
 
 
@@ -82,14 +82,14 @@ def test_login_page_does_not_use_the_sidebar_layout(client):
 
 
 def test_valid_credentials_enter_the_home(client, user):
-    response = login(client, "ana.lopez@empresa.com")
+    response = login(client, "ana.lopez")
 
     assert response.status_code == 302
     assert response["Location"] == reverse("core:home")
     assert client.session[SESSION_KEY] == str(user.pk)
 
 
-@pytest.mark.parametrize("typed", ["  Ana.Lopez@Empresa.com ", "ANA.LOPEZ@EMPRESA.COM"])
+@pytest.mark.parametrize("typed", ["  Ana.Lopez ", "ANA.LOPEZ"])
 def test_email_is_normalized_before_checking_credentials(client, user, typed):
     response = login(client, typed)
 
@@ -100,9 +100,9 @@ def test_email_is_normalized_before_checking_credentials(client, user, typed):
 @pytest.mark.parametrize(
     ("email", "password", "active"),
     [
-        ("nadie@empresa.com", PASSWORD, True),
-        ("ana.lopez@empresa.com", "otra-clave-123", True),
-        ("ana.lopez@empresa.com", PASSWORD, False),
+        ("nadie", PASSWORD, True),
+        ("ana.lopez", "otra-clave-123", True),
+        ("ana.lopez", PASSWORD, False),
     ],
     ids=["unknown-email", "wrong-password", "inactive-account"],
 )
@@ -131,15 +131,15 @@ def test_empty_fields_show_required_errors_without_credential_message(client, us
 
 
 def test_empty_password_shows_required_error_without_credential_message(client, user):
-    response = login(client, "ana.lopez@empresa.com", "")
+    response = login(client, "ana.lopez", "")
 
     assert "password" in response.context["form"].errors
     assert GENERIC_ERROR not in response.content.decode()
     assert SESSION_KEY not in client.session
 
 
-def test_malformed_email_is_rejected_before_checking_credentials(client, user):
-    response = login(client, "no-es-un-correo")
+def test_empty_username_is_rejected_before_checking_credentials(client, user):
+    response = login(client, "")
 
     assert "username" in response.context["form"].errors
     assert GENERIC_ERROR not in response.content.decode()
@@ -156,7 +156,7 @@ def test_logged_in_person_opening_login_goes_to_the_home(client, user):
 
 
 def test_internal_next_is_honored_after_login(client, user):
-    response = login(client, "ana.lopez@empresa.com", next="/admin/")
+    response = login(client, "ana.lopez", next="/admin/")
 
     assert response["Location"] == "/admin/"
 
@@ -165,7 +165,7 @@ def test_internal_next_is_honored_after_login(client, user):
     "target", ["https://evil.example/", "//evil.example/", "javascript:alert(1)"]
 )
 def test_external_next_is_ignored_after_login(client, user, target):
-    response = login(client, "ana.lopez@empresa.com", next=target)
+    response = login(client, "ana.lopez", next=target)
 
     assert response["Location"] == reverse("core:home")
 

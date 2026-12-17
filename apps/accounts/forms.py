@@ -7,9 +7,9 @@ GENERIC_LOGIN_ERROR = "Correo o contraseña incorrectos"
 class LoginForm(AuthenticationForm):
     """Acceso con el correo corporativo; todo fallo de credenciales dice lo mismo (FR-003)."""
 
-    username = forms.EmailField(
+    username = forms.CharField(
         label="Correo electrónico",
-        widget=forms.EmailInput(
+        widget=forms.TextInput(
             attrs={
                 "autofocus": True,
                 "autocomplete": "username",

@@ -13,16 +13,16 @@ class UserAddForm(forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ("email", "first_name", "last_name")
+        fields = ("username", "first_name", "last_name")
 
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
-    ordering = ("email",)
-    list_display = ("email", "first_name", "last_name", "is_staff", "is_active")
-    search_fields = ("email", "first_name", "last_name")
+    ordering = ("username",)
+    list_display = ("username", "first_name", "last_name", "is_staff", "is_active")
+    search_fields = ("username", "first_name", "last_name")
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("username", "password")}),
         ("Datos personales", {"fields": ("first_name", "last_name")}),
         (
             "Permisos",
@@ -33,7 +33,7 @@ class UserAdmin(DjangoUserAdmin):
     actions = ["reset_password"]
     add_form = UserAddForm
     add_fieldsets = (
-        (None, {"classes": ("wide",), "fields": ("email", "first_name", "last_name")}),
+        (None, {"classes": ("wide",), "fields": ("username", "first_name", "last_name")}),
     )
 
     @sensitive_variables("password")
@@ -48,7 +48,7 @@ class UserAdmin(DjangoUserAdmin):
         super().save_model(request, obj, form, change)
         messages.warning(
             request,
-            f"Contraseña inicial de {obj.email}: {password}. Se muestra una sola vez; "
+            f"Contraseña inicial de {obj.username}: {password}. Se muestra una sola vez; "
             "entréguela a la persona de forma segura.",
         )
 
@@ -59,6 +59,6 @@ class UserAdmin(DjangoUserAdmin):
             password = services.reset_password(request.user, user)
             messages.warning(
                 request,
-                f"Nueva contraseña de {user.email}: {password}. Se muestra una sola vez; "
+                f"Nueva contraseña de {user.username}: {password}. Se muestra una sola vez; "
                 "entréguela a la persona de forma segura.",
             )

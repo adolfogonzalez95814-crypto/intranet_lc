@@ -1,23 +1,28 @@
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.core.validators import RegexValidator
 from django.db import models
 
 
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
-    def create_user(self, email, password=None, **extra):
-        email = (email or "").strip().lower()
-        if not email:
-            raise ValueError("El correo es obligatorio.")
-        user = self.model(email=email, **extra)
+    def create_user(self, username, password=None, **extra):
+        username = (username or "").strip().lower()
+        if not username:
+            raise ValueError("El nombre de usuario es obligatorio.")
+        user = self.model(username=username, **extra)
         user.set_password(password)
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, email, password=None, **extra):
+    def create_superuser(self, username, password=None, **extra):
         extra.setdefault("is_staff", True)
         extra.setdefault("is_superuser", True)
-        return self.create_user(email, password, **extra)
+        return self.create_user(username, password, **extra)
+
+    def get_by_natural_key(self, username):
+        return self.get(username=(username or "").strip().lower())
 
 
 class NormalizedEmailField(models.EmailField):
@@ -28,11 +33,31 @@ class NormalizedEmailField(models.EmailField):
         return value.strip().lower() if isinstance(value, str) else value
 
 
-class User(AbstractUser):
-    username = None  # se entra con el correo
-    email = NormalizedEmailField("correo", unique=True)
+class NormalizedUsernameField(models.CharField):
+    """Nombre de usuario sin espacios en los extremos y en minúsculas, también al validar."""
 
-    USERNAME_FIELD = "email"
+    def to_python(self, value):
+        value = super().to_python(value)
+        return value.strip().lower() if isinstance(value, str) else value
+
+
+class User(AbstractUser):
+    username = NormalizedUsernameField(
+        "nombre de usuario",
+        max_length=150,
+        unique=True,
+        validators=[
+            RegexValidator(
+                r"^[a-z0-9._+-]+\Z",
+                "Use solo letras sin acentos, números y . _ - +, sin espacios ni @.",
+            )
+        ],
+        error_messages={"unique": "Ya existe un usuario con ese nombre de usuario."},
+    )
+    email = None  # el correo vive en el empleado (R3)
+    legacy_email = models.EmailField("correo anterior", blank=True, default="", editable=False)
+
+    USERNAME_FIELD = "username"
     REQUIRED_FIELDS = []
 
     objects = UserManager()
@@ -40,6 +65,10 @@ class User(AbstractUser):
     class Meta:
         db_table = "users"
 
+    def clean(self):
+        self.username = (self.username or "").strip().lower()
+        AbstractBaseUser.clean(self)
+
     def save(self, *args, **kwargs):
-        self.email = self.email.strip().lower()
+        self.username = (self.username or "").strip().lower()
         super().save(*args, **kwargs)

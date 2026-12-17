@@ -10,7 +10,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def user():
-    return get_user_model().objects.create_user("ana@empresa.com", "clave-Segura-123")
+    return get_user_model().objects.create_user("ana", "clave-Segura-123")
 
 
 def test_log_event_stores_all_fields(user):
@@ -73,7 +73,7 @@ def test_table_name_and_indexes():
 def test_admin_is_registered_and_read_only(rf, user):
     model_admin = admin.site._registry[AuditLog]
     request = rf.get("/")
-    request.user = get_user_model().objects.create_superuser("ti@empresa.com", "clave-Segura-123")
+    request.user = get_user_model().objects.create_superuser("ti", "clave-Segura-123")
 
     assert not model_admin.has_add_permission(request)
     assert not model_admin.has_change_permission(request)
@@ -83,9 +83,7 @@ def test_admin_is_registered_and_read_only(rf, user):
 
 def test_admin_lists_entries_for_it_console(client, user):
     log_event(user, "users.reset_password", "user", "7")
-    client.force_login(
-        get_user_model().objects.create_superuser("ti@empresa.com", "clave-Segura-123")
-    )
+    client.force_login(get_user_model().objects.create_superuser("ti", "clave-Segura-123"))
 
     response = client.get("/admin/audit/auditlog/")
 

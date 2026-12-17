@@ -19,7 +19,7 @@ def test_language_is_spanish():
 
 def test_admin_login_is_in_spanish(client):
     html = client.get("/admin/login/").content.decode()
-    assert "Correo" in html or "correo" in html
+    assert "usuario" in html.lower()
     assert "Contraseña" in html
     assert "Identificarse" in html
     assert "Username" not in html and "Password" not in html

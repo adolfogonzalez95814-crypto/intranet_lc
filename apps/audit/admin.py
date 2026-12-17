@@ -9,7 +9,7 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     list_display = ("created_at", "user", "action", "entity", "entity_id", "result")
     list_filter = ("result", "action")
-    search_fields = ("action", "entity", "entity_id", "user__email")
+    search_fields = ("action", "entity", "entity_id", "user__username")
     date_hierarchy = "created_at"
 
     def has_add_permission(self, request):

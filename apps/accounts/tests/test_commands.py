@@ -5,15 +5,15 @@ from django.core.management import call_command
 pytestmark = pytest.mark.django_db
 
 
-def test_createsuperuser_asks_only_email_and_password():
+def test_createsuperuser_asks_only_username_and_password():
     call_command(
         "createsuperuser",
         interactive=False,
-        email="Ana@Empresa.com ",
+        username="Ana.Lopez ",
         verbosity=0,
     )
     user = get_user_model().objects.get()
-    assert user.email == "ana@empresa.com"
+    assert user.username == "ana.lopez"
     assert user.is_staff and user.is_superuser
 
 
@@ -33,12 +33,12 @@ def test_seed_dev_creates_ti_and_employee_and_prints_credentials(settings):
     settings.DEBUG = True
     out = _seed()
     User = get_user_model()
-    ti = User.objects.get(email="ti@dev.local")
-    emp = User.objects.get(email="empleado@dev.local")
+    ti = User.objects.get(username="ti")
+    emp = User.objects.get(username="empleado")
     assert ti.is_staff and ti.is_superuser
     assert not emp.is_staff and not emp.is_superuser
     for user in (ti, emp):
-        assert user.email in out
+        assert user.username in out
     passwords = [w for w in out.split() if user_pw_ok(w, ti, emp)]
     assert len(passwords) >= 2
 
