@@ -5,7 +5,8 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Fijo: en ubuntu-latest (26.04) apt arrastraba mysql-server y su postinst fallaba de forma intermitente
+    runs-on: ubuntu-24.04
     services:
       mysql:
         image: mysql:8.4
@@ -28,9 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Cabeceras de MySQL
-        run: sudo apt-get update && sudo apt-get install -y libmysqlclient-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libmysqlclient-dev pkg-config
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --frozen
+      # mysqlclient se recompila contra las cabeceras de este runner: la rueda compilada en la caché de uv enlazaba otra libmysqlclient (.so.24)
+      - run: uv sync --frozen --reinstall-package mysqlclient --no-cache
       - run: uv run ruff format --check
       - run: uv run ruff check
       - run: uv run pytest -q --tb=short

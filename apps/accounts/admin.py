@@ -1,7 +1,19 @@
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.views.decorators.debug import sensitive_variables
 
+from . import services
 from .models import User
+from .passwords import generate_password
+
+
+class UserAddForm(forms.ModelForm):
+    """Alta sin contraseña: la clave inicial la genera el sistema (FR-016, FR-017)."""
+
+    class Meta:
+        model = User
+        fields = ("email", "first_name", "last_name")
 
 
 @admin.register(User)
@@ -18,4 +30,35 @@ class UserAdmin(DjangoUserAdmin):
         ),
         ("Fechas importantes", {"fields": ("last_login", "date_joined")}),
     )
-    add_fieldsets = ((None, {"classes": ("wide",), "fields": ("email", "password1", "password2")}),)
+    actions = ["reset_password"]
+    add_form = UserAddForm
+    add_fieldsets = (
+        (None, {"classes": ("wide",), "fields": ("email", "first_name", "last_name")}),
+    )
+
+    @sensitive_variables("password")
+    def save_model(self, request, obj, form, change):
+        if change:
+            super().save_model(request, obj, form, change)
+            return
+        password = generate_password()
+        obj.set_password(password)
+        obj.is_staff = False
+        obj.is_superuser = False
+        super().save_model(request, obj, form, change)
+        messages.warning(
+            request,
+            f"Contraseña inicial de {obj.email}: {password}. Se muestra una sola vez; "
+            "entréguela a la persona de forma segura.",
+        )
+
+    @admin.action(description="Restablecer contraseña", permissions=["change"])
+    @sensitive_variables("password")
+    def reset_password(self, request, queryset):
+        for user in queryset:
+            password = services.reset_password(request.user, user)
+            messages.warning(
+                request,
+                f"Nueva contraseña de {user.email}: {password}. Se muestra una sola vez; "
+                "entréguela a la persona de forma segura.",
+            )

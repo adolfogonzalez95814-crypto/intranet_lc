@@ -36,9 +36,45 @@ Referencia: barra superior y barra lateral de `005-expedientes-rh/empleados.html
 
 ## 002-autenticacion / `login`
 
+Referencia: `002-autenticacion/login.html`. Los selectores se obtuvieron abriéndolo en ego-browser (viewport 1587×1040, sin leer el HTML como texto). `C` = `main > section > div:nth-child(2) > div > div:nth-child(3)` (la tarjeta de acceso).
+
+**Mapa de elementos**
+
+| Elemento | En el boceto (`login.html`) | En la intranet |
+|---|---|---|
+| Fondo de la página (degradado) | `main` | `[data-ui="login-page"]` |
+| Barra superior | `main > header` | `[data-ui="topbar"]` |
+| Logo (cuadro con ícono) | `header > div > div:first-child` | `[data-ui="logo"]` |
+| Nombre del portal | `header > div > div:nth-child(2) > span` | `[data-ui="company"]` |
+| Bloque de bienvenida (izquierda) | `main > section > div:nth-child(1)` | `[data-ui="welcome"]` |
+| Etiqueta "INTRANET LC" | `section > div:nth-child(1) > p` | `[data-ui="welcome-eyebrow"]` |
+| Título de bienvenida | `section > div:nth-child(1) > h2` | `[data-ui="welcome-title"]` |
+| Tarjeta de acceso | `C` | `[data-ui="login-card"]` |
+| Marca de la tarjeta (ícono + "Lopez Castro") | `C > div:nth-child(1) > div:nth-child(1)` | `[data-ui="card-brand"]` |
+| Título "Iniciar Sesión" | `C > div:nth-child(1) > h1` | `[data-ui="login-title"]` |
+| Subtítulo | `C > div:nth-child(1) > p` | `[data-ui="login-subtitle"]` |
+| Formulario | `C > form` | `[data-ui="login-form"]` |
+| Etiqueta del correo | `form > div:nth-child(1) > label` | `[data-ui="email-label"]` |
+| Campo de correo | `form > div:nth-child(1) input` | `[data-ui="email-input"]` |
+| Etiqueta de la contraseña | `form > div:nth-child(2) > label` | `[data-ui="password-label"]` |
+| Campo de contraseña | `form > div:nth-child(2) input` | `[data-ui="password-input"]` |
+| Botón mostrar/ocultar contraseña | `form > div:nth-child(2) button` | `[data-ui="password-toggle"]` |
+| Botón "Iniciar Sesión" | `form > button` | `[data-ui="login-submit"]` |
+| Aviso "¿Problemas para acceder?" | `form > div:nth-child(4)` | `[data-ui="login-help"]` |
+| Pie de página | `main > footer` | `[data-ui="login-footer"]` |
+
+Medidas del boceto a 1587×1040 (x, y, ancho×alto): barra superior 0,0 · 1587×68; tarjeta 940,229 · 509×602; título 1108,342 · 174×36; campos 989,460 y 989,546 · 411×44; botón 989,610 · 411×44; aviso 989,686 · 411×96.
+
+Medidas del boceto a 1920×1080 (T212; la intranet coincide con ellas): barra superior padding 16/64, logo 36×36 (radio 8) en x 64, nombre en x 110; bienvenida x 304 · 576×232 (título 60/68 px, etiqueta 14 px peso 600); tarjeta x 1107, y 249 · 509×602 (padding 48); marca 16 px peso 400 con gap 12; título peso 600; formulario 344 de alto; botón de contraseña 32×32 (radio 8); aviso 96 de alto con padding 14 e ícono `support_agent`; pie 1440×48 centrado. En el `password-change-form` y el resto de la pantalla de cambio de contraseña (`password-change-card`, `password-change-submit`, `password-change-link`) no hay boceto: se construyen con los patrones de la intranet.
+
+**Diferencias intencionales**
+
 - El campo dice **"Correo electrónico"** (no "Usuario o correo"): se entra solo con el correo corporativo.
 - El botón de mostrar/ocultar contraseña es la única pieza de JavaScript propio (unas líneas en `app.js`).
 - Sin "recordarme" ni "olvidé mi contraseña": el aviso "¿Problemas para acceder? Comuníquese con el Departamento de Sistemas" se mantiene.
+- Colores: el boceto usa la paleta de Material/Tailwind y la intranet usa `tokens.css`; no se agregan tokens nuevos. Equivalencias: `#435aa4` → `--color-secondary` (etiqueta "INTRANET LC", ícono del aviso); `#0b1c30` → `--color-text`; `#454650` → `--color-text-muted` (algo más claro); `#eff4ff` → `--color-primary-soft` (fondo de campos y aviso); `#d3e4fe` y `#6b7280` → `--color-border` (borde del aviso y de los campos); `#ba1a1a` → `--color-danger` (asterisco de obligatorio).
+- Fondo: el degradado (`#eef2f9`, `#e5ecf8`, `#dde6f5`) y las manchas difuminadas se derivan de los tokens con `color-mix` (por ejemplo `color-mix(in srgb, var(--color-primary) 6%, var(--color-bg))`), sin colores fijos.
+- Sombras: la tarjeta y la barra superior usan las sombras de Bootstrap (`shadow-lg` y `shadow`), no las exactas del boceto.
 
 ## 005-expedientes-rh / `empleados`
 

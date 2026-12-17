@@ -1,0 +1,71 @@
+{% extends "base_public.html" %}
+{% block title %}Iniciar sesión · Intranet LC{% endblock %}
+{% block body %}
+<main class="login" data-ui="login-page">
+  <header class="login__topbar shadow" data-ui="topbar">
+    <div class="login__logo" data-ui="logo" aria-hidden="true"></div>
+    <span class="login__company" data-ui="company">INTRANET CORPORATIVO</span>
+  </header>
+
+  <section class="login__body">
+    <div class="login__welcome" data-ui="welcome">
+      <p class="login__eyebrow" data-ui="welcome-eyebrow">INTRANET LC</p>
+      <h2 class="login__welcome-title" data-ui="welcome-title">Bienvenido al portal corporativo de Lopez Castro</h2>
+    </div>
+
+    <div class="login__card shadow-lg" data-ui="login-card">
+      <div class="login__card-head">
+        <div class="login__brand" data-ui="card-brand">
+          <span class="material-symbols-outlined" aria-hidden="true">corporate_fare</span>
+          <span>Lopez Castro</span>
+        </div>
+        <h1 class="login__title" data-ui="login-title">Iniciar Sesión</h1>
+        <p class="login__subtitle" data-ui="login-subtitle">Ingrese con su correo corporativo</p>
+      </div>
+
+      <form method="post" class="login__form" data-ui="login-form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        {% for message in messages %}
+        <div class="login__notice" role="status" data-ui="login-notice">{{ message }}</div>
+        {% endfor %}
+
+        {% if form.non_field_errors %}
+        <div class="login__alert" role="alert">{{ form.non_field_errors.0 }}</div>
+        {% endif %}
+
+        <div class="login-field">
+          <label for="{{ form.username.id_for_label }}" class="login-field__label" data-ui="email-label">{{ form.username.label }} <span class="login-field__required" aria-hidden="true">*</span></label>
+          <div class="login-field__control">
+            <span class="material-symbols-outlined login-field__icon" aria-hidden="true">mail</span>
+            {{ form.username }}
+          </div>
+          {% for error in form.username.errors %}<p class="login-field__error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="login-field">
+          <label for="{{ form.password.id_for_label }}" class="login-field__label" data-ui="password-label">{{ form.password.label }} <span class="login-field__required" aria-hidden="true">*</span></label>
+          <div class="login-field__control">
+            <span class="material-symbols-outlined login-field__icon" aria-hidden="true">lock</span>
+            {{ form.password }}
+            <button type="button" class="login-field__toggle" data-ui="password-toggle" aria-label="Mostrar contraseña" aria-pressed="false">
+              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+          {% for error in form.password.errors %}<p class="login-field__error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <button type="submit" class="login__submit" data-ui="login-submit">Iniciar Sesión</button>
+
+        <div class="login__help" data-ui="login-help">
+          <span class="material-symbols-outlined" aria-hidden="true">support_agent</span>
+          <p><strong>¿Problemas para acceder?</strong><br>Comuníquese con el Departamento de Sistemas</p>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <footer class="login__footer" data-ui="login-footer">© {% now "Y" %} Lopez Castro · Intranet corporativa</footer>
+</main>
+{% endblock %}

@@ -1,0 +1,94 @@
+import pytest
+from django.contrib import admin
+from django.contrib.auth import get_user_model
+
+from apps.audit.models import AuditLog
+from apps.audit.services import log_event
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def user():
+    return get_user_model().objects.create_user("ana@empresa.com", "clave-Segura-123")
+
+
+def test_log_event_stores_all_fields(user):
+    entry = log_event(
+        user, "users.reset_password", "user", "7", result="ALLOW", data={"motivo": "olvido"}
+    )
+
+    entry.refresh_from_db()
+    assert (entry.user, entry.action, entry.entity, entry.entity_id) == (
+        user,
+        "users.reset_password",
+        "user",
+        "7",
+    )
+    assert entry.result == "ALLOW"
+    assert entry.data == {"motivo": "olvido"}
+    assert entry.created_at is not None
+
+
+def test_log_event_defaults(user):
+    entry = log_event(None, "users.reset_password", "user")
+
+    assert entry.user is None
+    assert entry.entity_id == ""
+    assert entry.result == "ALLOW"
+    assert entry.data == {}
+
+
+def test_log_event_accepts_deny(user):
+    assert log_event(user, "users.reset_password", "user", result="DENY").result == "DENY"
+
+
+def test_log_event_rejects_unknown_result(user):
+    with pytest.raises(ValueError):
+        log_event(user, "users.reset_password", "user", result="MAYBE")
+    assert AuditLog.objects.count() == 0
+
+
+def test_entries_are_ordered_newest_first(user):
+    first = log_event(user, "a.one", "user")
+    second = log_event(user, "a.two", "user")
+
+    assert list(AuditLog.objects.all()) == [second, first]
+
+
+def test_deleting_the_user_keeps_the_entry(user):
+    entry = log_event(user, "users.reset_password", "user")
+    user.delete()
+
+    entry.refresh_from_db()
+    assert entry.user is None
+
+
+def test_table_name_and_indexes():
+    assert AuditLog._meta.db_table == "audit_log"
+    assert AuditLog._meta.get_field("action").db_index
+    assert AuditLog._meta.get_field("created_at").db_index
+
+
+def test_admin_is_registered_and_read_only(rf, user):
+    model_admin = admin.site._registry[AuditLog]
+    request = rf.get("/")
+    request.user = get_user_model().objects.create_superuser("ti@empresa.com", "clave-Segura-123")
+
+    assert not model_admin.has_add_permission(request)
+    assert not model_admin.has_change_permission(request)
+    assert not model_admin.has_delete_permission(request)
+    assert model_admin.has_view_permission(request)
+
+
+def test_admin_lists_entries_for_it_console(client, user):
+    log_event(user, "users.reset_password", "user", "7")
+    client.force_login(
+        get_user_model().objects.create_superuser("ti@empresa.com", "clave-Segura-123")
+    )
+
+    response = client.get("/admin/audit/auditlog/")
+
+    assert response.status_code == 200
+    assert "users.reset_password" in response.content.decode()
+    assert client.get("/admin/audit/auditlog/add/").status_code == 403

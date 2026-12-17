@@ -33,7 +33,10 @@ class Page(HTMLParser):
 
 
 @pytest.fixture
-def response(client):
+def response(client, db):
+    from django.contrib.auth import get_user_model
+
+    client.force_login(get_user_model().objects.create_user("ana@empresa.com", "clave-Segura-123"))
     return client.get(reverse("core:home"))
 
 
@@ -59,7 +62,6 @@ def test_html_attributes(page):
 def test_welcome_card_and_placeholders(page):
     text = page.full_text
     assert "Bienvenido a la Intranet LC" in text
-    assert "Nombre Apellido" in text
     assert "Rol del usuario" in text
     assert "Home" in text
     assert "Empleados/Usuarios" in text
@@ -80,12 +82,6 @@ def test_nav_items(page):
     assert home[1]["href"] == "/"
     assert "href" not in employees[1]
     assert "aria-current" not in employees[1]
-
-
-def test_logout_is_disabled(page):
-    ((tag, attrs),) = page.by_ui("logout")
-    assert attrs["aria-disabled"] == "true"
-    assert "href" not in attrs
 
 
 def test_logo_is_accessible_toggle_button(page):
