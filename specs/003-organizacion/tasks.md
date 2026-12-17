@@ -172,7 +172,7 @@ Al cierre:  T314 (rendimiento)  ∥  T316 (docs)
 1. Foundational + US6 (cuentas migradas, commit propio) → **MVP**: US1 + US2 (organización auditada en la consola).
 2. US3 (empleados) → US5 (acceso, commit propio) → US4 (vínculo, commit propio) → US7 → US8.
 3. La spec se entrega completa en un PR: la migración (US6), el acceso nuevo (US5) y el vínculo (US4) no se despliegan por separado.
-4. Revisión por tramos (~400 líneas): (a) T301–T302; (b) T303 migración; (c) T304–T305 organización; (d) T306–T308 empleados; (e) T309–T310 acceso; (f) T311 vínculo; (g) T312–T317 auditoría, datos y cierre.
+4. **Un solo PR** para toda la 003 (decisión del usuario, 2026-12-17). Para revisarlo, los commits se leen por grupos: (a) T301–T302; (b) T303 migración; (c) T304–T305 organización; (d) T306–T308 empleados; (e) T309–T310 acceso; (f) T311 vínculo; (g) T312–T317 auditoría, datos y cierre.
 
 ## Notes
 
