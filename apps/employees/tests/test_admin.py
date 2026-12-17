@@ -328,8 +328,8 @@ def test_department_with_employees_cannot_be_deleted(ti_client):
     url = f"/admin/org/department/{dept.pk}/delete/"
     html = ti_client.get(url).content.decode()
     # La consola lo impide y señala a los empleados asignados.
-    assert "No se puede eliminar" in html
-    assert '<ul id="deleted-objects">\t<li>empleado</li></ul>' in html
+    assert "tiene 1 empleado(s) asignado(s)" in html.lower()
+    assert "no tiene permiso" not in html.lower()
     ti_client.post(url, {"post": "yes"})
     assert Department.objects.filter(pk=dept.pk).exists()
 
@@ -340,8 +340,8 @@ def test_branch_with_employees_cannot_be_deleted(ti_client):
     url = f"/admin/org/branch/{branch.pk}/delete/"
     html = ti_client.get(url).content.decode()
     # La consola lo impide y señala a los empleados asignados.
-    assert "No se puede eliminar" in html
-    assert '<ul id="deleted-objects">\t<li>empleado</li></ul>' in html
+    assert "tiene 1 empleado(s) asignado(s)" in html.lower()
+    assert "no tiene permiso" not in html.lower()
     ti_client.post(url, {"post": "yes"})
     assert Branch.objects.filter(pk=branch.pk).exists()
 
