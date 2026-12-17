@@ -74,7 +74,7 @@ por nombre de usuario.
 
 **Independent Test**: crear "Matriz" y "Monterrey", desactivar "Monterrey" y verla inactiva en el listado.
 
-- [ ] T305 [US2] Tests RED y `org.Branch` en `apps/org/models.py` ([data-model.md](data-model.md) `Branch.name`, `Branch.is_active`), migración `apps/org/migrations/0002_branch.py`, `org.services.save_branch` (`branches.create` / `branches.update`, mismas reglas que T304), `org.selectors.assignable_branches(current)` (activas + la actual) y `BranchAdmin` (listado nombre + estado, búsqueda, filtro por estado); tests en `apps/org/tests/` (escenarios 1–3 de US2; US7-1 para sucursales; FR-005, FR-006, FR-029)
+- [X] T305 [US2] Tests RED y `org.Branch` en `apps/org/models.py` ([data-model.md](data-model.md) `Branch.name`, `Branch.is_active`), migración `apps/org/migrations/0002_branch.py`, `org.services.save_branch` (`branches.create` / `branches.update`, mismas reglas que T304), `org.selectors.assignable_branches(current)` (activas + la actual) y `BranchAdmin` (listado nombre + estado, búsqueda, filtro por estado); tests en `apps/org/tests/` (escenarios 1–3 de US2; US7-1 para sucursales; FR-005, FR-006, FR-029)
 
 **Checkpoint**: organización completa (US1 + US2).
 
