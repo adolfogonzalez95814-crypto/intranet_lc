@@ -20,12 +20,12 @@
 
 ## 2. El proyecto
 
-Intranet corporativa de **Lopez Castro** (LC): login, expedientes de empleados (RH), roles y permisos, documentos electrónicos. Después: vacaciones, tickets, contenidos (cursos/anuncios) e IA.
+Intranet corporativa de **Lopez Castro** (LC): login, empleados y sus expedientes (RH), roles y permisos, documentos electrónicos. Después: vacaciones, tickets, contenidos (cursos/anuncios) e IA.
 
 - Red interna detrás de un firewall **WatchGuard**; no se expone a internet.
 - **App en un NAS** con Docker Compose (~4 GB de RAM compartida). **MySQL 8.4 en un Windows Server** aparte.
-- **TI** administra cuentas, contraseñas, roles, departamentos y sucursales (en `/admin`). **RH** mantiene los expedientes (en la intranet). Los jefes **no** administran nada.
-- Se entra con el **correo corporativo** (sin verificación ni envío de correos, sin Active Directory). El correo del expediente es el mismo que el de acceso.
+- **TI** administra cuentas, contraseñas, roles, departamentos y sucursales (en `/admin`). **RH** mantiene a los empleados y sus expedientes (en la intranet). Los jefes **no** administran nada.
+- Se entra con el **correo corporativo** (sin verificación ni envío de correos, sin Active Directory). El correo del empleado es el mismo que el de acceso.
 
 ---
 
@@ -75,14 +75,16 @@ El flujo por spec (qué modelo en cada fase), los rituales de sesión y las regl
 
 | Spec | Contenido | Depende | Boceto |
 |---|---|---|---|
-| **001-fundacion** (✅ implementada; pendiente de merge) | Esqueleto Django + uv, settings por entorno, MySQL, modelo `User` (correo), `base.html` con layout de `design/tokens.md` (usuario, rol y módulos como **marcadores fijos**: se llenan en 002 y 004), tokens CSS, estáticos locales (Bootstrap, HTMX, Inter, Material Symbols), endpoint de salud **público** (con `login_not_required`), pytest + ruff + cobertura, Dockerfile y `deploy/compose.yml` genéricos (se ajustan con P21), GitHub Actions | — | layout de `tokens.md` |
-| **002-autenticacion** (✅ implementada; pendiente de merge) | Login con correo, logout, cambio de contraseña voluntario, `LoginRequiredMiddleware`; consola de TI: alta con contraseña inicial y "Restablecer contraseña" (**sin roles todavía**); `apps/audit` (`AuditLog` + `log_event`), que estrena `users.reset_password`; comando `seed_dev` (usuarios de prueba, solo con `DEBUG`) | 001 | `002-autenticacion/login` |
-| **003-organizacion** | Departamentos, sucursales y modelo de expediente (administrables por TI); vinculación cuenta ↔ expediente por correo | 002 | — |
+| **001-fundacion** (✅ implementada) | Esqueleto Django + uv, settings por entorno, MySQL, modelo `User` (correo), `base.html` con layout de `design/tokens.md` (usuario, rol y módulos como **marcadores fijos**: se llenan en 002 y 004), tokens CSS, estáticos locales (Bootstrap, HTMX, Inter, Material Symbols), endpoint de salud **público** (con `login_not_required`), pytest + ruff + cobertura, Dockerfile y `deploy/compose.yml` genéricos (se ajustan con P21), GitHub Actions | — | layout de `tokens.md` |
+| **002-autenticacion** (✅ implementada) | Login con correo, logout, cambio de contraseña voluntario, `LoginRequiredMiddleware`; consola de TI: alta con contraseña inicial y "Restablecer contraseña" (**sin roles todavía**); `apps/audit` (`AuditLog` + `log_event`), que estrena `users.reset_password`; comando `seed_dev` (usuarios de prueba, solo con `DEBUG`) | 001 | `002-autenticacion/login` |
+| **003-organizacion** (en especificación) | Departamentos, sucursales y registro del **empleado** (sin pantallas en la intranet): TI los administra en `/admin` con auditoría; la cuenta pasa a tener nombre de usuario y TI la vincula a su empleado eligiéndolo en `/admin`; login con usuario o correo del empleado vinculado (cambia la 002); migración de las cuentas existentes (nombre de usuario = parte antes de la @); `seed_dev` con empleados. Es la base de datos que necesitan los alcances de la 004 | 002 | — |
 | **004-autorizacion** | Catálogo, roles, `authorize`, `scope_filter`, `sync_permissions`, `PermissionsMiddleware`, `{% if_can %}`; en la consola: inline de roles con B2 y rol `Empleado` automático al crear cuenta (con migración de datos para las cuentas ya creadas); auditoría de `DENY`; menú lateral real; tests de `PERMISOS.md` §12 | 003 | — |
-| **005-expedientes-rh** | Directorio de empleados y modal de alta/edición para RH; bajas; cambios de área/jefe | 004 | `005-expedientes-rh/*` |
-| **006-documentos** | Pantalla "Ver expediente": documentos digitalizados, foto, CV, NSS… (por definir, ver P5/P6) | 005 | **falta** |
-| **007-temas-temporada** | Modelo `Theme` y temas por fecha configurables en `/admin` | 001 | — |
-| **008-catalogo-usuarios** | Catálogo de cuentas en la intranet, solo lectura, permiso `users.view` (TI); "Nuevo" y "Configurar" llevan a `/admin` | 004, 005 | `008-catalogo-usuarios/usuarios` |
+| **005-empleados** | Pantalla de empleados para RH: directorio y modal de alta/edición; bajas; cambios de área/jefe. El botón "Ver expediente" queda **deshabilitado** hasta la 007 | 004 | `005-empleados/*` |
+| **006-catalogo-usuarios** | Catálogo de cuentas en la intranet, solo lectura, permiso `users.view` (TI); "Nuevo" y "Configurar" llevan a `/admin` | 004, 005 | `006-catalogo-usuarios/usuarios` |
+| **007-expedientes** | El **expediente** del empleado (pantalla "Ver expediente"): documentos digitalizados, foto, CV, NSS… (por definir, ver P5/P6). No existe expediente sin empleado | 005 | el usuario ya lo tiene; se agrega al especificar |
+| **008-temas-temporada** | Modelo `Theme` y temas por fecha configurables en `/admin` | 001 | — |
+
+La numeración sigue el orden de desarrollo (decisión 27): cada spec se implementa después de la anterior.
 
 Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelante) se agrega a esta tabla antes de especificarla.
 
@@ -93,24 +95,22 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 | # | Pregunta | Afecta |
 |---|---|---|
 | P4 | ¿NAS y servidor de BD en la misma LAN? | TLS entre servidores |
-| P5 | Datos sensibles (NSS, CURP, RFC, cuenta bancaria, domicilio): ¿campos, documentos o ambos? ¿quién los ve? (propuesta: `employees.view_sensitive` solo RH y TI). Incluye si la fecha de nacimiento se muestra a jefes | 003, 005, 006, PERMISOS |
-| P6 | Documentos: tipos (CV, identificación, comprobante, contrato…), formatos, tamaño máximo, versiones, vencimientos | 006 |
-| P7 | ¿Documentos solo del expediente o también de la empresa (políticas, manuales)? | 006 / contenidos |
+| P5 | Datos sensibles (NSS, CURP, RFC, cuenta bancaria, domicilio): ¿campos, documentos o ambos? ¿quién los ve? (propuesta: `employees.view_sensitive` solo RH y TI). Incluye si la fecha de nacimiento se muestra a jefes | 003, 005, 007, PERMISOS |
+| P6 | Documentos: tipos (CV, identificación, comprobante, contrato…), formatos, tamaño máximo, versiones, vencimientos | 007 |
+| P7 | ¿Documentos solo del expediente o también de la empresa (políticas, manuales)? | 007 / contenidos |
 | P8 | Número de usuarios y concurrencia | Workers de Gunicorn, `max_connections` |
-| P11 | Retención de datos y documentos de bajas (ley aplicable) | 005, 006 |
-| P12 | ¿Carga inicial desde Excel de RH? Lista de departamentos, sucursales y cuáles reciben tickets | 003, 005 |
-| P14 | ¿Dar de baja un expediente desactiva la cuenta en la misma operación? (propuesta: sí) | 005 |
+| P11 | Retención de datos y documentos de bajas (ley aplicable) | 005, 007 |
+| P14 | ¿Dar de baja a un empleado desactiva la cuenta en la misma operación? (propuesta: sí) | 005 |
 | P18 | Marca/modelo del NAS y si tiene proxy inverso con HTTPS | Despliegue |
 | P19 | Versión de Windows Server para MySQL | Despliegue |
 | P20 | ¿La agencia tiene licencia de Docker Desktop (> 250 empleados o > 10 M USD)? | Desarrollo local |
 | P21 | Conseguir el `compose.yml`/`Dockerfile` del proyecto que ya corre en el NAS | 001, despliegue |
-| P22 | Vinculación automática cuenta ↔ expediente por correo (y sincronizar el correo al cambiarlo) | 003 (`/speckit.clarify`) |
-| P23 | Foto del empleado: ¿documento o campo propio? (se usaría como avatar) | 005, 006 |
-| P24 | Boceto de la pantalla "Ver expediente" | 006 |
+| P23 | Foto del empleado: ¿documento o campo propio? (se usaría como avatar) | 005, 007 |
+| P24 | Boceto de la pantalla "Ver expediente": el usuario ya lo tiene; agregarlo a `design/mockups/007-expedientes/` al especificar | 007 |
 | P25 | Fijar el perfil de modelos al repo: crear `.pi/gentle-ai/profile.json` con el nombre del perfil | Entorno |
 | P26 | Instalar ego lite + skill `ego-browser` como skill del proyecto (sin migrar datos de Chrome) y confirmar el formato de `.pi/agents/ui-verifier.md` en `/gentle:models` | Entorno |
 
-**Resueltas:** P1 gentle-shell (Pi) · P2 spec-kit para features, ODD para cambios pequeños · P3 NAS con Docker Compose + MySQL en Windows Server · P9 GitHub privado · P10 desarrolla solo · P13 merge normal · P15 `.engram/` en git · P16 cobertura `authz` 100 %, resto ≥ 80 % (constitución) · P17 sistema de diseño Enterprise Governance.
+**Resueltas:** P1 gentle-shell (Pi) · P2 spec-kit para features, ODD para cambios pequeños · P3 NAS con Docker Compose + MySQL en Windows Server · P9 GitHub privado · P10 desarrolla solo · P13 merge normal · P15 `.engram/` en git · P16 cobertura `authz` 100 %, resto ≥ 80 % (constitución) · P17 sistema de diseño Enterprise Governance · P12 captura manual en /admin, sin importación en v1 · P22 TI vincula la cuenta a su empleado en /admin; se entra con nombre de usuario o con el correo del empleado vinculado (decisión 28).
 
 ---
 
@@ -144,3 +144,7 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 25. **2026-12-04 — Medición contra el boceto HTML:** `ui-verifier` abre con ego-browser el `.html` del boceto y la intranet, mide los elementos de un **mapa de elementos** (`design/mockups/README.md` ↔ atributos `data-ui`) y compara con tolerancia; el `.png` queda como vista previa. Barra lateral: **clic en el logo la esconde o muestra en cualquier tamaño** (diferencia intencional respecto al boceto). Spec 001 corregida (criterios fieles al boceto, FR-026 `data-ui`, FR-027 botón del logo).
 
 26. **2026-12-05 — Spec 001 implementada (US1–US3):** esqueleto, layout, `/salud/`, Dockerfile, `deploy/compose.yml` y CI en verde. El CI usa el `root` del servicio MySQL porque Django debe crear `test_intranet`. `ARQUITECTURA.md` §11.1: el modelo `User` ya apunta a su archivo real.
+
+27. **2026-12-17 — Empleado ≠ expediente y nuevo orden de specs:** el **empleado** es el registro de la persona (datos personales y laborales, departamento, sucursal, jefe); el **expediente** son sus documentos y no existe sin empleado. Orden de desarrollo, y numeración secuencial sin saltos: 003 organización mínima (sin pantallas; TI en `/admin`, auditado, con índices) → 004 roles y permisos → 005 pantalla de empleados → 006 catálogo de usuarios → 007 expedientes (el botón "Ver expediente" queda deshabilitado hasta entonces) → 008 temas. RH empieza a trabajar con empleados en la 005. Carpetas de bocetos renombradas a `005-empleados` y `006-catalogo-usuarios`.
+
+28. **2026-12-17 — Usuario, empleado y acceso:** toda cuenta tiene un **nombre de usuario** único (sin distinguir mayúsculas) que TI define al crearla en `/admin`; al crearla o editarla, TI elige su empleado (solo se ofrecen empleados sin cuenta). La cuenta no tiene correo propio: usa el de su empleado, y si este cambia, cambia el de acceso. Se entra con el nombre de usuario **o** con el correo del empleado vinculado; un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, todo auditado. Las cuentas existentes reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. El login pasa de "Correo" a "Usuario o correo". Sustituye a la decisión 17 en el punto del acceso (antes, solo con correo) y a la primera respuesta de P22 (vínculo automático por correo). Spec 003.

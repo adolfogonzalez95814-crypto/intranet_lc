@@ -90,7 +90,7 @@ intranet/
 │   ├── core/          # layout, temas, utilidades, páginas de error
 │   ├── accounts/      # User, login, logout, cambio de contraseña, consola de TI
 │   ├── org/           # Department, Branch (sucursal)
-│   ├── employees/     # Employee (expediente: email = correo de acceso, phone, birth_date, branch)
+│   ├── employees/     # Employee (registro del empleado: email = correo de acceso, phone, birth_date, branch)
 │   ├── authz/         # permisos (implementa docs/PERMISOS.md)
 │   ├── audit/         # AuditLog + log_event()
 │   ├── documents/     # documentos electrónicos
@@ -137,12 +137,12 @@ apps/<modulo>/
 | | Consola de TI (`/admin` de Django) | Intranet |
 |---|---|---|
 | Quién | Solo personal de TI (`is_staff = True`) | Todos los empleados |
-| Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, sucursales, temas, correcciones | Operación diaria: expedientes (RH), documentos, vacaciones, tickets… |
+| Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, sucursales, temas, correcciones | Operación diaria: empleados (RH), expedientes y documentos, vacaciones, tickets… |
 | Protección | `is_staff` / `is_superuser` | `authorize()` según `docs/PERMISOS.md` |
 
 - `authorize()` nunca mira `is_superuser`/`is_staff`.
 - Lo que se edita en `/admin` se salta los `services` (solo queda `django_admin_log`): la operación diaria va en la intranet; `/admin` es para configuración y correcciones.
-- **Catálogo de cuentas en la intranet** (spec 008): vista de solo lectura con el permiso `users.view` (solo TI). "Nuevo usuario" y "Configurar" son enlaces a las páginas de `/admin`; `admin.site.site_url` apunta de regreso al catálogo.
+- **Catálogo de cuentas en la intranet** (spec 006): vista de solo lectura con el permiso `users.view` (solo TI). "Nuevo usuario" y "Configurar" son enlaces a las páginas de `/admin`; `admin.site.site_url` apunta de regreso al catálogo.
 - Opcional: restringir `/admin` a la subred de TI.
 
 ---
@@ -173,8 +173,8 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 
 ## 7. Autenticación y cuentas
 
-- Se entra con el **correo corporativo** como identificador (no se verifica ni se envía nada). Sin Active Directory.
-- `AUTH_USER_MODEL = "accounts.User"` desde el día 1 (`username = None`, `USERNAME_FIELD = "email"`).
+- Se entra con el **nombre de usuario** o con el **correo del empleado vinculado** (spec 003; hasta la 002 se entraba solo con el correo). No se verifica ni se envía nada. Sin Active Directory.
+- `AUTH_USER_MODEL = "accounts.User"` desde el día 1. En la 001 y la 002: `username = None`, `USERNAME_FIELD = "email"`; la spec 003 cambia a nombre de usuario único sin correo propio (el detalle va en su `plan.md`).
 - Vistas nativas de Django: `LoginView`, `LogoutView` (solo POST), `PasswordChangeView`. `LoginRequiredMiddleware`: todo es privado por defecto; las únicas vistas públicas son el login y el endpoint de salud del contenedor (`login_not_required`).
 - **Sin cambio obligatorio de contraseña** (decisión del usuario, 2026-11-30): la contraseña inicial sigue válida. El empleado puede cambiarla cuando quiera con `PasswordChangeView`. Costo asumido: TI conoce la contraseña inicial, así que la auditoría no prueba por sí sola quién actuó.
 - Sesión de 9 horas, expira al cerrar el navegador; cookies `Secure` en producción.
@@ -185,9 +185,9 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 - Acción "Restablecer contraseña" (spec 002): genera una contraseña nueva, la muestra una sola vez y registra `log_event("users.reset_password")` (`apps/audit` nace en la 002).
 - El inline de roles (spec 004) no permite editar los propios roles (regla B2).
 
-**Correo único:** el correo empresarial del expediente es el mismo con el que se entra. Propuesta (a confirmar en `/speckit.clarify` de la spec 003): al crear la cuenta se vincula sola al expediente con ese correo, y cambiar el correo del expediente actualiza el de la cuenta.
+**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña.
 
-**Flujo de alta:** RH crea el expediente (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con ese correo → la cuenta queda vinculada al expediente → el empleado entra con la contraseña inicial (puede cambiarla si quiere). Baja: RH da de baja el expediente; propuesta (pendiente P14): la cuenta vinculada se desactiva en la misma operación.
+**Flujo de alta:** RH registra al empleado (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con un nombre de usuario y elige a ese empleado → el empleado entra con la contraseña inicial usando su nombre de usuario o su correo (puede cambiar la contraseña si quiere). Baja: RH da de baja al empleado; propuesta (pendiente P14): la cuenta vinculada se desactiva en la misma operación.
 
 ---
 
@@ -245,7 +245,7 @@ Una pantalla sin boceto se construye solo con tokens, el layout base y patrones 
 
 **Convención `data-ui`:** cada elemento que aparece en un mapa de elementos se marca en la plantilla con `data-ui="<nombre>"` (p. ej. `topbar`, `sidebar`, `nav-item`); el ítem activo además con `aria-current="page"`. Los nombres no se cambian sin actualizar el mapa.
 
-`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios (empleado, jefe, RH, TI) con contraseñas solo de desarrollo y datos de ejemplo; **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003 expedientes, 004 roles).
+`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios (empleado, jefe, RH, TI) con contraseñas solo de desarrollo y datos de ejemplo; **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003 empleados, 004 roles).
 
 ---
 
@@ -269,7 +269,7 @@ Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cer
 `models.py` (implementado en la spec 001): [`apps/accounts/models.py`](../apps/accounts/models.py).
 
 ```python
-# forms.py — el campo se llama "username" en Django, pero recibe el correo
+# forms.py — el campo se llama "username" en Django; desde la 003 recibe el usuario o el correo
 from django.contrib.auth.forms import AuthenticationForm
 
 
@@ -320,9 +320,9 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 # prod: SESSION_COOKIE_SECURE = True, CSRF_COOKIE_SECURE = True
 ```
 
-Plantilla de login: input `name="username" type="email"` con etiqueta "Correo electrónico", `{% csrf_token %}`, `next` oculto, error genérico "Correo o contraseña incorrectos".
+Plantilla de login: input `name="username" type="email"` con etiqueta "Correo electrónico", `{% csrf_token %}`, `next` oculto, error genérico "Correo o contraseña incorrectos". La spec 003 cambia la etiqueta a "Usuario o correo", el tipo a texto y el mensaje genérico a "Usuario o contraseña incorrectos".
 
-### 11.2 Organización y expediente (`apps/org`, `apps/employees`, spec 003)
+### 11.2 Organización y empleados (`apps/org`, `apps/employees`, spec 003)
 
 ```python
 # apps/org/models.py
@@ -381,7 +381,7 @@ def handle(self, *args, **opts):
     Permission.objects.exclude(code__in=PERMISSIONS).delete()  # catálogo cerrado
 ```
 
-### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 007)
+### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 008)
 
 ```css
 /* static/css/bootstrap-bridge.css — conecta tokens.css con Bootstrap (una sola vez) */
@@ -401,7 +401,7 @@ def handle(self, *args, **opts):
 ```
 
 ```python
-# apps/core/models.py (spec 007)
+# apps/core/models.py (spec 008)
 class Theme(models.Model):
     slug = models.SlugField(unique=True)  # debe existir static/css/themes/<slug>.css
     name = models.CharField(max_length=80)
