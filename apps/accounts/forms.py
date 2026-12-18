@@ -1,14 +1,18 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 
-GENERIC_LOGIN_ERROR = "Correo o contraseña incorrectos"
+GENERIC_LOGIN_ERROR = "Usuario o contraseña incorrectos"
 
 
 class LoginForm(AuthenticationForm):
-    """Acceso con el correo corporativo; todo fallo de credenciales dice lo mismo (FR-003)."""
+    """Acceso con el nombre de usuario o el correo del empleado vinculado (spec 003, FR-021).
+
+    El campo es de texto: no se valida formato de correo (FR-035). Todo fallo de credenciales
+    dice lo mismo (FR-023); quien resuelve la cuenta es `UsernameOrEmailBackend`.
+    """
 
     username = forms.CharField(
-        label="Correo electrónico",
+        label="Usuario o correo",
         widget=forms.TextInput(
             attrs={
                 "autofocus": True,

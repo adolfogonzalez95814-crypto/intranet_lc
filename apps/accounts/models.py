@@ -1,5 +1,6 @@
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.validators import RegexValidator
 from django.db import models
 
@@ -72,3 +73,11 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         self.username = (self.username or "").strip().lower()
         super().save(*args, **kwargs)
+
+    @property
+    def login_email(self):
+        """Correo con el que se entra: el del empleado vinculado, o `None` sin empleado (R3)."""
+        try:
+            return self.employee.email
+        except ObjectDoesNotExist:
+            return None

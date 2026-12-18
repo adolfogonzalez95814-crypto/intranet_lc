@@ -320,7 +320,7 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 # prod: SESSION_COOKIE_SECURE = True, CSRF_COOKIE_SECURE = True
 ```
 
-Plantilla de login: input `name="username" type="email"` con etiqueta "Correo electrónico", `{% csrf_token %}`, `next` oculto, error genérico "Correo o contraseña incorrectos". La spec 003 cambia la etiqueta a "Usuario o correo", el tipo a texto y el mensaje genérico a "Usuario o contraseña incorrectos".
+Plantilla de login: input `name="username" type="text"` con etiqueta "Usuario o correo", `{% csrf_token %}`, `next` oculto, error genérico "Usuario o contraseña incorrectos" (spec 003; en la 002 era "Correo electrónico", tipo correo y "Correo o contraseña incorrectos"). Quién entra lo decide el único backend, [`apps/accounts/backends.py`](../apps/accounts/backends.py) (`UsernameOrEmailBackend`: nombre de usuario o correo del empleado vinculado; también en `/admin/login/`).
 
 ### 11.2 Organización y empleados (`apps/org`, `apps/employees`, spec 003)
 

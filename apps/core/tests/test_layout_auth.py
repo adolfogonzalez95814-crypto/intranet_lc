@@ -1,10 +1,13 @@
 """Layout con sesión: nombre de la persona y cierre de sesión por POST (FR-007, FR-008)."""
 
+import datetime
 import re
 
 import pytest
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.urls import reverse
+
+from apps.employees.models import Employee
 
 pytestmark = pytest.mark.django_db
 
@@ -26,10 +29,31 @@ def test_sidebar_shows_first_and_last_name(client):
     assert "Nombre Apellido" not in html
 
 
-def test_sidebar_falls_back_to_the_email_without_names(client):
+def test_sidebar_falls_back_to_the_username_without_names(client):
+    """Spec 003 FR-024 / FR-035: sin nombre, la barra muestra el nombre de usuario."""
     html = home_html(client)
 
     assert user_name(html) == "ana.lopez"
+
+
+def test_sidebar_shows_the_username_not_the_employee_email(client):
+    user = get_user_model().objects.create_user("alopez", "clave-Segura-123")
+    Employee.objects.create(
+        user=user,
+        employee_number="E-0001",
+        first_name="Ana",
+        last_name="López",
+        position="Analista",
+        email="ana.lopez@lopezcastro.com",
+        phone="5551234567",
+        birth_date=datetime.date(1990, 5, 17),
+        hire_date=datetime.date(2020, 1, 6),
+    )
+    client.force_login(user)
+
+    html = client.get(reverse("core:home")).content.decode()
+
+    assert user_name(html) == "alopez"
 
 
 def test_role_and_modules_stay_placeholders(client):
