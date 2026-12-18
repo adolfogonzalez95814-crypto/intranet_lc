@@ -542,6 +542,7 @@ button.sidebar__item--logout:hover {
 .login__footer {
   width: 100%;
   max-width: 1440px;
+  min-height: 48px;
   margin: 0 auto;
   padding: 14px var(--space-md);
   text-align: center;

@@ -80,6 +80,14 @@ def test_login_page_has_no_remember_me_nor_forgot_password(client):
     assert "olvidé" not in html
 
 
+def test_login_footer_has_no_copyright_legend(client):
+    html = client.get(reverse("accounts:login")).content.decode()
+
+    assert 'data-ui="login-footer"' in html
+    assert "©" not in html
+    assert "Intranet corporativa" not in html
+
+
 def test_login_page_marks_every_key_element_with_data_ui(client):
     page = Page(client.get(reverse("accounts:login")).content.decode())
 
