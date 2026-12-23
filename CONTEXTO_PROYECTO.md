@@ -25,7 +25,7 @@ Intranet corporativa de **Lopez Castro** (LC): login, empleados y sus expediente
 - Red interna detrás de un firewall **WatchGuard**; no se expone a internet.
 - **App en un NAS** con Docker Compose (~4 GB de RAM compartida). **MySQL 8.4 en un Windows Server** aparte.
 - **TI** administra cuentas, contraseñas, roles, departamentos y sucursales (en `/admin`). **RH** mantiene a los empleados y sus expedientes (en la intranet). Los jefes **no** administran nada.
-- Se entra con el **correo corporativo** (sin verificación ni envío de correos, sin Active Directory). El correo del empleado es el mismo que el de acceso.
+- Se entra con el **nombre de usuario** o con el **correo corporativo** del empleado vinculado (sin verificación ni envío de correos, sin Active Directory; decisión 28).
 
 ---
 
@@ -77,7 +77,7 @@ El flujo por spec (qué modelo en cada fase), los rituales de sesión y las regl
 |---|---|---|---|
 | **001-fundacion** (✅ implementada) | Esqueleto Django + uv, settings por entorno, MySQL, modelo `User` (correo), `base.html` con layout de `design/tokens.md` (usuario, rol y módulos como **marcadores fijos**: se llenan en 002 y 004), tokens CSS, estáticos locales (Bootstrap, HTMX, Inter, Material Symbols), endpoint de salud **público** (con `login_not_required`), pytest + ruff + cobertura, Dockerfile y `deploy/compose.yml` genéricos (se ajustan con P21), GitHub Actions | — | layout de `tokens.md` |
 | **002-autenticacion** (✅ implementada) | Login con correo, logout, cambio de contraseña voluntario, `LoginRequiredMiddleware`; consola de TI: alta con contraseña inicial y "Restablecer contraseña" (**sin roles todavía**); `apps/audit` (`AuditLog` + `log_event`), que estrena `users.reset_password`; comando `seed_dev` (usuarios de prueba, solo con `DEBUG`) | 001 | `002-autenticacion/login` |
-| **003-organizacion** (en especificación) | Departamentos, sucursales y registro del **empleado** (sin pantallas en la intranet): TI los administra en `/admin` con auditoría; la cuenta pasa a tener nombre de usuario y TI la vincula a su empleado eligiéndolo en `/admin`; login con usuario o correo del empleado vinculado (cambia la 002); migración de las cuentas existentes (nombre de usuario = parte antes de la @); `seed_dev` con empleados. Es la base de datos que necesitan los alcances de la 004 | 002 | — |
+| **003-organizacion** (✅ implementada en la rama `003-organizacion`; pull request pendiente) | Departamentos, sucursales y registro del **empleado** (sin pantallas en la intranet): TI los administra en `/admin` con auditoría; la cuenta pasa a tener nombre de usuario y TI la vincula a su empleado eligiéndolo en `/admin`; login con usuario o correo del empleado vinculado (cambia la 002); migración de las cuentas existentes (nombre de usuario = parte antes de la @); `seed_dev` con empleados. Es la base de datos que necesitan los alcances de la 004 | 002 | — |
 | **004-autorizacion** | Catálogo, roles, `authorize`, `scope_filter`, `sync_permissions`, `PermissionsMiddleware`, `{% if_can %}`; en la consola: inline de roles con B2 y rol `Empleado` automático al crear cuenta (con migración de datos para las cuentas ya creadas); auditoría de `DENY`; menú lateral real; tests de `PERMISOS.md` §12 | 003 | — |
 | **005-empleados** | Pantalla de empleados para RH: directorio y modal de alta/edición; bajas; cambios de área/jefe. El botón "Ver expediente" queda **deshabilitado** hasta la 007 | 004 | `005-empleados/*` |
 | **006-catalogo-usuarios** | Catálogo de cuentas en la intranet, solo lectura, permiso `users.view` (TI); "Nuevo" y "Configurar" llevan a `/admin` | 004, 005 | `006-catalogo-usuarios/usuarios` |
@@ -120,7 +120,7 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 2. Django monolítico + HTMX + Bootstrap + MySQL; IA como módulo Python del mismo proyecto.
 3. BD en servidor separado → conexión persistente, zona horaria, respaldos dobles.
 4. Login con bloqueo por intentos, Argon2 y servicio propio → **simplificado** a las vistas nativas de Django (intranet detrás de WatchGuard).
-5. Correo como identificador, sin verificación ni envío → TI restablece contraseñas.
+5. Correo como identificador, sin verificación ni envío → TI restablece contraseñas. *(El identificador quedó sustituido por la decisión 28, spec 003.)*
 6. Jefes no administran nada → administración solo TI en `/admin`; `users.manage`/`roles.manage` fuera del catálogo.
 7. RH mantiene el expediente; TI tiene todo vía `sync_permissions`, sin comodín en `authorize`. Cuenta (`users`) y expediente (`employees`) separados.
 8. Permisos calculados por petición, sin caché.
@@ -133,7 +133,7 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 14. **2026-11-30 — ODD vs spec:** bugs y ajustes pequeños sin spec, con criterio explícito en `AGENTS.md` y en la constitución.
 15. **2026-11-30 — HTMX:** convenciones de parciales y "una vista, dos respuestas" (`ARQUITECTURA.md` §9.1).
 16. **2026-11-30 — Contraseñas:** **sin cambio obligatorio**; la contraseña inicial sigue válida. Costo asumido: TI la conoce y la auditoría no prueba sola quién actuó.
-17. **2026-11-30 — Bocetos:** sistema Enterprise Governance; acceso solo con correo (se descarta "nombre de usuario"); cuentas en `/admin`.
+17. **2026-11-30 — Bocetos:** sistema Enterprise Governance; acceso solo con correo (se descarta "nombre de usuario"); cuentas en `/admin`. *(El punto del acceso quedó sustituido por la decisión 28, spec 003.)*
 18. **2026-11-30 — Expediente ampliado:** correo (= acceso), teléfono, fecha de nacimiento y sucursal (catálogo nuevo `Branch`).
 19. **2026-11-30 — Catálogo de usuarios:** pantalla de solo lectura en la intranet (spec 008, permiso `users.view` solo TI); crear y configurar enlazan a `/admin`.
 20. **2026-11-30 — "Ver expediente":** se define en la spec 006 (documentos, foto, CV, NSS…); sin boceto todavía.

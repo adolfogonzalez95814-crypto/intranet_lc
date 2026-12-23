@@ -13,7 +13,7 @@ Intranet corporativa de Lopez Castro. Monolito Django 5.2 + HTMX + Bootstrap 5.3
 2. Levanta MySQL: `docker compose --env-file <archivo-de-entorno> -f compose.dev.yml up -d`
 3. Instala dependencias: `uv sync`
 4. Aplica migraciones: `uv run --env-file <archivo-de-entorno> python manage.py migrate`
-5. Crea una cuenta de TI (pide correo y contraseña): `uv run --env-file <archivo-de-entorno> python manage.py createsuperuser`
+5. Crea una cuenta de TI (pide nombre de usuario y contraseña): `uv run --env-file <archivo-de-entorno> python manage.py createsuperuser`
 6. (Opcional, solo desarrollo) Crea datos de prueba: `uv run --env-file <archivo-de-entorno> python manage.py seed_dev` (crea departamentos, sucursales y empleados, e imprime los usuarios `ti` y `empleado` con sus contraseñas y el correo de su empleado, con el que también se entra; se niega a correr con `DEBUG` apagado y repetirlo no duplica).
 7. Arranca el servidor: `uv run --env-file <archivo-de-entorno> python manage.py runserver`
 
