@@ -412,14 +412,35 @@ button.sidebar__item--logout:hover {
   background-color: var(--color-surface);
   border-radius: var(--radius-lg);
 }
+.login__card-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
 .login__brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 45px;
+  margin-bottom: 24px;
   font-size: 16px;
-  font-weight: 400;
-  color: var(--color-primary);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--color-text);
+}
+.login__brand-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+}
+.login__brand-logo .material-symbols-outlined {
+  font-size: 24px;
+  font-variation-settings: "FILL" 1;
 }
 .login__title {
   margin: 0;
@@ -430,8 +451,9 @@ button.sidebar__item--logout:hover {
   color: var(--color-text);
 }
 .login__subtitle {
-  margin: 4px 0 33px;
-  line-height: 24px;
+  margin: 8px 0 34px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--color-text-muted);
 }
 .login__alert {
@@ -451,11 +473,11 @@ button.sidebar__item--logout:hover {
   font-weight: 500;
 }
 .login-field {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 .login-field__label {
   display: block;
-  margin-bottom: var(--space-sm);
+  margin-bottom: 6px;
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
@@ -522,10 +544,10 @@ button.sidebar__item--logout:hover {
 }
 .login__help {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   min-height: 96px;
   gap: var(--space-sm);
-  margin-top: 20px;
+  margin-top: 32px;
   padding: 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -533,10 +555,29 @@ button.sidebar__item--logout:hover {
   color: var(--color-text-muted);
   font-size: 12px;
 }
+.login__help-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.login__help-title {
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--color-text);
+}
 .login__help p {
   margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+}
+.login__help p strong {
+  color: var(--color-text);
 }
 .login__help .material-symbols-outlined {
+  flex-shrink: 0;
+  margin-top: 2px;
+  font-size: 22px;
+  font-variation-settings: "FILL" 1;
   color: var(--color-secondary);
 }
 .login__footer {

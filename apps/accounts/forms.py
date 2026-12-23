@@ -17,7 +17,7 @@ class LoginForm(AuthenticationForm):
             attrs={
                 "autofocus": True,
                 "autocomplete": "username",
-                "placeholder": "nombre@lopezcastro.com",
+                "placeholder": "usuario o nombre@lopezcastro.com",
                 "data-ui": "email-input",
                 "class": "login-field__input",
             }

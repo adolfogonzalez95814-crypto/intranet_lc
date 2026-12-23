@@ -539,8 +539,11 @@ con la diferencia intencional anotada en `design/mockups/README.md`, y se reempl
 consola no tiene mapa.
 
 **Criterios visuales**:
-1. Pantalla de acceso: el primer campo se etiqueta "Usuario o correo", con el mismo tamaño,
-   ícono y estilo que tenía "Correo electrónico"; no cambia ninguna otra medida de la 002.
+1. Pantalla de acceso: el primer campo se etiqueta "Usuario o correo", con el mismo tamaño y
+   estilo que tenía "Correo electrónico", el ícono de persona del boceto (`person`) y el marcador
+   "usuario o nombre@lopezcastro.com"; el subtítulo dice "Ingrese con su usuario o correo
+   corporativo". La tarjeta (marca, título, campos, botón y aviso) coincide con el boceto
+   dentro de ±2 px y el pie va sin texto (ajuste de T310).
 2. Pantalla de acceso: el campo acepta texto (no es de tipo correo), así que el navegador no
    rechaza un nombre de usuario; el error de credenciales pasa a ser "Usuario o contraseña
    incorrectos" (FR-023), con el mismo estilo y posición que en la 002.

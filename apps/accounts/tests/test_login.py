@@ -70,7 +70,41 @@ def test_login_page_is_public_and_labels_the_field_as_username_or_email(client):
     assert attrs["type"] == "text"
     assert attrs["name"] == "username"
     assert "Iniciar Sesión" in html
-    assert "Comuníquese con el Departamento de Sistemas" in html
+    assert "Comuníquese con el <strong>Departamento de Sistemas</strong>" in html
+
+
+def test_login_texts_mention_username_or_email(client):
+    """El subtítulo y el marcador ya no hablan solo del correo."""
+    html = client.get(reverse("accounts:login")).content.decode()
+    [(_, attrs)] = Page(html).by_ui("email-input")
+
+    assert "Ingrese con su usuario o correo corporativo" in html
+    assert "Ingrese con su correo corporativo" not in html
+    assert attrs["placeholder"] == "usuario o nombre@lopezcastro.com"
+
+
+def test_login_username_field_uses_the_person_icon(client):
+    html = client.get(reverse("accounts:login")).content.decode()
+
+    assert 'login-field__icon" aria-hidden="true">person</span>' in html
+    assert 'login-field__icon" aria-hidden="true">mail</span>' not in html
+
+
+def test_login_card_brand_shows_logo_box_and_company_name(client):
+    html = client.get(reverse("accounts:login")).content.decode()
+
+    assert '<span class="login__brand-logo" aria-hidden="true">' in html
+    assert '<span class="login__brand-name">Lopez Castro</span>' in html
+
+
+def test_login_help_uses_the_mockup_text(client):
+    html = client.get(reverse("accounts:login")).content.decode()
+
+    assert "¿Problemas para acceder?" in html
+    assert (
+        "Comuníquese con el <strong>Departamento de Sistemas</strong> para la recuperación o"
+        " restablecimiento de sus credenciales de acceso institucional."
+    ) in html
 
 
 def test_login_page_has_no_remember_me_nor_forgot_password(client):

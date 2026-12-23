@@ -101,7 +101,7 @@ por nombre de usuario.
 **Independent Test**: etiqueta "Usuario o correo"; entra con usuario y con el correo del empleado vinculado; usuario inexistente, correo sin usuario, clave mala y cuenta desactivada dan el mismo mensaje.
 
 - [X] T309 [US5] Tests RED en `apps/accounts/tests/test_login.py` y `test_backends.py` (escenarios 1–4 de US5; US4-1, US4-2, US4-4, US4-5 con el vínculo hecho por ORM en el test; correo anterior y usuario anterior rechazados; `/admin/login/` acepta lo mismo; sin cuenta se ejecuta el hasher; "correo mal formado" se elimina, FR-035) y `accounts.selectors.user_for_login` en `apps/accounts/selectors.py`, `apps/accounts/backends.py::UsernameOrEmailBackend`, `AUTHENTICATION_BACKENDS` en `config/settings/base.py`, `LoginForm` en `apps/accounts/forms.py` con etiqueta "Usuario o correo", `TextInput`, mismos `data-ui` y `GENERIC_LOGIN_ERROR = "Usuario o contraseña incorrectos"` (research R4); barra lateral con nombre de usuario probada en `apps/core/tests/test_layout_auth.py` (FR-015, FR-021–FR-024; SC-005, SC-008)
-- [ ] T310 [US5] `ui-verifier` sobre `/cuenta/login/` contra `design/mockups/002-autenticacion/login.html` (criterios visuales 1–2; diferencia ya anotada en `design/mockups/README.md`) y reemplazo de la captura del acceso en `specs/002-autenticacion/capturas/`
+- [X] T310 [US5] `ui-verifier` sobre `/cuenta/login/` contra `design/mockups/002-autenticacion/login.html` (criterios visuales 1–2; diferencia ya anotada en `design/mockups/README.md`) y reemplazo de la captura del acceso en `specs/002-autenticacion/capturas/`
 
 **Checkpoint**: acceso nuevo funcionando; commit propio de T309.
 
