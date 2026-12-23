@@ -126,17 +126,22 @@ def _link_employee(user, email):
 
 @pytest.mark.parametrize(
     ("source", "name"),
-    [("employee", "correo"), ("legacy", "correo anterior"), ("username", "nombre de usuario")],
+    [
+        ("employee", "correo"),
+        ("legacy_email", "correo anterior"),
+        ("username", "nombre de usuario"),
+        ("first_name", "nombre"),
+        ("last_name", "apellido"),
+    ],
 )
 def test_password_similar_to_personal_data_is_rejected(logged, ana, source, name):
     """003 FR-024 y 002 FR-012: la similitud con el correo se comprueba sin `User.email`."""
     if source == "employee":
         _link_employee(ana, "ana.lopez@lopezcastro.com")
-    elif source == "legacy":
-        ana.legacy_email = "ana.lopez@lopezcastro.com"
     else:
-        ana.username = "lopezcastro"
-    ana.save()
+        value = "ana.lopez@lopezcastro.com" if source == "legacy_email" else "lopezcastro"
+        setattr(ana, source, value)
+        ana.save()
 
     response = post(logged, new1="lopezcastro2026", new2="lopezcastro2026")
 
