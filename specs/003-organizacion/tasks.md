@@ -135,7 +135,7 @@ por nombre de usuario.
 
 **Independent Test**: dos ejecuciones sobre base vacía sin duplicados; `empleado` tiene jefe; ambos entran con usuario y correo.
 
-- [ ] T313 [US8] Tests RED en `apps/accounts/tests/test_commands.py` y ampliación de `apps/accounts/management/commands/seed_dev.py` (departamentos "Sistemas" con tickets y "Recursos Humanos"; sucursales "Matriz" y "Monterrey"; empleados `E-0001` `ti@dev.local` y `E-0002` `empleado@dev.local` con jefe `E-0001`; usuarios `ti` y `empleado` vinculados; `get_or_create` por clave natural; vincula cuentas migradas sin duplicar; se niega con `DEBUG` falso) (escenarios 1–3 de US8; FR-028; SC-007)
+- [X] T313 [US8] Tests RED en `apps/accounts/tests/test_commands.py` y ampliación de `apps/accounts/management/commands/seed_dev.py` (departamentos "Sistemas" con tickets y "Recursos Humanos"; sucursales "Matriz" y "Monterrey"; empleados `E-0001` `ti@dev.local` y `E-0002` `empleado@dev.local` con jefe `E-0001`; usuarios `ti` y `empleado` vinculados; `get_or_create` por clave natural; vincula cuentas migradas sin duplicar; se niega con `DEBUG` falso) (escenarios 1–3 de US8; FR-028; SC-007)
 
 ---
 
