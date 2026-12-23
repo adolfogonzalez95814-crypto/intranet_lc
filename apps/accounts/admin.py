@@ -1,5 +1,7 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.core.exceptions import ValidationError
+from django.http import HttpResponseRedirect
 from django.views.decorators.debug import sensitive_variables
 
 from . import services
@@ -48,6 +50,18 @@ class UserAdmin(DjangoUserAdmin):
     @admin.display(description="TI", boolean=True, ordering="is_staff")
     def is_ti(self, user):
         return user.is_staff
+
+    def changeform_view(self, request, *args, **kwargs):
+        """Si otro TI vinculó al empleado con el formulario abierto, avisa en vez de fallar.
+
+        El admin no captura el `ValidationError` del servicio; aquí el guardado ya se deshizo.
+        """
+        try:
+            return super().changeform_view(request, *args, **kwargs)
+        except ValidationError as error:
+            for message in error.messages:
+                messages.error(request, message)
+            return HttpResponseRedirect(request.get_full_path())
 
     @sensitive_variables("password")
     def save_model(self, request, obj, form, change):

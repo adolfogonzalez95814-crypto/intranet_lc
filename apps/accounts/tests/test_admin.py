@@ -359,3 +359,33 @@ def test_if_logging_fails_the_console_change_saves_nothing(
     assert User.objects.filter(username="alopez").exists()
     assert ana.user_id == alopez.pk and luis.user is None
     assert not LogEntry.objects.exists()
+
+
+@pytest.mark.parametrize("operation", ["create_user", "update_user"])
+def test_employee_taken_while_the_form_was_open_shows_a_message(
+    ti_client, luis, monkeypatch, operation
+):
+    """FR-016: si otro TI vincula al empleado antes de guardar, se avisa y no se guarda nada."""
+    from apps.accounts import services
+
+    other = User.objects.create_user("lperez")
+    editing = User.objects.create_user("soporte", "clave-Segura-123")
+    save = getattr(services, operation)
+
+    def save_late(actor, user, employee):
+        Employee.objects.filter(pk=employee.pk).update(user=other)
+        return save(actor, user, employee)
+
+    monkeypatch.setattr(services, operation, save_late)
+    if operation == "create_user":
+        response = _add(ti_client, username="nueva", employee=luis.pk)
+        url = ADD_URL
+    else:
+        url = change_url(editing)
+        data = change_data(editing, username="otro", employee=luis.pk)
+        response = ti_client.post(url, data, follow=True)
+
+    assert response.redirect_chain == [(url, 302)]
+    assert [str(m) for m in response.context["messages"]] == ["Ese empleado ya tiene usuario."]
+    assert set(User.objects.values_list("username", flat=True)) == {"ti", "lperez", "soporte"}
+    assert not AuditLog.objects.exists()
