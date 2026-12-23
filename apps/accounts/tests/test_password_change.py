@@ -1,9 +1,13 @@
 """T210: cambio voluntario de contraseña (FR-012–FR-014)."""
 
+import datetime
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
+
+from apps.employees.models import Employee
 
 pytestmark = pytest.mark.django_db
 OLD = "clave-Vieja-123"
@@ -104,3 +108,49 @@ def test_submitted_passwords_not_echoed(logged):
 def test_confirmation_shown_once(logged):
     post(logged)
     assert "Su contraseña se cambió correctamente" not in logged.get("/").content.decode()
+
+
+def _link_employee(user, email):
+    return Employee.objects.create(
+        user=user,
+        employee_number="E-0001",
+        first_name="Zoe",
+        last_name="Quintana",
+        position="Analista",
+        email=email,
+        phone="5551234567",
+        birth_date=datetime.date(1990, 5, 17),
+        hire_date=datetime.date(2020, 1, 6),
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "name"),
+    [("employee", "correo"), ("legacy", "correo anterior"), ("username", "nombre de usuario")],
+)
+def test_password_similar_to_personal_data_is_rejected(logged, ana, source, name):
+    """003 FR-024 y 002 FR-012: la similitud con el correo se comprueba sin `User.email`."""
+    if source == "employee":
+        _link_employee(ana, "ana.lopez@lopezcastro.com")
+    elif source == "legacy":
+        ana.legacy_email = "ana.lopez@lopezcastro.com"
+    else:
+        ana.username = "lopezcastro"
+    ana.save()
+
+    response = post(logged, new1="lopezcastro2026", new2="lopezcastro2026")
+
+    ana.refresh_from_db()
+    assert ana.check_password(OLD)
+    [error] = response.context["form"].errors["new_password2"]
+    # La traducción de Django trae un espacio doble que el navegador no muestra.
+    assert " ".join(error.split()) == f"La contraseña es muy similar a {name}."
+
+
+def test_password_unrelated_to_personal_data_is_accepted(logged, ana):
+    _link_employee(ana, "ana.lopez@lopezcastro.com")
+
+    post(logged)
+
+    ana.refresh_from_db()
+    assert ana.check_password(NEW)
