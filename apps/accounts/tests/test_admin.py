@@ -316,7 +316,9 @@ def test_change_shows_legacy_email_read_only(ti_client):
 def test_list_shows_name_employee_login_email_ti_and_active(ti_client, ana, alopez):
     html = ti_client.get("/admin/accounts/user/").content.decode()
 
-    for header in ("Nombre de usuario", "Nombre", "Empleado", "Correo de acceso", "TI", "Activo"):
+    for column in ("username", "full_name", "employee_label", "login_email", "is_ti", "is_active"):
+        assert f'class="sortable column-{column}' in html or f'class="column-{column}' in html
+    for header in ("Nombre de usuario", "Empleado", "Correo de acceso"):
         assert header in html
     assert "López, Ana (E-0001)" in html
     assert "ana.lopez@lopezcastro.com" in html
@@ -331,3 +333,29 @@ def test_list_search_by_username_names_employee_email_and_legacy_email(ti_client
     response = ti_client.get("/admin/accounts/user/", {"q": query})
 
     assert list(response.context["cl"].result_list) == [alopez]
+
+
+def test_if_logging_fails_the_console_change_saves_nothing(
+    ti_client, ana, luis, alopez, monkeypatch
+):
+    """FR-032 por la consola: sin auditoría no cambian ni el usuario ni el vínculo."""
+    from django.contrib.admin.models import LogEntry
+
+    from apps.accounts import services
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    monkeypatch.setattr(services, "log_event", boom)
+    ti_client.raise_request_exception = False
+
+    response = ti_client.post(
+        change_url(alopez), change_data(alopez, username="otro", employee=luis.pk)
+    )
+
+    assert response.status_code == 500
+    ana.refresh_from_db()
+    luis.refresh_from_db()
+    assert User.objects.filter(username="alopez").exists()
+    assert ana.user_id == alopez.pk and luis.user is None
+    assert not LogEntry.objects.exists()
