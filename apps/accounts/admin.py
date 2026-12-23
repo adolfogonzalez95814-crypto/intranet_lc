@@ -1,28 +1,22 @@
-from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.views.decorators.debug import sensitive_variables
 
 from . import services
+from .forms import UserAddForm, UserChangeForm
 from .models import User
-from .passwords import generate_password
-
-
-class UserAddForm(forms.ModelForm):
-    """Alta sin contraseña: la clave inicial la genera el sistema (FR-016, FR-017)."""
-
-    class Meta:
-        model = User
-        fields = ("username", "first_name", "last_name")
 
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
     ordering = ("username",)
-    list_display = ("username", "first_name", "last_name", "is_staff", "is_active")
-    search_fields = ("username", "first_name", "last_name")
+    list_display = ("username", "full_name", "employee_label", "login_email", "is_ti", "is_active")
+    list_select_related = ("employee",)
+    search_fields = ("username", "first_name", "last_name", "employee__email", "legacy_email")
+    form = UserChangeForm
+    readonly_fields = ("legacy_email",)
     fieldsets = (
-        (None, {"fields": ("username", "password")}),
+        (None, {"fields": ("username", "password", "employee", "legacy_email")}),
         ("Datos personales", {"fields": ("first_name", "last_name")}),
         (
             "Permisos",
@@ -33,19 +27,35 @@ class UserAdmin(DjangoUserAdmin):
     actions = ["reset_password"]
     add_form = UserAddForm
     add_fieldsets = (
-        (None, {"classes": ("wide",), "fields": ("username", "first_name", "last_name")}),
+        (
+            None,
+            {"classes": ("wide",), "fields": ("username", "employee", "first_name", "last_name")},
+        ),
     )
+
+    @admin.display(description="Nombre", ordering="last_name")
+    def full_name(self, user):
+        return user.get_full_name()
+
+    @admin.display(description="Empleado")
+    def employee_label(self, user):
+        return str(user.employee) if hasattr(user, "employee") else "—"
+
+    @admin.display(description="Correo de acceso")
+    def login_email(self, user):
+        return user.login_email or "—"
+
+    @admin.display(description="TI", boolean=True, ordering="is_staff")
+    def is_ti(self, user):
+        return user.is_staff
 
     @sensitive_variables("password")
     def save_model(self, request, obj, form, change):
+        employee = form.cleaned_data.get("employee")
         if change:
-            super().save_model(request, obj, form, change)
+            services.update_user(request.user, obj, employee)
             return
-        password = generate_password()
-        obj.set_password(password)
-        obj.is_staff = False
-        obj.is_superuser = False
-        super().save_model(request, obj, form, change)
+        password = services.create_user(request.user, obj, employee)
         messages.warning(
             request,
             f"Contraseña inicial de {obj.username}: {password}. Se muestra una sola vez; "

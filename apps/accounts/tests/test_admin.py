@@ -102,3 +102,232 @@ def test_password_is_not_in_log_entry(ti_client):
     for entry in LogEntry.objects.all():
         assert password not in entry.change_message
         assert password not in entry.object_repr
+
+
+# --- T311: usuario vinculado a su empleado (003 US4, US6-4, US7-4, US7-5; criterio visual 7) ---
+
+import datetime  # noqa: E402
+
+from django.contrib.auth import SESSION_KEY  # noqa: E402
+from django.test import Client  # noqa: E402
+
+from apps.audit.models import AuditLog  # noqa: E402
+from apps.employees.models import Employee  # noqa: E402
+
+
+def make_employee(number, first, last, email):
+    return Employee.objects.create(
+        employee_number=number,
+        first_name=first,
+        last_name=last,
+        position="Analista",
+        email=email,
+        phone="5551234567",
+        birth_date=datetime.date(1990, 5, 17),
+        hire_date=datetime.date(2020, 1, 6),
+    )
+
+
+@pytest.fixture
+def ana():
+    return make_employee("E-0001", "Ana", "López", "ana.lopez@lopezcastro.com")
+
+
+@pytest.fixture
+def luis():
+    return make_employee("E-0002", "Luis", "Pérez", "luis.perez@lopezcastro.com")
+
+
+@pytest.fixture
+def alopez(ana):
+    user = User.objects.create_user("alopez", "clave-Segura-123")
+    ana.user = user
+    ana.save()
+    return user
+
+
+def change_url(user):
+    return f"/admin/accounts/user/{user.pk}/change/"
+
+
+def change_data(user, **extra):
+    data = {
+        "username": user.username,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "is_active": "on",
+        "employee": getattr(getattr(user, "employee", None), "pk", "") or "",
+        "last_login_0": "",
+        "last_login_1": "",
+        "date_joined_0": user.date_joined.strftime("%Y-%m-%d"),
+        "date_joined_1": user.date_joined.strftime("%H:%M:%S"),
+    }
+    data.update(extra)
+    return data
+
+
+def employee_options(html):
+    select = html.split('name="employee"', 1)[1].split("</select>", 1)[0]
+    return re.findall(r'<option value="(\d+)"', select)
+
+
+def can_enter(_client, identifier, password="clave-Segura-123"):
+    """Intenta entrar con un cliente nuevo, sin tocar la sesión de TI."""
+    visitor = Client()
+    visitor.post("/cuenta/login/", {"username": identifier, "password": password})
+    return SESSION_KEY in visitor.session
+
+
+def test_add_and_change_forms_show_username_and_employee_without_email(ti_client, alopez):
+    for url in (ADD_URL, change_url(alopez)):
+        html = ti_client.get(url).content.decode()
+        assert "Nombre de usuario" in html
+        assert "Empleado" in html
+        assert 'name="employee"' in html
+        assert 'name="email"' not in html
+        assert 'name="legacy_email"' not in html
+
+
+def test_add_offers_only_employees_without_user(ti_client, ana, luis, alopez):
+    """US4-3: se ofrece Luis y no Ana; el texto lleva apellidos y número."""
+    html = ti_client.get(ADD_URL).content.decode()
+
+    assert employee_options(html) == [str(luis.pk)]
+    assert "Pérez, Luis (E-0002)" in html
+
+
+def test_change_offers_the_current_employee_too(ti_client, ana, luis, alopez):
+    html = ti_client.get(change_url(alopez)).content.decode()
+
+    assert employee_options(html) == [str(ana.pk), str(luis.pk)]
+    assert f'<option value="{ana.pk}" selected>' in html
+
+
+def test_add_with_employee_links_it_and_enters_with_username_or_email(ti_client, client, ana):
+    """US4-2 y US7-4."""
+    response = _add(ti_client, username="ALopez", employee=ana.pk)
+    _, password = _shown_password(response)
+
+    user = User.objects.get(username="alopez")
+    ana.refresh_from_db()
+    assert ana.user == user
+    [event] = AuditLog.objects.filter(action="users.create")
+    assert event.data["values"]["employee"] == {"id": ana.pk, "label": str(ana)}
+    assert password not in str(event.data)
+    for typed in ("alopez", "ALopez", "ana.lopez@lopezcastro.com", " Ana.Lopez@LopezCastro.com "):
+        assert can_enter(client, typed, password), typed
+
+
+def test_add_without_employee_is_still_valid(ti_client):
+    _add(ti_client, username="soporte")
+
+    user = User.objects.get(username="soporte")
+    assert user.login_email is None
+    assert AuditLog.objects.filter(action="users.create").count() == 1
+
+
+@pytest.mark.parametrize("bad", ["ana@lopez", "ana lopez", "andrés"])
+def test_add_rejects_username_with_at_spaces_or_accents(ti_client, bad):
+    response = _add(ti_client, username=bad)
+
+    assert response.status_code == 200
+    assert "Use solo letras sin acentos" in response.content.decode()
+    assert User.objects.count() == 1
+    assert not AuditLog.objects.filter(action="users.create").exists()
+
+
+@pytest.mark.parametrize("typed", ["ALopez", " alopez "])
+def test_add_rejects_repeated_username_next_to_the_field(ti_client, alopez, typed):
+    """US4-8."""
+    response = _add(ti_client, username=typed)
+
+    assert response.status_code == 200
+    errors = response.context["adminform"].form.errors
+    assert errors["username"] == ["Ya existe un usuario con ese nombre de usuario."]
+    assert User.objects.count() == 2
+    assert not AuditLog.objects.filter(action="users.create").exists()
+
+
+def test_change_removes_the_employee(ti_client, client, ana, alopez):
+    """US4-6."""
+    ti_client.post(change_url(alopez), change_data(alopez, employee=""))
+
+    ana.refresh_from_db()
+    assert ana.user is None
+    assert can_enter(client, "alopez")
+    assert not can_enter(client, "ana.lopez@lopezcastro.com")
+    [event] = AuditLog.objects.filter(action="users.update")
+    assert event.data == {
+        "changes": {"employee": {"old": {"id": ana.pk, "label": str(ana)}, "new": None}}
+    }
+    assert str(ana.pk) in employee_options(ti_client.get(ADD_URL).content.decode())
+
+
+def test_change_moves_the_employee(ti_client, client, ana, luis, alopez):
+    """US4-7."""
+    ti_client.post(change_url(alopez), change_data(alopez, employee=luis.pk))
+
+    luis.refresh_from_db()
+    assert luis.user == alopez
+    assert can_enter(client, "luis.perez@lopezcastro.com")
+    assert not can_enter(client, "ana.lopez@lopezcastro.com")
+    [event] = AuditLog.objects.filter(action="users.update")
+    assert event.data["changes"]["employee"]["old"]["id"] == ana.pk
+    assert event.data["changes"]["employee"]["new"]["id"] == luis.pk
+
+
+def test_change_renames_the_user(ti_client, client, alopez):
+    """US4-9."""
+    ti_client.post(change_url(alopez), change_data(alopez, username="ana.lopez"))
+
+    assert can_enter(client, "ana.lopez")
+    assert not can_enter(client, "alopez")
+    [event] = AuditLog.objects.filter(action="users.update")
+    assert event.data == {"changes": {"username": {"old": "alopez", "new": "ana.lopez"}}}
+
+
+def test_change_without_changes_logs_nothing(ti_client, alopez):
+    """US7-3."""
+    response = ti_client.post(change_url(alopez), change_data(alopez))
+
+    assert response.status_code == 302
+    assert not AuditLog.objects.filter(action="users.update").exists()
+
+
+def test_linking_a_migrated_account_lets_it_enter_with_the_employee_email(ti_client, client, ana):
+    """US6-4."""
+    migrated = User.objects.create_user("ana", "clave-Segura-123", legacy_email="ana@vieja.com")
+
+    ti_client.post(change_url(migrated), change_data(migrated, employee=ana.pk))
+
+    assert can_enter(client, "ana.lopez@lopezcastro.com")
+    assert not can_enter(client, "ana@vieja.com")
+
+
+def test_change_shows_legacy_email_read_only(ti_client):
+    migrated = User.objects.create_user("ana", legacy_email="ana@vieja.com")
+
+    html = ti_client.get(change_url(migrated)).content.decode()
+
+    assert "ana@vieja.com" in html
+    assert 'name="legacy_email"' not in html
+
+
+def test_list_shows_name_employee_login_email_ti_and_active(ti_client, ana, alopez):
+    html = ti_client.get("/admin/accounts/user/").content.decode()
+
+    for header in ("Nombre de usuario", "Nombre", "Empleado", "Correo de acceso", "TI", "Activo"):
+        assert header in html
+    assert "López, Ana (E-0001)" in html
+    assert "ana.lopez@lopezcastro.com" in html
+
+
+@pytest.mark.parametrize("query", ["alopez", "Ana", "ana.lopez@lopezcastro.com", "vieja.com"])
+def test_list_search_by_username_names_employee_email_and_legacy_email(ti_client, alopez, query):
+    alopez.first_name = "Ana"
+    alopez.legacy_email = "alopez@vieja.com"
+    alopez.save()
+
+    response = ti_client.get("/admin/accounts/user/", {"q": query})
+
+    assert list(response.context["cl"].result_list) == [alopez]

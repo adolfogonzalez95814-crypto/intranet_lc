@@ -1,9 +1,68 @@
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
 
 from apps.audit.services import log_event
+from apps.employees.models import Employee
 
+from .models import User
 from .passwords import generate_password
+
+
+def _employee_value(employee):
+    return {"id": employee.pk, "label": str(employee)} if employee is not None else None
+
+
+def _move_link(user, old, new):
+    """Quita el usuario de su empleado anterior y lo pone en el nuevo (research R7)."""
+    old_pk = old.pk if old is not None else None
+    new_pk = new.pk if new is not None else None
+    if old_pk == new_pk:
+        return
+    if old_pk is not None:
+        Employee.objects.filter(pk=old_pk).update(user=None)
+    if new_pk is not None:
+        # Solo si sigue libre: otro TI pudo vincularlo después de abrir el formulario.
+        if not Employee.objects.filter(pk=new_pk, user__isnull=True).update(user=user):
+            raise ValidationError({"employee": "Ese empleado ya tiene usuario."})
+        new.user = user
+
+
+@sensitive_variables("password")
+def create_user(actor, user, employee=None):
+    """Da de alta `user` sin privilegios, con contraseña generada y vinculado a `employee`.
+
+    Devuelve la contraseña inicial para mostrarla una sola vez; no se guarda ni se audita.
+    El alta y su auditoría se guardan juntas o ninguna (FR-019, FR-031, FR-032).
+    """
+    password = generate_password()
+    with transaction.atomic():
+        user.set_password(password)
+        user.is_staff = False
+        user.is_superuser = False
+        user.save()
+        _move_link(user, None, employee)
+        values = {"username": user.username, "employee": _employee_value(employee)}
+        log_event(actor, "users.create", "user", user.pk, "ALLOW", {"values": values})
+    return password
+
+
+def update_user(actor, user, employee):
+    """Guarda `user` y cambia o quita su empleado; audita solo el nombre de usuario y el
+    empleado, en un solo evento y solo si alguno cambió (FR-017, FR-018, FR-031, FR-032)."""
+    with transaction.atomic():
+        stored = User.objects.select_for_update().get(pk=user.pk)
+        old = Employee.objects.select_for_update().filter(user_id=user.pk).first()
+        user.save()
+        _move_link(user, old, employee)
+        changes = {}
+        if stored.username != user.username:
+            changes["username"] = {"old": stored.username, "new": user.username}
+        if _employee_value(old) != _employee_value(employee):
+            changes["employee"] = {"old": _employee_value(old), "new": _employee_value(employee)}
+        if changes:
+            log_event(actor, "users.update", "user", user.pk, "ALLOW", {"changes": changes})
+    return user
 
 
 @sensitive_variables("password")
