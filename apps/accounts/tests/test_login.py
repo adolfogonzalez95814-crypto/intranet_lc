@@ -83,6 +83,13 @@ def test_login_texts_mention_username_or_email(client):
     assert attrs["placeholder"] == "usuario o nombre@lopezcastro.com"
 
 
+def test_login_field_accepts_the_longest_employee_email(client):
+    """FR-022: el límite es el del correo (254), no el del nombre de usuario (150)."""
+    [(_, attrs)] = Page(client.get(reverse("accounts:login")).content.decode()).by_ui("email-input")
+
+    assert attrs["maxlength"] == str(Employee._meta.get_field("email").max_length) == "254"
+
+
 def test_login_username_field_uses_the_person_icon(client):
     html = client.get(reverse("accounts:login")).content.decode()
 

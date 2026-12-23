@@ -46,6 +46,13 @@ class LoginForm(AuthenticationForm):
         "inactive": GENERIC_LOGIN_ERROR,
     }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Django pone el límite del nombre de usuario (150); aquí también se escribe un correo.
+        max_length = Employee._meta.get_field("email").max_length
+        self.fields["username"].max_length = max_length
+        self.fields["username"].widget.attrs["maxlength"] = max_length
+
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
 

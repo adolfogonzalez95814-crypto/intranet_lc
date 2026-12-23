@@ -1,5 +1,6 @@
 """Migración de cuentas de la 002 al nombre de usuario (spec 003, US6, FR-014/FR-033)."""
 
+import datetime
 import importlib
 
 import pytest
@@ -7,6 +8,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError, connection
 from django.db.migrations.executor import MigrationExecutor
+from django.utils import timezone
 
 OLD = [("accounts", "0001_initial"), ("audit", "0001_initial")]
 LATEST_ACCOUNTS = [("accounts", "0004_username_required"), ("audit", "0001_initial")]
@@ -126,3 +128,32 @@ def test_backward_works_with_accounts_created_after_migrating(old_state):
         "nueva1@sin-correo.invalid",
         "nueva2@sin-correo.invalid",
     }
+
+
+def test_forward_assigns_suffixes_in_signup_order_not_by_id(old_state):
+    """FR-025: el sufijo sigue el orden de alta (`date_joined`), aunque el id diga otra cosa."""
+    now = timezone.now()
+    _create(old_state, "ana@lopezcastro.com", date_joined=now)
+    _create(old_state, "ana@otro.com", date_joined=now - datetime.timedelta(days=5))
+
+    users = _forward(old_state).get_model("accounts", "User")
+
+    assert users.objects.get(legacy_email="ana@otro.com").username == "ana"
+    assert users.objects.get(legacy_email="ana@lopezcastro.com").username == "ana2"
+
+
+def test_forward_and_backward_change_nothing_else_in_the_row(old_state):
+    """FR-026 y US6-3: clave, nombre, apellidos, marcas y fechas quedan iguales."""
+    fields = (
+        "id password first_name last_name is_active is_staff is_superuser last_login date_joined"
+    ).split()
+    _create(old_state, "ana@a.com", first_name="Ana", last_name="López", last_login=timezone.now())
+    _create(old_state, "ti@a.com", first_name="Tomás", is_staff=True, is_superuser=True)
+    _create(old_state, "baja@a.com", last_name="Pérez", is_active=False)
+
+    def rows(apps):
+        return list(apps.get_model("accounts", "User").objects.order_by("id").values(*fields))
+
+    before = rows(old_state)
+    assert rows(_forward(old_state)) == before
+    assert rows(_migrate(OLD)) == before

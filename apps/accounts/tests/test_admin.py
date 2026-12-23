@@ -15,8 +15,9 @@ def ti_client(client):
 
 def test_admin_lists_accounts_by_username(ti_client):
     response = ti_client.get("/admin/accounts/user/")
+    user = User.objects.get()
     assert response.status_code == 200
-    assert "ti" in response.content.decode()
+    assert f'<a href="{change_url(user)}">ti</a>' in response.content.decode()
 
 
 def test_admin_add_form_has_username_and_no_email(ti_client):
