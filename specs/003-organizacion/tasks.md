@@ -125,7 +125,7 @@ por nombre de usuario.
 
 **Independent Test**: crear un departamento, cambiar departamento y jefe de un empleado, vincular un usuario: un registro por operación con quién, cuándo, registro y cambios.
 
-- [ ] T312 [US7] Test transversal en `apps/audit/tests/test_organization_audit.py` que recorre por la consola las operaciones de SC-004 (alta y edición de departamento, sucursal, empleado y usuario) y comprueba exactamente un evento por operación con los códigos de `docs/PERMISOS.md` §10, ninguno al guardar sin cambios, y que la auditoría sigue de solo lectura (US7-3, US7-6; SC-004)
+- [X] T312 [US7] Test transversal en `apps/audit/tests/test_organization_audit.py` que recorre por la consola las operaciones de SC-004 (alta y edición de departamento, sucursal, empleado y usuario) y comprueba exactamente un evento por operación con los códigos de `docs/PERMISOS.md` §10, ninguno al guardar sin cambios, y que la auditoría sigue de solo lectura (US7-3, US7-6; SC-004)
 
 ---
 
