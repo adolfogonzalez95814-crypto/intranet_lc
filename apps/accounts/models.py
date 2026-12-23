@@ -65,6 +65,8 @@ class User(AbstractUser):
 
     class Meta:
         db_table = "users"
+        verbose_name = "usuario"
+        verbose_name_plural = "usuarios"
 
     def clean(self):
         self.username = (self.username or "").strip().lower()

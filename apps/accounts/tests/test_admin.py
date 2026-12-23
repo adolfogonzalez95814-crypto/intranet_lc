@@ -390,3 +390,11 @@ def test_employee_taken_while_the_form_was_open_shows_a_message(
     assert [str(m) for m in response.context["messages"]] == ["Ese empleado ya tiene usuario."]
     assert set(User.objects.values_list("username", flat=True)) == {"ti", "lperez", "soporte"}
     assert not AuditLog.objects.exists()
+
+
+def test_console_names_the_account_in_spanish(ti_client):
+    """La consola dice "usuario", no "user"."""
+    assert "Agregar usuario" in ti_client.get(ADD_URL).content.decode()
+    listing = ti_client.get("/admin/accounts/user/").content.decode()
+    assert "Seleccione usuario a modificar" in listing
+    assert ">Usuarios</a>" in ti_client.get("/admin/").content.decode()
