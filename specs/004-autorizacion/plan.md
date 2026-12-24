@@ -50,7 +50,7 @@ cambia quién entra a la consola (ítem 3). Ver "Verificación y riesgo".
 | V Capas | Cumple: escrituras en `services.py` (`authz` y `accounts`), lecturas en `selectors.py` y `loader.py`; el admin solo delega ([R8](research.md)). |
 | VI Interfaz | Cumple: sin colores ni estilos nuevos; `data-ui` sin cambios; `{% if_can %}` solo oculta. |
 | VII Seguridad | Cumple y mejora: hoy cualquiera con permiso para editar usuarios en la consola puede marcarse como superusuario; esas casillas desaparecen. |
-| VIII Auditoría | Cumple: acciones nuevas en `docs/PERMISOS.md` §10 vía `log_event()`; cambio y registro juntos o ninguno. |
+| VIII Auditoría | Cumple: acciones nuevas en `docs/PERMISOS.md` §10 vía `log_event()` dentro de los `services`, también las denegaciones (`log_denied`); cambio y registro juntos o ninguno. |
 | IX Convenciones | Cumple. |
 | X Terminado | Planeado: ruff, cobertura al 100 % en `authz`, `ui-verifier` y capturas en `specs/004-autorizacion/capturas/`. |
 
@@ -102,13 +102,15 @@ del método para no crear un ciclo al cargar.
   número en el código. Con recurso, evalúa primero `BLOCK_RULES` y luego `GRANT_RULES`
   ([R5](research.md)).
 - **`scope_filter(user, perm, "employee")`**: devuelve un `Q` con el alcance, más las concesiones y
-  menos los bloqueos; sin permiso, un `Q` que no trae nada. La prueba de equivalencia recorre todas
-  las combinaciones de persona, permiso y empleado de un conjunto con dos departamentos, jefes
-  cruzados, empleados sin cuenta y sin departamento.
+  menos los bloqueos. Sin permiso, solo las concesiones, porque §5 las evalúa antes que el alcance;
+  con la cuenta inactiva o un código fuera del catálogo, un `Q` que no trae nada. La prueba de
+  equivalencia recorre todas las combinaciones de persona, permiso y empleado de un conjunto con dos
+  departamentos, jefes cruzados (uno sin rol), una cuenta inactiva y empleados sin cuenta y sin
+  departamento.
 - **Carga por petición** ([R4](research.md)): `perms`, `role_label`, `employee_id` y `department_id`
   en `request.user`, con dos consultas.
-- **Denegar** ([R6](research.md)): `require()` y `@require_perm` lanzan `AccessDenied`; el middleware
-  la registra si era una escritura y responde la 403 actual.
+- **Denegar** ([R6](research.md)): `require()` y `@require_perm` lanzan `AccessDenied`; si era una
+  escritura, el middleware la registra con `authz.services.log_denied`, y responde la 403 actual.
 - **Roles de sistema** ([R1](research.md)): `system_key` en lugar de comparar nombres.
 - **Llave de la consola** ([R2](research.md)): `set_user_roles(user, roles)` agrega siempre el rol
   base, reemplaza las asignaciones y deriva `is_staff` e `is_superuser`. Es la única escritura de
@@ -144,5 +146,5 @@ del método para no crear un ciclo al cargar.
 |---|---|---|
 | `Role.system_key` | Hay que saber cuál es el rol base y cuál abre la consola | Comparar `name`: lo prohíbe `docs/PERMISOS.md` §13 |
 | Reglas con dos caras (`matches` y `query`) | El listado y la decisión deben dar lo mismo (FR-011) | Dos listas de funciones: se desincronizan sin que nadie lo note |
-| Registro del `DENY` en el middleware | Debe sobrevivir al rollback de la operación (FR-028) | `log_event` dentro del servicio: se pierde con la transacción |
+| Registro del `DENY` desde el middleware (`services.log_denied`) | Debe sobrevivir al rollback de la operación (FR-028) | `log_event` dentro del servicio: se pierde con la transacción |
 | Bloqueo ordenado de dos cuentas al guardar roles | Dos personas de TI podrían quitarse el rol a la vez y dejar la consola sin nadie | Contar cuántas quedan: no evita la carrera |

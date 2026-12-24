@@ -295,8 +295,9 @@ roles, sin duplicados.
 ### Edge Cases
 
 - Cuenta desactivada con el rol TI: se le niega todo.
-- Cuenta sin ningún rol (creada por fuera de la consola): se le niega todo lo protegido, el menú
-  muestra solo "Home" y bajo el nombre dice "Sin rol" (*inferido*).
+- Cuenta sin ningún rol (creada por fuera de la consola): se le niega todo lo protegido, salvo lo que
+  dé una regla de concesión (C4: un jefe directo sigue viendo a sus subordinados); el menú muestra
+  solo "Home" y bajo el nombre dice "Sin rol" (*inferido*).
 - Cuenta sin empleado (técnica de TI): puede tener roles; solo cumple los alcances "propio" y
   "todos".
 - TI cambia el departamento del empleado de una persona, o le quita el empleado: su alcance
