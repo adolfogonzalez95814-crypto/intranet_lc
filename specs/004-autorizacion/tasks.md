@@ -39,7 +39,7 @@ vistas de prueba de `tests/urls_authz.py`.
 
 **Purpose**: la app `authz` y la fuente única de códigos y alcances.
 
-- [ ] T401 Tests RED en `apps/authz/tests/test_permissions.py` y app `apps/authz` (`__init__.py`, `apps.py` con `verbose_name` en español, `tests/__init__.py`) registrada en `INSTALLED_APPS` de `config/settings/base.py`; catálogo en `apps/authz/permissions.py`: `Perm(description, scopes)`, `PERMISSIONS` y `SCOPE_RANK` (own < department < all), con los seis códigos y alcances de [data-model.md § Catálogo](data-model.md#catálogo-appsauthzpermissionspy) y las descripciones de `docs/PERMISOS.md` §3; el test exige exactamente esos seis (FR-001, FR-002)
+- [X] T401 Tests RED en `apps/authz/tests/test_permissions.py` y app `apps/authz` (`__init__.py`, `apps.py` con `verbose_name` en español, `tests/__init__.py`) registrada en `INSTALLED_APPS` de `config/settings/base.py`; catálogo en `apps/authz/permissions.py`: `Perm(description, scopes)`, `PERMISSIONS` y `SCOPE_RANK` (own < department < all), con los seis códigos y alcances de [data-model.md § Catálogo](data-model.md#catálogo-appsauthzpermissionspy) y las descripciones de `docs/PERMISOS.md` §3; el test exige exactamente esos seis (FR-001, FR-002)
 
 **Checkpoint**: catálogo importable, sin tablas todavía.
 
