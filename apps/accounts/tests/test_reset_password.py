@@ -6,6 +6,7 @@ from unittest import mock
 import pytest
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 
 from apps.accounts import services
 from apps.audit.models import AuditLog
@@ -140,3 +141,110 @@ def test_self_reset_shows_new_password_on_rendered_page(client, ti):
     assert match
     ti.refresh_from_db()
     assert ti.check_password(match.group(1))
+
+
+# --- T418: la pantalla de contraseña de la consola queda auditada (004 FR-030) ---
+
+NEW = "clave-Nueva-456-xyz"
+MANUAL = {"password1": NEW, "password2": NEW, "usable_password": "true"}
+DISABLED = {"usable_password": "false", "unset-password": ""}
+
+
+def password_url(user):
+    return f"{LIST_URL}{user.pk}/password/"
+
+
+def reset_events():
+    return list(AuditLog.objects.filter(action="users.reset_password").order_by("pk"))
+
+
+@pytest.mark.parametrize(
+    ("data", "mode"), [(MANUAL, "manual"), (DISABLED, "disabled")], ids=["manual", "sin-clave"]
+)
+def test_password_screen_logs_one_event_and_keeps_the_history(client, ti, ana, data, mode):
+    client.force_login(ti)
+
+    response = client.post(password_url(ana), data)
+
+    assert response.status_code == 302
+    ana.refresh_from_db()
+    assert ana.check_password(NEW) if mode == "manual" else not ana.has_usable_password()
+    [event] = reset_events()
+    assert (event.user, event.entity, event.entity_id, event.result) == (
+        ti,
+        "user",
+        str(ana.pk),
+        "ALLOW",
+    )
+    assert event.data == {"mode": mode}
+    assert event.created_at is not None
+    assert LogEntry.objects.filter(object_id=str(ana.pk), user=ti).count() == 1
+
+
+@pytest.mark.parametrize(
+    "data",
+    [{**MANUAL, "password2": "no-coincide-1"}, {**MANUAL, "password1": "1", "password2": "1"}],
+    ids=["no-coinciden", "debil"],
+)
+def test_invalid_password_submission_logs_nothing(client, ti, ana, data):
+    client.force_login(ti)
+
+    response = client.post(password_url(ana), data)
+
+    assert response.status_code == 200
+    ana.refresh_from_db()
+    assert ana.check_password("clave-Ana-123")
+    assert not AuditLog.objects.exists()
+
+
+def test_password_screen_saves_nothing_if_the_audit_fails(client, ti, ana):
+    client.force_login(ti)
+    client.raise_request_exception = False
+
+    with mock.patch("apps.accounts.services.log_event", side_effect=RuntimeError("boom")):
+        response = client.post(password_url(ana), MANUAL)
+
+    assert response.status_code == 500
+    ana.refresh_from_db()
+    assert ana.check_password("clave-Ana-123")
+    assert not LogEntry.objects.exists()
+
+
+def test_changing_the_own_password_in_the_console_keeps_the_session(client, ti):
+    client.force_login(ti)
+
+    client.post(password_url(ti), MANUAL)
+
+    assert client.get("/admin/").status_code == 200
+    [event] = reset_events()
+    assert (event.user, event.entity_id) == (ti, str(ti.pk))
+
+
+def test_the_actor_is_not_kept_on_the_shared_admin(client, ti, ana):
+    from django.contrib import admin
+
+    model_admin = admin.site.get_model_admin(User)
+    before = dict(vars(model_admin))
+    client.force_login(ti)
+
+    client.post(password_url(ana), MANUAL)
+
+    assert vars(model_admin) == before
+
+
+@pytest.mark.parametrize("lost", ["role", "active"])
+@pytest.mark.parametrize("operation", ["reset", "set"])
+def test_password_services_reject_an_actor_without_it_role_or_inactive(ti, ana, operation, lost):
+    if lost == "role":
+        set_user_roles(User.objects.get(pk=ti.pk), [])
+    else:
+        User.objects.filter(pk=ti.pk).update(is_active=False)
+
+    with pytest.raises(PermissionDenied):
+        if operation == "reset":
+            services.reset_password(ti, ana)
+        else:
+            services.set_password(ti, ana, NEW)
+
+    assert User.objects.get(pk=ana.pk).check_password("clave-Ana-123")
+    assert not AuditLog.objects.exists()

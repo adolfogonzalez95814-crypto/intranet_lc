@@ -7,6 +7,8 @@ from django.contrib.auth import get_user_model
 from django.test import Client
 from django.urls import reverse
 
+from apps.authz.models import Role
+from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 
 pytestmark = pytest.mark.django_db
@@ -159,3 +161,82 @@ def test_password_unrelated_to_personal_data_is_accepted(logged, ana):
 
     ana.refresh_from_db()
     assert ana.check_password(NEW)
+
+
+# --- T418: guardar la contraseña no devuelve un acceso retirado mientras se calculaba (004 FR-022,
+# FR-034) ---
+
+
+def _own_screen(client, target):
+    client.force_login(target)
+    data = {"old_password": OLD, "new_password1": NEW, "new_password2": NEW}
+    return client, client.post(url(), data)
+
+
+def _console_own_screen(client, target):
+    client.force_login(target)
+    data = {"old_password": OLD, "new_password1": NEW, "new_password2": NEW}
+    return client, client.post("/admin/password_change/", data)
+
+
+def _console_user_screen(client, target):
+    client.force_login(get_user_model().objects.create_superuser("ti", OLD))
+    data = {"password1": NEW, "password2": NEW, "usable_password": "true"}
+    response = client.post(f"/admin/accounts/user/{target.pk}/password/", data)
+    visitor = Client()
+    visitor.force_login(get_user_model().objects.get(pk=target.pk))
+    return visitor, response
+
+
+def _remove_ti(user):
+    set_user_roles(user, [])
+
+
+def _grant_ti(user):
+    set_user_roles(user, [Role.objects.get(system_key=Role.IT)])
+
+
+def _deactivate(user):
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+
+
+@pytest.mark.parametrize(
+    ("route", "has_ti", "meanwhile", "state", "console"),
+    [
+        (_own_screen, True, _remove_ti, (True, False, False), 302),
+        (_own_screen, True, _deactivate, (False, True, True), 302),
+        (_own_screen, False, _grant_ti, (True, True, True), 200),
+        (_console_own_screen, True, _remove_ti, (True, False, False), 302),
+        (_console_own_screen, True, _deactivate, (False, True, True), 302),
+        (_console_user_screen, True, _remove_ti, (True, False, False), 302),
+        (_console_user_screen, True, _deactivate, (False, True, True), 302),
+        (_console_user_screen, False, _grant_ti, (True, True, True), 200),
+    ],
+    ids=lambda value: getattr(value, "__name__", ""),
+)
+def test_a_change_made_while_saving_the_password_survives(
+    client, ana, monkeypatch, route, has_ti, meanwhile, state, console
+):
+    User = get_user_model()
+    if has_ti:
+        _grant_ti(ana)
+    original = User.set_password
+    done = []
+
+    def set_password_and_meanwhile(user, password):
+        # Otro cambio se confirma entre que la pantalla cargó la cuenta y la guarda.
+        if user.pk == ana.pk and not done:
+            done.append(True)
+            meanwhile(User.objects.get(pk=ana.pk))
+        original(user, password)
+
+    monkeypatch.setattr(User, "set_password", set_password_and_meanwhile)
+
+    visitor, response = route(client, User.objects.get(pk=ana.pk))
+
+    assert done and response.status_code == 302
+    stored = User.objects.get(pk=ana.pk)
+    assert (stored.is_active, stored.is_staff, stored.is_superuser) == state
+    assert stored.check_password(NEW)
+    assert visitor.get("/admin/").status_code == console

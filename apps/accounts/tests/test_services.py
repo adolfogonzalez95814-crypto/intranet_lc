@@ -5,7 +5,7 @@ import datetime
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from apps.accounts import services
@@ -256,8 +256,6 @@ def test_if_logging_fails_neither_user_nor_link_change(actor, ana, luis, alopez,
 
 def test_linking_an_employee_that_already_has_a_user_is_rejected(actor, ana, luis, alopez):
     """FR-016: un empleado tiene a lo sumo un usuario, aunque el formulario quede viejo."""
-    from django.core.exceptions import ValidationError
-
     other = User.objects.create_user("lperez")
 
     with pytest.raises(ValidationError):
@@ -461,3 +459,37 @@ def test_a_rollback_leaves_no_console_flags_to_be_saved_later(
     assert (mruiz.is_staff, mruiz.is_superuser) == (not grant, not grant)
     mruiz.save()
     assert stored_flags(mruiz) == (not grant, not grant)
+
+
+# --- update_user: formulario viejo y contraseña (004 T418) ---
+
+
+def test_update_user_saves_when_the_seen_state_matches(actor, mruiz):
+    seen = services.access_state(True, [])
+
+    services.update_user(actor, mruiz, None, [role("RH")], seen_state=seen)
+
+    assert account_state(mruiz)[5] == ["Empleado", "RH"]
+
+
+@pytest.mark.parametrize("seen", ["", "basura", "0:"])
+def test_update_user_rejects_a_state_that_is_not_the_stored_one(actor, mruiz, seen):
+    before = account_state(mruiz)
+    mruiz.username = "otro"
+
+    with pytest.raises(ValidationError, match="cambiaron mientras la editaba"):
+        services.update_user(actor, mruiz, None, [role("RH")], seen_state=seen)
+
+    assert account_state(mruiz) == before
+    assert not AuditLog.objects.exists()
+
+
+def test_update_user_does_not_write_back_an_old_password(actor, mruiz):
+    stale = User.objects.get(pk=mruiz.pk)
+    new = services.reset_password(actor, mruiz)
+    stale.first_name = "María"
+
+    services.update_user(actor, stale, None, [])
+
+    stored = User.objects.get(pk=mruiz.pk)
+    assert stored.first_name == "María" and stored.check_password(new)

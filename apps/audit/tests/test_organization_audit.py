@@ -6,6 +6,7 @@ registrado no se puede agregar, modificar ni borrar desde la consola (US7-6).
 """
 
 import datetime
+import re
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -71,8 +72,10 @@ def employee_data(employee):
     }
 
 
-def user_data(user, **extra):
+def user_data(client, user, **extra):
+    html = client.get(change_url(user)).content.decode()
     data = {
+        "access_state": re.search(r'name="access_state" value="([^"]*)"', html).group(1),
         "username": user.username,
         "first_name": user.first_name,
         "last_name": user.last_name,
@@ -227,7 +230,7 @@ def test_user_create_and_resave(ti_client, ti, linked):
     values = {"username": "lperez", "employee": ref(luis), "roles": ["Empleado"]}
     assert_one_event(events, ti, "users.create", "user", user, {"values": values})
 
-    assert post_ok(ti_client, change_url(user), user_data(user)) == []
+    assert post_ok(ti_client, change_url(user), user_data(ti_client, user)) == []
 
 
 @pytest.mark.parametrize(
@@ -254,7 +257,7 @@ def test_user_edit(ti_client, ti, before, after, username):
         old.user = user
         old.save()
 
-    data = user_data(user, username=username, employee=new.pk if new else "")
+    data = user_data(ti_client, user, username=username, employee=new.pk if new else "")
     events = post_ok(ti_client, change_url(user), data)
 
     changes = {}
@@ -265,7 +268,7 @@ def test_user_edit(ti_client, ti, before, after, username):
     assert_one_event(events, ti, "users.update", "user", user, {"changes": changes})
 
     user = User.objects.get(pk=user.pk)
-    assert post_ok(ti_client, change_url(user), user_data(user)) == []
+    assert post_ok(ti_client, change_url(user), user_data(ti_client, user)) == []
 
 
 # --- Solo lectura ------------------------------------------------------------

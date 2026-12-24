@@ -52,6 +52,9 @@ en el catálogo; si no, "El permiso employees.manage solo admite: Todos." junto 
 
 - `is_staff` e `is_superuser` pasan a ser **derivados**: valen `True` los dos si la cuenta tiene el
   rol con `system_key = "it"` y `False` los dos si no. Solo los escribe `set_user_roles` (R2).
+- `User.save()` no escribe `is_active`, `is_staff` ni `is_superuser` de una cuenta que ya existe,
+  salvo que se pidan con `update_fields`: los formularios de contraseña de Django guardan la cuenta
+  entera, con datos leídos antes, y devolverían un acceso recién retirado (T418).
 - `groups` y `user_permissions` siguen existiendo por herencia de Django, pero no se muestran ni se
   usan (FR-005).
 - Atributos de la petición, no guardados (R4): `perms` (`{código: alcance}`), `role_label`,
@@ -113,6 +116,7 @@ Vía `log_event()`, con el formato de la 003 (`values` en altas y borrados, `cha
 |---|---|---|---|
 | `users.create` | `user` | alta en la consola | `values`: `username`, `employee`, **`roles`** |
 | `users.update` | `user` | cambia el nombre de usuario, el empleado, **los roles** o **el estado** | `changes` de `username`, `employee`, `roles`, `is_active` |
+| `users.reset_password` | `user` | TI escribe la contraseña de una cuenta en la consola, o la deja sin contraseña | `mode`: `manual` o `disabled` (la acción "Restablecer contraseña" sigue sin `data`) |
 | `roles.create` | `role` | alta de un rol | `values`: `name`, `description`, `permissions` |
 | `roles.update` | `role` | cambia el nombre, la descripción o los permisos | `changes` de esos campos |
 | `roles.delete` | `role` | borrado de un rol | `values` que tenía |

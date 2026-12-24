@@ -31,6 +31,8 @@
 - Q: ¿Qué debe mostrar el menú lateral de un módulo cuya pantalla todavía no existe? → A: Nada. El menú muestra solo módulos que ya funcionan y para los que la persona tiene permiso. En la 004 es solo "Home"; "Empleados/Usuarios" aparece en la 005 con su pantalla.
 - Q: ¿Qué cuentas existentes reciben el rol TI en la migración? → A: Solo las que hoy administran todo: activas y marcadas como personal y superusuario. Las demás pierden el acceso a la consola y la migración muestra sus nombres de usuario, para que TI decida si les da el rol.
 - Q: ¿Desactivar o reactivar una cuenta debe quedar en la auditoría del proyecto? → A: Sí, con quién, cuándo y el estado anterior y nuevo, como los demás cambios que dan o quitan acceso. Se agrega a `docs/PERMISOS.md` §10.
+- Q: (revisión T418) Si los roles o el estado de una cuenta cambian mientras otra persona de TI la tiene abierta para editarla, ¿qué pasa al guardar? → A: No se guarda nada y se avisa; hay que revisar los datos actuales y volver a intentarlo.
+- Q: (revisión T418) ¿Qué se hace con la pantalla de la consola que permite escribirle una contraseña a otra cuenta? → A: Se conserva, y cada uso queda en la auditoría como un restablecimiento de contraseña.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -310,6 +312,11 @@ roles, sin duplicados.
   abre la consola; eso solo lo hace el rol TI.
 - Dos personas de TI se quitan el rol TI, o se desactivan, una a la otra al mismo tiempo: solo se
   aplica el primer cambio; el segundo se rechaza porque quien lo envía ya no tiene acceso.
+- TI guarda la edición de una cuenta cuyos roles o estado cambió otra persona mientras tanto: no se
+  guarda nada y se avisa, para no devolver un acceso recién retirado. Otros cambios de la cuenta no
+  impiden guardar.
+- A alguien le quitan el rol TI, o lo desactivan, justo mientras se guarda su contraseña: la
+  contraseña se guarda y el retiro del acceso se mantiene.
 - Al aplicar la migración ninguna cuenta cumple para recibir el rol TI: la migración termina y avisa;
   el acceso a la consola se recupera con `createsuperuser` (FR-019).
 - Cuenta creada por error: se desactiva y, si hace falta, se le quita el empleado para vincularlo a
@@ -428,7 +435,8 @@ roles, sin duplicados.
 - **FR-022**: El rol TI DEBE ser el único control del acceso a la consola `/admin`: asignarlo da
   acceso a todo lo que la consola ofrece y quitarlo lo retira en el siguiente clic. La edición de
   usuarios NO DEBE mostrar las marcas de personal ni de superusuario, y ningún otro rol da acceso a
-  la consola. La decisión de permisos de la intranet sigue sin mirar esas marcas (FR-007).
+  la consola. La decisión de permisos de la intranet sigue sin mirar esas marcas (FR-007). Ningún otro
+  guardado de la cuenta, tampoco el de una contraseña, DEBE cambiar su acceso ni su estado.
 - **FR-034**: La consola NO DEBE permitir borrar cuentas, ni una por una ni en lote: solo
   desactivarlas. Nadie DEBE poder desactivar su propia cuenta, tampoco con un envío manipulado. Con
   FR-021, siempre queda al menos una persona de TI activa.
@@ -462,8 +470,9 @@ roles, sin duplicados.
 - **FR-030**: Los cambios de roles de un usuario, la desactivación y reactivación de su cuenta, y el
   alta, la edición, el borrado y los cambios de permisos o alcances de un rol DEBEN registrarse en la
   auditoría del proyecto con quién, cuándo, el usuario o rol afectado y los valores anterior y nuevo,
-  además del historial de la consola. El cambio y su registro se guardan juntos o no se guarda ninguno, y guardar sin cambios no registra
-  nada. *Inferido:* el registro del alta de una cuenta incluye sus roles iniciales, y
+  además del historial de la consola. El cambio y su registro se guardan juntos o no se guarda
+  ninguno, y guardar sin cambios no registra nada. También se registra cada contraseña que TI cambia
+  a otra cuenta en la consola, sin la contraseña. *Inferido:* el registro del alta de una cuenta incluye sus roles iniciales, y
   `sync_permissions` no registra eventos, porque no lo ejecuta una persona de la intranet. Los
   códigos de las acciones van en `plan.md`.
 

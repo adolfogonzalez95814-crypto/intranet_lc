@@ -76,6 +76,9 @@ class User(AbstractUser):
 
     objects = UserManager()
 
+    # Deciden quién entra y a la consola; solo se escriben si se nombran en `update_fields`.
+    ACCESS_FIELDS = ("is_active", "is_staff", "is_superuser")
+
     class Meta:
         db_table = "users"
         verbose_name = "usuario"
@@ -85,9 +88,30 @@ class User(AbstractUser):
         self.username = (self.username or "").strip().lower()
         AbstractBaseUser.clean(self)
 
-    def save(self, *args, **kwargs):
+    def save(self, **kwargs):
+        """Un guardado completo de una cuenta que ya existe no escribe `ACCESS_FIELDS`.
+
+        Las pantallas de contraseña de Django cargan la cuenta, tardan en calcular el hash y la
+        guardan entera: devolverían la consola a quien acaba de perder el rol TI, o reactivarían
+        una cuenta recién desactivada. Las marcas solo las escribe `set_user_roles` (research R2).
+        Los campos sin cargar siguen fuera, como en Django.
+        """
         self.username = (self.username or "").strip().lower()
-        super().save(*args, **kwargs)
+        if (
+            kwargs.get("update_fields") is None
+            and not kwargs.get("force_insert")
+            and not self._state.adding
+            and self.pk is not None
+            and kwargs.get("using") in (None, self._state.db)
+        ):
+            kwargs["update_fields"] = [
+                field.attname
+                for field in self._meta.concrete_fields
+                if not field.primary_key
+                and field.attname in self.__dict__
+                and field.attname not in self.ACCESS_FIELDS
+            ]
+        super().save(**kwargs)
 
     @property
     def login_email(self):

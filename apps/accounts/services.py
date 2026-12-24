@@ -40,6 +40,12 @@ def _chosen_role_ids(roles):
     return {role.pk for role in roles if role.system_key != Role.BASE}
 
 
+def access_state(is_active, roles):
+    """Lo que el formulario de edición mostró del acceso: estado y roles elegidos."""
+    ids = ",".join(str(pk) for pk in sorted(_chosen_role_ids(roles)))
+    return f"{int(is_active)}:{ids}"
+
+
 def _lock_accounts_as_it_actor(actor, user):
     """Bloquea las cuentas de quien actúa y la editada, y devuelve la editada como está en la BD.
 
@@ -55,9 +61,9 @@ def _lock_accounts_as_it_actor(actor, user):
 
 
 def _forget_console_flags(user):
-    """Las marcas de consola se releen de la BD al usarlas, y `save()` no las escribe.
+    """Las marcas de consola se releen de la BD al usarlas.
 
-    Un rollback no deshace lo puesto en memoria: un guardado posterior las dejaría sin su rol.
+    Un rollback no deshace lo que `set_user_roles` puso en memoria.
     """
     for field in ("is_staff", "is_superuser"):
         user.__dict__.pop(field, None)
@@ -86,15 +92,28 @@ def create_user(actor, user, employee=None):
     return password
 
 
-def update_user(actor, user, employee, roles):
+# Lo que cambia el formulario de edición. La contraseña queda fuera: un formulario viejo devolvería
+# el hash anterior a un restablecimiento. Las marcas solo salen de los roles.
+EDITED_FIELDS = ("username", "first_name", "last_name", "is_active", "last_login", "date_joined")
+
+
+def update_user(actor, user, employee, roles, *, seen_state=None):
     """Guarda `user`, cambia o quita su empleado y deja en él los `roles` más el base.
 
     Solo una persona de TI activa (004 FR-022), y nunca sobre sus propios roles ni su estado (B2,
     FR-034). Audita nombre de usuario, empleado, roles y estado en un solo evento y solo si algo
     cambió; el cambio y su registro se guardan juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
+
+    `seen_state` es el `access_state` que mostró el formulario: si ya no es el de la BD, no se
+    guarda nada. Se compara con las cuentas bloqueadas, sin hueco hasta el guardado.
     """
     with transaction.atomic():
         stored = _lock_accounts_as_it_actor(actor, user)
+        if seen_state is not None and seen_state != access_state(stored.is_active, roles_of(user)):
+            raise ValidationError(
+                "Los roles o el estado de esta cuenta cambiaron mientras la editaba. No se guardó "
+                "nada: revise los datos actuales y vuelva a intentarlo."
+            )
         roles_changed = _chosen_role_ids(roles) != _chosen_role_ids(roles_of(user))
         state_changed = stored.is_active != user.is_active
         if actor.pk == user.pk and (roles_changed or state_changed):
@@ -102,8 +121,7 @@ def update_user(actor, user, employee, roles):
 
         old = Employee.objects.select_for_update().filter(user_id=user.pk).first()
         old_roles = _role_names(user)
-        _forget_console_flags(user)  # salen solo de los roles, no del objeto recibido
-        user.save()
+        user.save(update_fields=EDITED_FIELDS)
         _move_link(user, old, employee)
         if roles_changed:
             set_user_roles(user, roles)
@@ -123,6 +141,18 @@ def update_user(actor, user, employee, roles):
     return user
 
 
+def _save_password(actor, user, data=None):
+    """Guarda el hash ya calculado y su evento, juntos o ninguno (004 FR-030).
+
+    Las cuentas se bloquean en el mismo orden que en `update_user`; el hash se calcula antes para
+    no alargar el bloqueo.
+    """
+    with transaction.atomic():
+        _lock_accounts_as_it_actor(actor, user)
+        user.save(update_fields=["password"])
+        log_event(actor, "users.reset_password", "user", user.pk, "ALLOW", data)
+
+
 @sensitive_variables("password")
 def reset_password(actor, user):
     """Genera una contraseña nueva para `user` y la devuelve (FR-018, FR-019).
@@ -131,8 +161,16 @@ def reset_password(actor, user):
     dejan de ser válidas. La clave no se guarda ni se audita: solo se devuelve para mostrarla.
     """
     password = generate_password()
-    with transaction.atomic():
-        user.set_password(password)
-        user.save(update_fields=["password"])
-        log_event(actor, "users.reset_password", "user", user.pk, "ALLOW")
+    user.set_password(password)
+    _save_password(actor, user)
     return password
+
+
+@sensitive_variables("password")
+def set_password(actor, user, password):
+    """Pone a `user` la contraseña que TI escribió, o ninguna con `password=None`."""
+    if password is None:
+        user.set_unusable_password()
+    else:
+        user.set_password(password)
+    _save_password(actor, user, {"mode": "disabled" if password is None else "manual"})

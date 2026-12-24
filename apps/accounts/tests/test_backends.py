@@ -156,7 +156,7 @@ def test_wrong_password_is_rejected(ana, typed):
 @pytest.mark.parametrize("typed", ["alopez", ANA_EMAIL])
 def test_inactive_account_is_rejected_even_with_the_right_password(ana, alopez, typed):
     alopez.is_active = False
-    alopez.save()
+    alopez.save(update_fields=["is_active"])
 
     assert login(typed) is None
 
@@ -192,7 +192,7 @@ def test_hasher_checks_the_password_when_the_account_exists(alopez):
 
 def test_staff_permissions_still_come_from_model_backend(alopez):
     alopez.is_superuser = True
-    alopez.save()
+    alopez.save(update_fields=["is_superuser"])
 
     assert UsernameOrEmailBackend().has_perm(alopez, "accounts.change_user")
 

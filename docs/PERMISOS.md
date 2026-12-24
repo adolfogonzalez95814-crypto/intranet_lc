@@ -421,7 +421,7 @@ Se registra en `audit_log` (vía `log_event()` dentro de los `services`):
 - Altas y ediciones de empleados hechas en la consola de TI, con sus cambios de departamento, sucursal, jefe y correo (spec 003): `employees.create` y `employees.update`. Se guardan los valores anterior y nuevo; el cambio y su registro se guardan juntos o ninguno.
 - Altas de cuentas con su nombre de usuario, cambios de nombre de usuario y el vínculo, cambio o retiro del empleado de una cuenta, hechos por TI en la consola (spec 003): `users.create` y `users.update`. Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno.
 - Cambios que dan o quitan acceso, hechos por TI en la consola (spec 004): roles de un usuario y desactivación o reactivación de su cuenta (`users.update`), y alta, edición, borrado y permisos de un rol (`roles.create`, `roles.update` y `roles.delete`). Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno. El registro del alta de una cuenta incluye sus roles iniciales.
-- Restablecimiento de contraseñas (`users.reset_password`).
+- Restablecimiento de contraseñas (`users.reset_password`): con la acción "Restablecer contraseña" o escribiéndola TI en la pantalla de la consola (spec 004). Nunca se guarda la contraseña.
 - Toda respuesta `DENY` en endpoints de escritura de la intranet (para detectar errores o abusos), aunque la operación no se guarde. La acción es el código del permiso que faltó y el resultado, `DENY`. No se registran las consultas denegadas ni las visitas sin sesión.
 
 Las migraciones y `sync_permissions` no registran eventos: no los ejecuta una persona de la intranet.

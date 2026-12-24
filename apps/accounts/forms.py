@@ -1,13 +1,15 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AdminPasswordChangeForm, AuthenticationForm
 from django.contrib.auth.forms import UserChangeForm as DjangoUserChangeForm
+from django.views.decorators.debug import sensitive_variables
 
 from apps.authz.models import Role
-from apps.authz.selectors import assignable_roles
+from apps.authz.selectors import assignable_roles, roles_of
 from apps.employees.models import Employee
 from apps.employees.selectors import linkable_employees
 
 from .models import User
+from .services import access_state, set_password
 
 GENERIC_LOGIN_ERROR = "Usuario o contraseña incorrectos"
 
@@ -103,6 +105,8 @@ class UserChangeForm(EmployeeLinkForm, DjangoUserChangeForm):
             "por eso no está en la lista."
         ),
     )
+    # Lo que mostró la página: el servicio rechaza el envío si ya no es así.
+    access_state = forms.CharField(required=False, widget=forms.HiddenInput)
     # La consola lo activa cuando quien edita es el dueño de la cuenta (B2, FR-034).
     own_account = False
 
@@ -124,7 +128,25 @@ class UserChangeForm(EmployeeLinkForm, DjangoUserChangeForm):
         if self.instance.pk:
             chosen = assignable_roles().filter(user_roles__user=self.instance)
             self.fields["roles"].initial = list(chosen.values_list("pk", flat=True))
+            self.fields["access_state"].initial = access_state(
+                self.instance.is_active, roles_of(self.instance)
+            )
         if self.own_account:
             # Django ignora lo que se envíe en un campo deshabilitado.
             for name in ("roles", "is_active"):
                 self.fields[name].disabled = True
+
+
+class PasswordSetForm(AdminPasswordChangeForm):
+    """Pantalla de contraseña de la consola, guardada por el servicio para que se audite."""
+
+    def __init__(self, user, *args, actor, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        self.actor = actor
+
+    @sensitive_variables("password")
+    def save(self, commit=True):
+        usable = self.cleaned_data["set_usable_password"]
+        password = self.cleaned_data["password1"] if usable else None
+        set_password(self.actor, self.user, password)
+        return self.user

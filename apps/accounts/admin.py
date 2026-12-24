@@ -1,3 +1,6 @@
+import copy
+from functools import partial
+
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
@@ -6,7 +9,7 @@ from django.http import HttpResponseRedirect
 from django.views.decorators.debug import sensitive_variables
 
 from . import services
-from .forms import UserAddForm, UserChangeForm
+from .forms import PasswordSetForm, UserAddForm, UserChangeForm
 from .models import User
 
 # El acceso se da solo con roles (004 FR-005). Lo registra `django.contrib.auth.admin`.
@@ -32,7 +35,7 @@ class UserAdmin(DjangoUserAdmin):
     fieldsets = (
         (None, {"fields": ("username", "password", "employee", "legacy_email")}),
         ("Datos personales", {"fields": ("first_name", "last_name")}),
-        ("Permisos", {"fields": ("is_active", "roles")}),
+        ("Permisos", {"fields": ("is_active", "roles", "access_state")}),
         ("Fechas importantes", {"fields": ("last_login", "date_joined")}),
     )
     actions = ["reset_password"]
@@ -74,8 +77,15 @@ class UserAdmin(DjangoUserAdmin):
         form.own_account = obj is not None and obj.pk == request.user.pk
         return form
 
+    def user_change_password(self, request, id, form_url=""):
+        # Django crea el formulario sin la petición. La consola comparte esta instancia entre
+        # hilos, así que quien actúa va en una copia de esta petición.
+        per_request = copy.copy(self)
+        per_request.change_password_form = partial(PasswordSetForm, actor=request.user)
+        return super(UserAdmin, per_request).user_change_password(request, id, form_url)
+
     def changeform_view(self, request, *args, **kwargs):
-        """Si otro TI vinculó al empleado con el formulario abierto, avisa en vez de fallar.
+        """Si otro TI cambió la cuenta o tomó el empleado con el formulario abierto, avisa.
 
         El admin no captura el `ValidationError` del servicio; aquí el guardado ya se deshizo.
         """
@@ -90,7 +100,13 @@ class UserAdmin(DjangoUserAdmin):
     def save_model(self, request, obj, form, change):
         employee = form.cleaned_data.get("employee")
         if change:
-            services.update_user(request.user, obj, employee, form.cleaned_data["roles"])
+            services.update_user(
+                request.user,
+                obj,
+                employee,
+                form.cleaned_data["roles"],
+                seen_state=form.cleaned_data["access_state"],
+            )
             return
         password = services.create_user(request.user, obj, employee)
         messages.warning(

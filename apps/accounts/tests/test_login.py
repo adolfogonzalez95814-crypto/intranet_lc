@@ -174,7 +174,7 @@ def test_username_is_normalized_before_checking_credentials(client, user, typed)
 )
 def test_invalid_credentials_show_the_same_generic_message(client, user, email, password, active):
     user.is_active = active
-    user.save()
+    user.save(update_fields=["is_active"])
 
     response = login(client, email, password)
 
@@ -412,7 +412,7 @@ def test_person_who_entered_with_email_can_change_password_and_logout(client, an
 def test_admin_login_accepts_username_or_employee_email(client, ana, alopez, typed):
     """003 FR-024: la pantalla nativa de /admin usa el mismo backend."""
     alopez.is_staff = True
-    alopez.save()
+    alopez.save(update_fields=["is_staff"])
 
     response = client.post(
         "/admin/login/", {"username": typed, "password": PASSWORD, "next": "/admin/"}
@@ -425,7 +425,7 @@ def test_admin_login_accepts_username_or_employee_email(client, ana, alopez, typ
 
 def test_admin_login_rejects_email_of_employee_without_user(client, alopez):
     alopez.is_staff = True
-    alopez.save()
+    alopez.save(update_fields=["is_staff"])
     make_employee()
 
     response = client.post("/admin/login/", {"username": ANA_EMAIL, "password": PASSWORD})
