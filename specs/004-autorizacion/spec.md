@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft
+**Status**: Aprobada (2026-12-24)
 
 **Input**: User description: "004-autorizacion: roles y permisos de la intranet. Alcance: catálogo de permisos en código, roles con alcance (own, department, all), authorize() y scope_filter(), sync_permissions, PermissionsMiddleware y {% if_can %}. En la consola: asignar roles a un usuario sin poder cambiar los propios (B2) y rol Empleado automático al crear la cuenta, con migración de datos para las cuentas que ya existen. Auditoría de los DENY en escrituras. Menú lateral con el rol y los módulos reales. seed_dev se amplía con roles. Tests obligatorios de PERMISOS.md §12. Según la fila 004 de CONTEXTO_PROYECTO.md §4, docs/PERMISOS.md §2 a §7, §9, §10 y §12, y docs/ARQUITECTURA.md §5, §7 y §11.3. Fuera de alcance: pantalla de empleados y bajas (005), catálogo de usuarios (006), expedientes y datos sensibles (007), y los módulos de tickets, vacaciones y contenidos."
 

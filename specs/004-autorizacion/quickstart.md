@@ -50,23 +50,24 @@ empleado vinculado.
 ## 4. Consola (US4, US7), con `ti`
 
 1. Usuarios → `empleado`: marcar "Jefe" y guardar → el listado muestra "Empleado, Jefe"; filtrar por
-   el rol RH → solo `rh`.
+   el rol RH → solo `rh`. Después, quitarle "Jefe": la sección 6 espera a `empleado` sin más roles.
 2. En la edición no aparecen grupos, permisos de usuario, personal, superusuario ni borrar.
 3. Usuarios → `ti` (la propia): los roles y "Activo" se ven deshabilitados. Quitar `disabled` con las
    herramientas del navegador y guardar → nada cambia.
-4. `jefe`: marcar "TI" → entra en `/admin`. Quitárselo con su consola abierta → su siguiente clic va
-   al acceso de la consola, y la intranet le sigue funcionando.
+4. `jefe`: marcar "TI", sin quitar "Jefe" → entra en `/admin`. Quitárselo con su consola abierta →
+   su siguiente clic va al acceso de la consola, y la intranet le sigue funcionando.
 5. Roles → crear "Auditor" con `employees.view` y "Todos"; `employees.manage` con "Departamento" →
    "solo admite: Todos."; repetir `employees.view` → rechazado.
 6. Roles → "TI" se ve sin poder editarse. "Empleado" deja cambiar sus permisos, no su nombre. Ninguno
-   de los dos se puede borrar. Asignar "Auditor" a alguien y borrarlo → la consola lo impide.
+   de los dos se puede borrar. Asignar "Auditor" a `rh` y borrar el rol → la consola lo
+   impide. Quitárselo a `rh` y borrarlo → se borra.
 7. Permisos: se consultan, sin agregar, editar ni borrar.
 
 ## 5. Auditoría (US6)
 
-En `/admin/audit/auditlog/`: un `users.update` por cada cambio de roles del punto 4, con la lista
-anterior y la nueva; `roles.create` del rol "Auditor"; desactivar y reactivar `empleado` → dos
-`users.update` con `is_active`; guardar sin cambios → nada nuevo.
+En `/admin/audit/auditlog/`: un `users.update` por cada cambio de roles de la sección 4, con la
+lista anterior y la nueva; `roles.create` y `roles.delete` del rol "Auditor"; desactivar y reactivar
+`empleado` → dos `users.update` con `is_active`; guardar sin cambios → nada nuevo.
 
 Las escrituras denegadas se comprueban con las pruebas automáticas: la primera acción real protegida
 llega con la 005.

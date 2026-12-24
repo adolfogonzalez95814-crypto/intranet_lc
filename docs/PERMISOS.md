@@ -76,7 +76,7 @@ Reglas de datos:
 - Un permiso aparece **una sola vez** por rol (restricción única), así que no hay alcances duplicados ni contradictorios dentro de un rol.
 - La tabla `permissions` la llenan **solo** la migración inicial de la 004 y `sync_permissions`, que sale del catálogo en código. No se edita a mano.
 - Toda cuenta, activa o inactiva, tiene el rol base `Empleado`. La consola de TI lo asigna al crear la cuenta y no permite quitarlo.
-- `Empleado` y `TI` son los roles de sistema: no se borran ni se renombran. El código los reconoce por `system_key`, nunca por su nombre, y solo para administrar roles; `authorize()` no lo lee. Los permisos de `TI` no se editan a mano. Un rol asignado a alguien no se puede borrar.
+- `Empleado` y `TI` son los roles de sistema: no se borran ni se renombran. El código los reconoce por `system_key`, nunca por su nombre, y solo para administrar roles y para escribir el rol en la barra lateral; `authorize()` y `scope_filter()` no lo leen. Los permisos de `TI` no se editan a mano. Un rol asignado a alguien no se puede borrar.
 - El rol `TI` recibe de `sync_permissions` **cada permiso del catálogo con su alcance más amplio**.
 - **Solo el personal de TI tiene `is_staff = True`.** El rol `TI` es el único control: asignarlo da acceso a toda la consola y quitarlo lo retira. `is_staff` e `is_superuser` no se editan a mano, y ningún otro rol abre la consola.
 - `createsuperuser` crea la cuenta con los roles `Empleado` y `TI`; sin eso, en una instalación nueva nadie podría recibir `TI` (B2).

@@ -21,8 +21,8 @@ Modelo de `docs/PERMISOS.md` §2; decisiones en [research.md](research.md). Todo
 | `description` | `CharField(255, blank)` | |
 | `system_key` | `CharField(16, null, blank, unique, editable=False)` | `"base"` (Empleado), `"it"` (TI) o `NULL` (los demás) |
 
-`is_system` es una propiedad (`system_key is not None`). `system_key` sustituye a la columna
-`is_system` de `docs/PERMISOS.md` §2: identifica a los dos roles de sistema sin comparar su nombre
+`system_key` identifica a los dos roles de sistema sin comparar su nombre, como pide
+`docs/PERMISOS.md` §2. `is_system` es una propiedad (`system_key is not None`), no una columna
 ([research R1](research.md#r1-cómo-reconoce-el-código-los-roles-de-sistema)).
 
 Orden por `name`. Borrar: solo roles que no son de sistema y sin usuarios (`PROTECT` desde
