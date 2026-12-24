@@ -154,8 +154,8 @@ tampoco enviando el formulario manipulado.
 1. **Given** el usuario `mruiz` con el rol Empleado, **When** TI le asigna el rol Jefe y guarda,
    **Then** el listado de usuarios muestra sus dos roles y `mruiz` tiene lo que da Jefe desde su
    siguiente clic.
-2. **Given** `mruiz` con el rol Jefe, **When** TI intenta asignarle Jefe otra vez, **Then** la
-   consola lo rechaza con un mensaje claro.
+2. **Given** `mruiz` con el rol Jefe, **When** un envío repite el rol Jefe, **Then** lo tiene una sola
+   vez: en la consola cada rol es una casilla.
 3. **Given** TI abre su propia cuenta, **When** llega a la sección de roles, **Then** los ve pero no
    puede agregar, cambiar ni quitar ninguno (regla B2).
 4. **Given** TI envía el formulario de su propia cuenta manipulado para agregarse o quitarse un rol,

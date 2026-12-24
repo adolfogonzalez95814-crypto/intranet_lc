@@ -61,7 +61,7 @@ employees (id,
 
 -- Permisos
 permissions      (id, code UNIQUE, description)
-roles            (id, name UNIQUE, description, is_system BOOL)  -- is_system: no se puede borrar
+roles            (id, name UNIQUE, description, system_key NULL UNIQUE)  -- 'base' (Empleado) o 'it' (TI): no se puede borrar
 role_permissions (role_id, permission_id, scope ENUM('own','department','all'))
                  UNIQUE (role_id, permission_id)
 user_roles       (user_id, role_id)
@@ -74,10 +74,10 @@ audit_log (id, user_id, action, entity, entity_id, result, data_json, created_at
 Reglas de datos:
 - `department_id` y `manager_id` **no** están en `users`: salen del empleado vinculado. El usuario actual recibe `department_id` y `employee_id` por petición (sección 9.3). Una cuenta sin empleado vinculado no tiene departamento.
 - Un permiso aparece **una sola vez** por rol (restricción única), así que no hay alcances duplicados ni contradictorios dentro de un rol.
-- La tabla `permissions` se llena **solo con `sync_permissions`**, que sale del catálogo en código. No se edita a mano.
+- La tabla `permissions` la llenan **solo** la migración inicial de la 004 y `sync_permissions`, que sale del catálogo en código. No se edita a mano.
 - Toda cuenta, activa o inactiva, tiene el rol base `Empleado`. La consola de TI lo asigna al crear la cuenta y no permite quitarlo.
-- `Empleado` y `TI` son los roles de sistema (`is_system`): no se borran ni se renombran. Los permisos de `TI` no se editan a mano. Un rol asignado a alguien no se puede borrar.
-- El rol `TI` (`is_system`) recibe de `sync_permissions` **cada permiso del catálogo con su alcance más amplio**.
+- `Empleado` y `TI` son los roles de sistema: no se borran ni se renombran. El código los reconoce por `system_key`, nunca por su nombre, y solo para administrar roles; `authorize()` no lo lee. Los permisos de `TI` no se editan a mano. Un rol asignado a alguien no se puede borrar.
+- El rol `TI` recibe de `sync_permissions` **cada permiso del catálogo con su alcance más amplio**.
 - **Solo el personal de TI tiene `is_staff = True`.** El rol `TI` es el único control: asignarlo da acceso a toda la consola y quitarlo lo retira. `is_staff` e `is_superuser` no se editan a mano, y ningún otro rol abre la consola.
 - `createsuperuser` crea la cuenta con los roles `Empleado` y `TI`; sin eso, en una instalación nueva nadie podría recibir `TI` (B2).
 - Las cuentas **no se borran**, solo se desactivan, para que la auditoría conserve a su autor. Nadie desactiva la suya, así que siempre queda una persona de TI activa.
@@ -187,7 +187,7 @@ Definición de **jefe directo**: `solicitante.employee.manager.user_id == actor.
 | ID | Regla | Desde |
 |---|---|---|
 | B1 | Nadie aprueba ni rechaza **sus propias** vacaciones (`vacations.approve` cuando `request.user_id == user.id`). | Vacaciones |
-| B2 | Nadie modifica **sus propios** roles. Se aplica en la consola de TI: el inline de `UserRole` no permite agregar, cambiar ni borrar cuando el objeto editado es el propio usuario. | 004 |
+| B2 | Nadie modifica **sus propios** roles. Se aplica en la consola de TI: al editar la propia cuenta, los roles se ven pero no se pueden cambiar, y el servicio rechaza el cambio aunque se envíe a mano. | 004 |
 | B3 | Nadie cambia el estado de un ticket ya `closed` (solo se reabre creando uno nuevo o con un permiso futuro `tickets.reopen`). | Tickets |
 
 ### 6.2 Reglas de concesión
@@ -420,9 +420,9 @@ Se registra en `audit_log` (vía `log_event()` dentro de los `services`):
 - Altas y ediciones de departamentos y sucursales hechas en la consola de TI (spec 003): `departments.create`, `departments.update`, `branches.create` y `branches.update`.
 - Altas y ediciones de empleados hechas en la consola de TI, con sus cambios de departamento, sucursal, jefe y correo (spec 003): `employees.create` y `employees.update`. Se guardan los valores anterior y nuevo; el cambio y su registro se guardan juntos o ninguno.
 - Altas de cuentas con su nombre de usuario, cambios de nombre de usuario y el vínculo, cambio o retiro del empleado de una cuenta, hechos por TI en la consola (spec 003): `users.create` y `users.update`. Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno.
-- Cambios que dan o quitan acceso, hechos por TI en la consola (spec 004): roles de un usuario, desactivación y reactivación de una cuenta, y alta, edición, borrado y permisos de un rol. Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno. El registro del alta de una cuenta incluye sus roles iniciales. Los códigos de las acciones están en el `plan.md` de la 004.
+- Cambios que dan o quitan acceso, hechos por TI en la consola (spec 004): roles de un usuario y desactivación o reactivación de su cuenta (`users.update`), y alta, edición, borrado y permisos de un rol (`roles.create`, `roles.update` y `roles.delete`). Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno. El registro del alta de una cuenta incluye sus roles iniciales.
 - Restablecimiento de contraseñas (`users.reset_password`).
-- Toda respuesta `DENY` en endpoints de escritura de la intranet (para detectar errores o abusos), aunque la operación no se guarde. No se registran las consultas denegadas ni las visitas sin sesión.
+- Toda respuesta `DENY` en endpoints de escritura de la intranet (para detectar errores o abusos), aunque la operación no se guarde. La acción es el código del permiso que faltó y el resultado, `DENY`. No se registran las consultas denegadas ni las visitas sin sesión.
 
 Las migraciones y `sync_permissions` no registran eventos: no los ejecuta una persona de la intranet.
 
