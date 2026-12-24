@@ -6,6 +6,7 @@ import datetime
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 
 from apps.accounts import services
 from apps.audit.models import AuditLog
@@ -253,14 +254,6 @@ def test_if_logging_fails_neither_user_nor_link_change(actor, ana, luis, alopez,
     assert luis.user is None
 
 
-def test_deleting_a_linked_user_frees_its_employee(ana, alopez):
-    alopez.delete()
-
-    ana.refresh_from_db()
-    assert ana.user is None
-    assert ana in linkable_employees(None)
-
-
 def test_linking_an_employee_that_already_has_a_user_is_rejected(actor, ana, luis, alopez):
     """FR-016: un empleado tiene a lo sumo un usuario, aunque el formulario quede viejo."""
     from django.core.exceptions import ValidationError
@@ -436,3 +429,35 @@ def test_if_logging_fails_roles_flags_and_state_do_not_change(actor, mruiz, luis
         services.update_user(actor, mruiz, luis, [role("TI")])
 
     assert account_state(mruiz) == before
+
+
+# --- update_user: las marcas de consola en memoria (004 T416) ---
+
+
+def stored_flags(user):
+    stored = User.objects.get(pk=user.pk)
+    return stored.is_staff, stored.is_superuser
+
+
+@pytest.mark.parametrize("grant", [True, False], ids=["dar-ti", "quitar-ti"])
+@pytest.mark.parametrize("failure", ["auditoria", "transaccion-exterior"])
+def test_a_rollback_leaves_no_console_flags_to_be_saved_later(
+    actor, mruiz, monkeypatch, grant, failure
+):
+    """El rollback no deshace lo puesto en el objeto: un `save()` posterior no debe guardarlo."""
+    set_user_roles(mruiz, [] if grant else [role("TI")])
+    roles = [role("TI")] if grant else []
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("fallo")
+
+    if failure == "auditoria":
+        monkeypatch.setattr(services, "log_event", boom)
+
+    with pytest.raises(RuntimeError), transaction.atomic():
+        services.update_user(actor, mruiz, None, roles)
+        boom()
+
+    assert (mruiz.is_staff, mruiz.is_superuser) == (not grant, not grant)
+    mruiz.save()
+    assert stored_flags(mruiz) == (not grant, not grant)

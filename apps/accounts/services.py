@@ -40,10 +40,27 @@ def _chosen_role_ids(roles):
     return {role.pk for role in roles if role.system_key != Role.BASE}
 
 
-def _require_it_actor(actor):
-    """Quien actúa sigue activo y con el rol TI según la BD, no según el objeto de la petición."""
-    if not (User.objects.filter(pk=actor.pk, is_active=True).exists() and has_it_role(actor)):
+def _lock_accounts_as_it_actor(actor, user):
+    """Bloquea las cuentas de quien actúa y la editada, y devuelve la editada como está en la BD.
+
+    Siempre en orden de id: dos personas de TI que se editan una a la otra piden las mismas filas
+    en el mismo orden, así que la segunda espera sin interbloqueo y ve lo que confirmó la primera
+    (research R9). `PermissionDenied` si quien actúa ya no está activo o perdió el rol TI.
+    """
+    rows = User.objects.select_for_update().filter(pk__in={actor.pk, user.pk}).order_by("pk")
+    locked = {row.pk: row for row in rows}
+    if not (locked[actor.pk].is_active and has_it_role(actor, for_update=True)):
         raise PermissionDenied("Solo una persona de TI activa puede cambiar cuentas.")
+    return locked[user.pk]
+
+
+def _forget_console_flags(user):
+    """Las marcas de consola se releen de la BD al usarlas, y `save()` no las escribe.
+
+    Un rollback no deshace lo puesto en memoria: un guardado posterior las dejaría sin su rol.
+    """
+    for field in ("is_staff", "is_superuser"):
+        user.__dict__.pop(field, None)
 
 
 @sensitive_variables("password")
@@ -77,8 +94,7 @@ def update_user(actor, user, employee, roles):
     cambió; el cambio y su registro se guardan juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
     """
     with transaction.atomic():
-        stored = User.objects.select_for_update().get(pk=user.pk)
-        _require_it_actor(actor)
+        stored = _lock_accounts_as_it_actor(actor, user)
         roles_changed = _chosen_role_ids(roles) != _chosen_role_ids(roles_of(user))
         state_changed = stored.is_active != user.is_active
         if actor.pk == user.pk and (roles_changed or state_changed):
@@ -86,12 +102,12 @@ def update_user(actor, user, employee, roles):
 
         old = Employee.objects.select_for_update().filter(user_id=user.pk).first()
         old_roles = _role_names(user)
-        # Las marcas de consola salen solo de los roles: no se toman del objeto recibido.
-        user.is_staff, user.is_superuser = stored.is_staff, stored.is_superuser
+        _forget_console_flags(user)  # salen solo de los roles, no del objeto recibido
         user.save()
         _move_link(user, old, employee)
         if roles_changed:
             set_user_roles(user, roles)
+            _forget_console_flags(user)
 
         changes = {}
         if stored.username != user.username:

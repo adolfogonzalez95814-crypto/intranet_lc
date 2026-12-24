@@ -42,3 +42,14 @@ def test_has_it_role_ignores_other_roles_and_console_flags():
     User.objects.filter(pk=user.pk).update(is_staff=True, is_superuser=True)
 
     assert not selectors.has_it_role(user)
+
+
+def test_has_it_role_can_read_with_a_lock(django_assert_num_queries):
+    """Lectura bloqueante, solo de las filas de la cuenta y no del rol que todos comparten."""
+    user = User.objects.create_user("mruiz")
+    set_user_roles(user, [Role.objects.get(system_key=Role.IT)])
+
+    with django_assert_num_queries(1) as captured:
+        assert selectors.has_it_role(user, for_update=True)
+
+    assert captured.captured_queries[0]["sql"].endswith("FOR UPDATE OF `user_roles`")

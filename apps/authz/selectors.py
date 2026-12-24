@@ -12,6 +12,13 @@ def roles_of(user):
     return Role.objects.filter(user_roles__user=user).order_by("name")
 
 
-def has_it_role(user):
-    """Por `system_key`: ni el nombre del rol ni las marcas de consola deciden."""
-    return UserRole.objects.filter(user=user, role__system_key=Role.IT).exists()
+def has_it_role(user, *, for_update=False):
+    """Por `system_key`: ni el nombre del rol ni las marcas de consola deciden.
+
+    Con `for_update` (dentro de una transacción) lee lo último confirmado y bloquea la asignación,
+    no el rol, que comparten todas las cuentas.
+    """
+    rows = UserRole.objects.filter(user=user, role__system_key=Role.IT)
+    if for_update:
+        rows = rows.select_for_update(of=("self",))
+    return bool(rows.values_list("pk", flat=True))
