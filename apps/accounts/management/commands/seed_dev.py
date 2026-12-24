@@ -5,6 +5,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.accounts.models import User
+from apps.authz.models import Role
+from apps.authz.selectors import roles_of
+from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 from apps.org.models import Branch, Department
 
@@ -13,7 +16,7 @@ DEV_ACCOUNTS = (
     {
         "username": "ti",
         "password": "Dev-Ti-1234",
-        "flags": {"is_staff": True, "is_superuser": True},
+        "roles": {"Empleado", "TI"},
         "employee": {
             "employee_number": "E-0001",
             "email": "ti@dev.local",
@@ -30,7 +33,7 @@ DEV_ACCOUNTS = (
     {
         "username": "empleado",
         "password": "Dev-Empleado-1234",
-        "flags": {},
+        "roles": {"Empleado"},
         "employee": {
             "employee_number": "E-0002",
             "email": "empleado@dev.local",
@@ -40,6 +43,40 @@ DEV_ACCOUNTS = (
             "phone": "8100000002",
             "birth_date": datetime.date(1994, 9, 2),
             "hire_date": datetime.date(2022, 5, 16),
+        },
+        "department": "Recursos Humanos",
+        "branch": "Monterrey",
+    },
+    {
+        "username": "rh",
+        "password": "Dev-Rh-1234",
+        "roles": {"Empleado", "RH"},
+        "employee": {
+            "employee_number": "E-0003",
+            "email": "rh@dev.local",
+            "first_name": "Rosa",
+            "last_name": "Hinojosa",
+            "position": "Especialista de recursos humanos",
+            "phone": "8100000003",
+            "birth_date": datetime.date(1990, 6, 21),
+            "hire_date": datetime.date(2020, 2, 3),
+        },
+        "department": "Recursos Humanos",
+        "branch": "Matriz",
+    },
+    {
+        "username": "jefe",
+        "password": "Dev-Jefe-1234",
+        "roles": {"Empleado", "Jefe"},
+        "employee": {
+            "employee_number": "E-0004",
+            "email": "jefe@dev.local",
+            "first_name": "Javier",
+            "last_name": "Fuentes",
+            "position": "Gerente de recursos humanos",
+            "phone": "8100000004",
+            "birth_date": datetime.date(1982, 11, 9),
+            "hire_date": datetime.date(2017, 8, 14),
         },
         "department": "Recursos Humanos",
         "branch": "Monterrey",
@@ -95,12 +132,12 @@ class Command(BaseCommand):
         return existing or Employee.objects.create(**data, **relations)
 
     def _account(self, account, employee):
-        """Crea la cuenta si falta, la vincula si ambos están libres y devuelve su renglón."""
+        """Crea la cuenta si falta, la vincula, le da los roles que falten y devuelve su renglón."""
         username, password = account["username"], account["password"]
         user = User.objects.filter(username=username).first()
         state = "ya existía"
         if user is None:
-            user = User.objects.create_user(username, password, **account["flags"])
+            user = User.objects.create_user(username, password)
             state = "creada"
         linked = Employee.objects.filter(user=user).first()
         if linked is None and employee.user_id is None:
@@ -111,4 +148,13 @@ class Command(BaseCommand):
             detail = f"sin vincular: {employee.employee_number} ya tiene otro usuario"
         else:
             detail = f"{linked.employee_number}  {linked.email}"
-        return f"{username}  {password}  ({state})  {detail}"
+        roles = ", ".join(self._add_roles(user, account["roles"]))
+        return f"{username}  {password}  ({state})  {detail}  roles: {roles}"
+
+    def _add_roles(self, user, names):
+        """Agrega los roles que falten sin quitar ninguno; devuelve los nombres de todos."""
+        current = set(roles_of(user))
+        wanted = current | set(Role.objects.filter(name__in=names))
+        if wanted != current:
+            set_user_roles(user, wanted)
+        return sorted(role.name for role in wanted)

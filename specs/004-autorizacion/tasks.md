@@ -195,7 +195,7 @@ Los escenarios 5, 7 y 8 (roles y estado de un usuario) se prueban en T415: el ca
 
 **Independent Test**: `seed_dev` dos veces deja las cuatro cuentas con sus roles, sin duplicados.
 
-- [ ] T426 [P] [US8] Tests RED en `apps/accounts/tests/test_commands.py` y `apps/accounts/management/commands/seed_dev.py`: agrega `rh` (E-0003) y `jefe` (E-0004), los dos en el departamento de `empleado`, y da a cada cuenta los roles que le falten sin quitar ninguno; cubrir base vacía, base con los datos de la 003, segunda ejecución y negativa con el modo de desarrollo apagado (FR-031, SC-010, research R12)
+- [X] T426 [P] [US8] Tests RED en `apps/accounts/tests/test_commands.py` y `apps/accounts/management/commands/seed_dev.py`: agrega `rh` (E-0003) y `jefe` (E-0004), los dos en el departamento de `empleado`, y da a cada cuenta los roles que le falten sin quitar ninguno; cubrir base vacía, base con los datos de la 003, segunda ejecución y negativa con el modo de desarrollo apagado (FR-031, SC-010, research R12)
 
 **Checkpoint**: `ti`, `rh`, `jefe` y `empleado` listos para probar.
 
