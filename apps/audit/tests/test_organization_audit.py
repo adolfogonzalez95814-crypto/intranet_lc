@@ -224,7 +224,7 @@ def test_user_create_and_resave(ti_client, ti, linked):
 
     events = post_ok(ti_client, add_url(User), payload)
     user = User.objects.get(username="lperez")
-    values = {"username": "lperez", "employee": ref(luis)}
+    values = {"username": "lperez", "employee": ref(luis), "roles": ["Empleado"]}
     assert_one_event(events, ti, "users.create", "user", user, {"values": values})
 
     assert post_ok(ti_client, change_url(user), user_data(user)) == []

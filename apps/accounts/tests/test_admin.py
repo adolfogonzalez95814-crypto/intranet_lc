@@ -113,6 +113,7 @@ from django.contrib.auth import SESSION_KEY  # noqa: E402
 from django.test import Client  # noqa: E402
 
 from apps.audit.models import AuditLog  # noqa: E402
+from apps.authz.models import Role  # noqa: E402
 from apps.employees.models import Employee  # noqa: E402
 
 
@@ -214,9 +215,31 @@ def test_add_with_employee_links_it_and_enters_with_username_or_email(ti_client,
     assert ana.user == user
     [event] = AuditLog.objects.filter(action="users.create")
     assert event.data["values"]["employee"] == {"id": ana.pk, "label": str(ana)}
+    assert event.data["values"]["roles"] == ["Empleado"]
     assert password not in str(event.data)
     for typed in ("alopez", "ALopez", "ana.lopez@lopezcastro.com", " Ana.Lopez@LopezCastro.com "):
         assert can_enter(client, typed, password), typed
+
+
+def test_add_gives_the_base_role_without_choosing_it(ti_client):
+    """US3-1: `lperez` nace con Empleado sin que TI lo elija."""
+    _add(ti_client, username="lperez")
+
+    user = User.objects.get(username="lperez")
+    assert list(user.user_roles.values_list("role__name", flat=True)) == ["Empleado"]
+
+
+def test_add_creates_nothing_if_the_base_role_cannot_be_assigned(ti_client, ana):
+    """US3-7."""
+    Role.objects.filter(system_key=Role.BASE).update(system_key=None)
+
+    with pytest.raises(Role.DoesNotExist):
+        _add(ti_client, username="lperez", employee=ana.pk)
+
+    ana.refresh_from_db()
+    assert not User.objects.filter(username="lperez").exists()
+    assert ana.user is None
+    assert not AuditLog.objects.exists()
 
 
 def test_add_without_employee_is_still_valid(ti_client):

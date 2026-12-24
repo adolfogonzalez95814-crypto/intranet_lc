@@ -3,6 +3,7 @@ from django.contrib.auth import SESSION_KEY, get_user_model
 from django.core.management import call_command
 from django.urls import reverse
 
+from apps.authz.models import Role
 from apps.employees.models import Employee
 from apps.org.models import Branch, Department
 
@@ -19,6 +20,47 @@ def test_createsuperuser_asks_only_username_and_password():
     user = get_user_model().objects.get()
     assert user.username == "ana.lopez"
     assert user.is_staff and user.is_superuser
+
+
+# --- T412: createsuperuser con roles (004 US3-6, FR-019) ---
+
+
+class _Terminal:
+    def isatty(self):
+        return True
+
+
+@pytest.mark.parametrize("interactive", [False, True], ids=["noinput", "interactivo"])
+def test_createsuperuser_gives_base_and_it_roles_and_enters_the_console(
+    client, monkeypatch, interactive
+):
+    password = "Clave-Segura-123"
+    monkeypatch.setenv("DJANGO_SUPERUSER_PASSWORD", password)
+    monkeypatch.setattr("getpass.getpass", lambda *args, **kwargs: password)
+    call_command(
+        "createsuperuser",
+        interactive=interactive,
+        username="ana",
+        stdin=_Terminal(),
+        verbosity=0,
+    )
+    user = get_user_model().objects.get()
+    assert set(user.user_roles.values_list("role__system_key", flat=True)) == {
+        Role.BASE,
+        Role.IT,
+    }
+    assert client.login(username="ana", password=password)
+    assert client.get("/admin/").status_code == 200
+
+
+def test_createsuperuser_creates_nothing_if_the_roles_cannot_be_assigned():
+    """La cuenta y sus roles se guardan juntos: sin rol TI no queda una cuenta a medias."""
+    Role.objects.filter(system_key=Role.IT).update(system_key=None)
+
+    with pytest.raises(Role.DoesNotExist):
+        call_command("createsuperuser", interactive=False, username="ana", verbosity=0)
+
+    assert not get_user_model().objects.exists()
 
 
 # --- T211: seed_dev (FR-024, FR-025) ---

@@ -2,7 +2,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
 
 
 class UserManager(BaseUserManager):
@@ -18,9 +18,18 @@ class UserManager(BaseUserManager):
         return user
 
     def create_superuser(self, username, password=None, **extra):
-        extra.setdefault("is_staff", True)
-        extra.setdefault("is_superuser", True)
-        return self.create_user(username, password, **extra)
+        """Cuenta con los roles Empleado y TI, o ninguna (004 FR-019).
+
+        Las marcas de consola las deriva `set_user_roles` del rol TI.
+        """
+        # Se importan aquí para no crear un ciclo al cargar las apps.
+        from apps.authz.models import Role
+        from apps.authz.services import set_user_roles
+
+        with transaction.atomic():
+            user = self.create_user(username, password, **extra)
+            set_user_roles(user, [Role.objects.get(system_key=Role.IT)])
+        return user
 
     def get_by_natural_key(self, username):
         return self.get(username=(username or "").strip().lower())

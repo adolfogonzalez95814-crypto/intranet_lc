@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 
 from apps.accounts import services
 from apps.audit.models import AuditLog
+from apps.authz.models import Role
 from apps.employees.models import Employee
 from apps.employees.selectors import linkable_employees
 
@@ -91,7 +92,37 @@ def test_create_user_links_the_employee_and_logs_one_event(actor, luis):
     assert not user.is_staff and not user.is_superuser
     [event] = events("users.create")
     assert (event.entity, event.entity_id, event.result) == ("user", str(user.pk), "ALLOW")
-    assert event.data == {"values": {"username": "lperez", "employee": label(luis)}}
+    values = {"username": "lperez", "employee": label(luis), "roles": ["Empleado"]}
+    assert event.data == {"values": values}
+
+
+def role_keys(user):
+    return list(user.user_roles.values_list("role__system_key", flat=True))
+
+
+def test_create_user_gives_only_the_base_role_even_if_flags_come_set(actor):
+    """US3-1 / FR-017: el rol no se elige y el alta nunca abre la consola."""
+    user = User(username="lperez", is_staff=True, is_superuser=True)
+
+    services.create_user(actor, user, None)
+
+    assert role_keys(user) == [Role.BASE]
+    assert not user.is_staff and not user.is_superuser
+    user.refresh_from_db()
+    assert not user.is_staff and not user.is_superuser
+
+
+def test_if_the_base_role_cannot_be_assigned_nothing_is_saved(actor, luis):
+    """US3-7 / FR-017: la cuenta y su rol se guardan juntos o no se guarda ninguno."""
+    Role.objects.filter(system_key=Role.BASE).update(system_key=None)
+
+    with pytest.raises(Role.DoesNotExist):
+        services.create_user(actor, User(username="lperez"), luis)
+
+    luis.refresh_from_db()
+    assert not User.objects.filter(username="lperez").exists()
+    assert luis.user is None
+    assert not AuditLog.objects.exists()
 
 
 def test_create_user_without_employee_logs_employee_as_null(actor):
@@ -100,7 +131,9 @@ def test_create_user_without_employee_logs_employee_as_null(actor):
     services.create_user(actor, user, None)
 
     [event] = events("users.create")
-    assert event.data == {"values": {"username": "soporte", "employee": None}}
+    assert event.data == {
+        "values": {"username": "soporte", "employee": None, "roles": ["Empleado"]}
+    }
 
 
 def test_initial_password_is_not_in_the_audit(actor, luis):

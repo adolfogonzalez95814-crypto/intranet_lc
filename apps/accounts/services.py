@@ -3,6 +3,7 @@ from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
 
 from apps.audit.services import log_event
+from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 
 from .models import User
@@ -30,19 +31,23 @@ def _move_link(user, old, new):
 
 @sensitive_variables("password")
 def create_user(actor, user, employee=None):
-    """Da de alta `user` sin privilegios, con contraseña generada y vinculado a `employee`.
+    """Da de alta `user` con el rol base, contraseña generada y vinculado a `employee`.
 
     Devuelve la contraseña inicial para mostrarla una sola vez; no se guarda ni se audita.
-    El alta y su auditoría se guardan juntas o ninguna (FR-019, FR-031, FR-032).
+    La cuenta, su rol y su auditoría se guardan juntos o ninguno (FR-019, FR-031, FR-032;
+    004 FR-017, FR-030).
     """
     password = generate_password()
     with transaction.atomic():
         user.set_password(password)
-        user.is_staff = False
-        user.is_superuser = False
         user.save()
+        set_user_roles(user, [])  # añade el base y quita cualquier marca de consola
         _move_link(user, None, employee)
-        values = {"username": user.username, "employee": _employee_value(employee)}
+        values = {
+            "username": user.username,
+            "employee": _employee_value(employee),
+            "roles": sorted(user.user_roles.values_list("role__name", flat=True)),
+        }
         log_event(actor, "users.create", "user", user.pk, "ALLOW", {"values": values})
     return password
 
