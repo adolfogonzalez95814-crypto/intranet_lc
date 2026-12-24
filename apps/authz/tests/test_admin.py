@@ -389,3 +389,73 @@ def test_console_shows_spanish_names(ti_client):
     assert "Agregar rol" in ti_client.get(ADD).content.decode()
     html = ti_client.get(change_url(get_role("Jefe"))).content.decode()
     assert "Permisos del rol" in html
+
+
+# --- T424: permisos de solo consulta (FR-024) ---
+
+PERMISSION_LIST = "/admin/authz/permission/"
+
+
+def catalog():
+    return list(Permission.objects.values_list("pk", "code", "description"))
+
+
+def test_the_six_permissions_are_listed_with_their_description(ti_client):
+    response = ti_client.get(PERMISSION_LIST)
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert response.context["cl"].result_count == len(PERMISSIONS) == 6
+    for code, perm in PERMISSIONS.items():
+        assert code in html
+        assert perm.description in html
+    assert 'name="_selected_action"' not in html
+    assert f"{PERMISSION_LIST}add/" not in html
+
+
+def test_console_shows_the_permissions_in_spanish(ti_client):
+    assert ">Permisos</a>" in ti_client.get("/admin/").content.decode()
+    target = Permission.objects.get(code="users.view")
+    response = ti_client.get(f"{PERMISSION_LIST}{target.pk}/change/")
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert PERMISSIONS["users.view"].description in html
+    assert 'name="code"' not in html
+    assert 'name="_save"' not in html
+
+
+@pytest.mark.parametrize(
+    ("path", "data"),
+    [
+        ("add/", {"code": "tickets.view", "description": "Ver tickets"}),
+        ("{pk}/change/", {"code": "users.view", "description": "Otra"}),
+        ("{pk}/delete/", {"post": "yes"}),
+    ],
+    ids=["add", "change", "delete"],
+)
+def test_permissions_cannot_be_written(ti_client, path, data):
+    url = PERMISSION_LIST + path.format(pk=permission_id("users.view"))
+    before = catalog()
+
+    if "change" not in path:
+        assert ti_client.get(url).status_code == 403
+    assert ti_client.post(url, data).status_code == 403
+
+    assert catalog() == before
+    assert not LogEntry.objects.exists()
+
+
+def test_permissions_have_no_bulk_actions(ti_client):
+    before = catalog()
+
+    ti_client.post(
+        PERMISSION_LIST,
+        {
+            "action": "delete_selected",
+            "_selected_action": [permission_id("users.view")],
+            "post": "yes",
+        },
+    )
+
+    assert catalog() == before

@@ -4,7 +4,7 @@ from django.http import HttpResponseRedirect
 
 from . import services
 from .forms import RoleForm, RolePermissionFormSet
-from .models import Role, RolePermission
+from .models import Permission, Role, RolePermission
 
 
 def _is_it(role):
@@ -90,3 +90,20 @@ class RoleAdmin(admin.ModelAdmin):
 
     def delete_model(self, request, obj):
         services.delete_role(request.user, obj)
+
+
+@admin.register(Permission)
+class PermissionAdmin(admin.ModelAdmin):
+    """Copia del catálogo en código: solo se consulta (FR-024)."""
+
+    list_display = ("code", "description")
+    search_fields = ("code", "description")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

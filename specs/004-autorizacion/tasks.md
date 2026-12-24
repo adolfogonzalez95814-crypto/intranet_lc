@@ -182,7 +182,7 @@ Los escenarios 5, 7 y 8 (roles y estado de un usuario) se prueban en T415: el ca
 **Independent Test**: crear "Auditor" con `employees.view` para todos, asignarlo y comprobar que ve a todos; un alcance no válido y borrar un rol en uso se rechazan.
 
 - [X] T423 [US7] Tests RED en `apps/authz/tests/test_admin.py` (escenarios 1 a 6 de la US7 por la consola, nombre repetido con otras mayúsculas o espacios, sin acción de borrado en lote, un rol con todos los permisos no abre `/admin` y el historial de la consola conserva cada edición) y `RoleAdmin` con inline de `RolePermission` en `apps/authz/admin.py`: `save_related` reúne `{permiso: alcance}` y llama a `save_role`; el borrado llama a `delete_role`; TI de solo lectura; en Empleado solo se editan sus permisos (FR-002, FR-023, research R8)
-- [ ] T424 [US7] Tests RED en `apps/authz/tests/test_admin.py` y `PermissionAdmin` de solo consulta en `apps/authz/admin.py`: se listan los seis permisos con su descripción; agregar, editar y borrar se rechazan también por dirección directa (FR-024)
+- [X] T424 [US7] Tests RED en `apps/authz/tests/test_admin.py` y `PermissionAdmin` de solo consulta en `apps/authz/admin.py`: se listan los seis permisos con su descripción; agregar, editar y borrar se rechazan también por dirección directa (FR-024)
 - [ ] T425 [US7] Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T419 y T421 a T424 contra FR-023 a FR-025 y FR-028 a FR-030 de `specs/004-autorizacion/spec.md`; correcciones en su propio commit y resultado anotado bajo esta tarea
 
 **Checkpoint**: todo `apps/authz` con revisión independiente (constitución, art. IV).
