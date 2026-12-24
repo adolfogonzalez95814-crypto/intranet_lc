@@ -154,7 +154,9 @@ vistas de prueba de `tests/urls_authz.py`.
 **Independent Test**: con `ti` y con `empleado`, cada barra muestra su rol y solo "Home"; con un módulo de prueba, su entrada aparece y desaparece en el siguiente clic al dar y quitar el permiso.
 
 - [X] T419 [US5] Tests RED en `apps/authz/tests/test_loader.py` (etiqueta: solo Empleado, varios roles en orden alfabético con " · ", ninguno → "Sin rol", sin consultas de más), `apps/core/tests/test_layout_auth.py` y `apps/core/tests/test_views.py` (rol real, solo "Home" también para TI, `aria-current` solo en el inicio, módulo de prueba con y sin permiso desde `tests/urls_authz.py`); `role_label` en `apps/authz/loader.py` y `templates/partials/_sidebar.html` sin "Rol del usuario" ni "Empleados/Usuarios" (FR-025 a FR-027, FR-032, research R11)
-- [ ] T420 [US5] Verificación visual con `ui-verifier` contra la referencia de la spec (criterios visuales 1 a 7), con cuentas `ti`, `empleado` y una con varios roles (se asignan en la consola si T426 no está hecha); si el rol largo se corta o ensancha la barra, corregir en `static/css/app.css` solo con tokens. Capturas en `specs/004-autorizacion/capturas/`; en `design/mockups/README.md` (sección 001) cambiar la nota de "marcadores fijos" y anotar como intencional que "Ítem normal" no existe hasta la 005
+- [X] T420 [US5] Verificación visual con `ui-verifier` contra la referencia de la spec (criterios visuales 1 a 7), con cuentas `ti`, `empleado` y una con varios roles (se asignan en la consola si T426 no está hecha); si el rol largo se corta o ensancha la barra, corregir en `static/css/app.css` solo con tokens. Capturas en `specs/004-autorizacion/capturas/`; en `design/mockups/README.md` (sección 001) cambiar la nota de "marcadores fijos" y anotar como intencional que "Ítem normal" no existe hasta la 005
+  - **Resultado (2026-12-24)**: criterios 1 a 7 cumplidos; 44 comparaciones dentro de ±2 px, sin cambios en
+    `app.css`. Un rol largo ocupa dos líneas centradas y la barra sigue en 256 px.
 
 **Checkpoint**: criterios visuales 1 a 7 sin diferencias abiertas.
 

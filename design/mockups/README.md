@@ -8,7 +8,7 @@ Cada pantalla con boceto tiene aquí su **mapa de elementos** (selector en el bo
 
 ## 001-fundacion / layout base
 
-Referencia: barra superior y barra lateral de `005-empleados/empleados.html`. El contenido central muestra solo una tarjeta de bienvenida (no se compara con el boceto); nombre, rol y módulos ("Home" y "Empleados/Usuarios") son marcadores fijos hasta las specs 002 y 004.
+Referencia: barra superior y barra lateral de `005-empleados/empleados.html`. El contenido central muestra solo una tarjeta de bienvenida (no se compara con el boceto); el nombre es el de la persona (desde la 002) y el rol y los módulos son los reales (desde la 004): solo aparecen los módulos con pantalla.
 
 **Mapa de elementos**
 
@@ -33,6 +33,8 @@ Referencia: barra superior y barra lateral de `005-empleados/empleados.html`. El
 - Textos de ejemplo ("Nombre de la Empresa", "Nombre del módulo") no se comparan.
 - Medido en la 001 (1920×1080, Edge + CDP): posiciones y tamaños dentro de ±2 px, salvo el ancho de los textos de ejemplo. Diferencias intencionales de color y tipografía: el boceto usa la paleta de Tailwind y la intranet usa `tokens.css` (texto, fondo del contenido, rojo de "Cerrar sesión", color del rol); el cuerpo es de 14 px (criterio 6) y el del boceto de 16 px; la parada intermedia del degradado de la barra lateral usa `--color-secondary`; el logo es la imagen provisional `static/img/logo.svg`; el rol usa 12 px (etiqueta de `tokens.md`) y no 11 px.
 - "Cerrar sesión" deshabilitado se atenúa (opacidad), porque aún no tiene destino (spec 002).
+- "Ítem normal" no existe hasta la 005: en la 004 el menú solo tiene "Home" (medido en `specs/004-autorizacion/capturas/`). En "Cambiar contraseña" ningún módulo aparece activo.
+- Con varios roles, el texto bajo el nombre puede ocupar más de una línea centrada; el bloque de usuario crece y el menú baja lo mismo (spec 004).
 
 ## 002-autenticacion / `login`
 
