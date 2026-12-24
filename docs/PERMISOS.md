@@ -258,140 +258,47 @@ Un contenido sin filas en `content_audiences` **no lo ve nadie** (denegar por de
 
 ## 9. Implementación en código
 
-> Referencia para la spec 004. Al cerrarla, cada bloque de código de esta sección se reemplaza por la ruta del archivo real; el algoritmo (§5) y las reglas (§6) se quedan.
+Implementado en la spec 004; la fuente es el código. El algoritmo (§5) y las reglas (§6) se deciden aquí.
 
 ### 9.1 Estructura
 
-```
-apps/authz/
-  permissions.py      # catálogo (sección 3): códigos + alcances válidos, ordenados de menor a mayor
-  resources.py        # campo dueño y campo departamento por recurso (sección 4)
-  rules.py            # reglas de bloqueo y concesión (sección 6)
-  authorize.py        # algoritmo (sección 5). ÚNICA función de decisión
-  scope_filter.py     # traduce alcance → Q() del ORM (listados)
-  loader.py           # calcula permisos efectivos del usuario
-  middleware.py       # request.user.perms, department_id, employee_id
-  decorators.py       # @require_perm para vistas
-  templatetags/authz.py   # {% if_can %}
-  models.py           # Permission, Role, RolePermission, UserRole
-  admin.py            # RoleAdmin con inline RolePermission
-  management/commands/sync_permissions.py   # llena permissions y el rol TI desde el catálogo
-  tests/test_decision_table.py
-```
+Todo vive en [`apps/authz/`](../apps/authz):
+
+| Archivo | Qué contiene |
+|---|---|
+| [`permissions.py`](../apps/authz/permissions.py) | Catálogo (§3): códigos, descripciones y alcances válidos, y el orden de los alcances |
+| [`resources.py`](../apps/authz/resources.py) | Campo dueño y campo departamento de cada recurso (§4) |
+| [`rules.py`](../apps/authz/rules.py) | Reglas de bloqueo y de concesión (§6) |
+| [`authorize.py`](../apps/authz/authorize.py) | `authorize()`, la **única** función de decisión (§5); `require()` y `AccessDenied` para negar |
+| [`scope_filter.py`](../apps/authz/scope_filter.py) | La misma decisión convertida en un `Q()` para los listados |
+| [`loader.py`](../apps/authz/loader.py), [`middleware.py`](../apps/authz/middleware.py) | Permisos efectivos en cada petición y registro de las escrituras denegadas |
+| [`decorators.py`](../apps/authz/decorators.py) | `@require_perm` para las vistas |
+| [`templatetags/authz.py`](../apps/authz/templatetags/authz.py) | `{% if_can %}` |
+| [`models.py`](../apps/authz/models.py), [`selectors.py`](../apps/authz/selectors.py), [`services.py`](../apps/authz/services.py), [`admin.py`](../apps/authz/admin.py) | Tablas (§2), lecturas, escrituras y consola |
+| [`sync_permissions`](../apps/authz/management/commands/sync_permissions.py) | Iguala los permisos de la BD al catálogo y da al rol `TI` todos |
 
 ### 9.2 Catálogo
 
-```python
-# apps/authz/permissions.py
-from typing import Literal
-
-Scope = Literal["own", "department", "all"]
-SCOPE_RANK: dict[str, int] = {"own": 1, "department": 2, "all": 3}
-
-PERMISSIONS: dict[str, tuple[Scope, ...]] = {
-    "tickets.view": ("own", "department", "all"),
-    "tickets.assign": ("department", "all"),
-    # ...
-}
-```
+`PERMISSIONS` asocia cada código con su descripción y sus alcances válidos. Un código que no está ahí no existe: `authorize()` lo niega y deja un error en el registro técnico, y `@require_perm` falla al arrancar.
 
 ### 9.3 Permisos efectivos (sin caché)
 
-Se calculan **en cada petición** con una consulta. Un cambio de rol se refleja en el siguiente clic.
-
-```python
-# apps/authz/loader.py
-def load_permissions(user) -> dict[str, str]:
-    rows = RolePermission.objects.filter(role__user_roles__user=user).values_list(
-        "permission__code", "scope"
-    )
-    result = {}
-    for code, scope in rows:
-        if code not in result or SCOPE_RANK[scope] > SCOPE_RANK[result[code]]:
-            result[code] = scope
-    return result
-
-
-# apps/authz/middleware.py
-class PermissionsMiddleware:
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        u = request.user
-        if u.is_authenticated:
-            u.perms = load_permissions(u)
-            emp = (
-                Employee.objects.filter(user_id=u.id)
-                .values("id", "department_id", "manager_id")
-                .first()
-            )
-            u.employee_id = emp["id"] if emp else None
-            u.department_id = emp["department_id"] if emp else None
-        return self.get_response(request)
-```
+`load_access(user)` los calcula **en cada petición** con dos consultas (roles y empleado) y deja en `request.user`: `perms`, `role_label`, `employee_id` y `department_id`. El middleware la llama en las vistas privadas; en las públicas no consulta nada. Un cambio de rol se refleja en el siguiente clic.
 
 ### 9.4 Decisión
 
-```python
-# apps/authz/authorize.py
-def authorize(user, perm: str, resource=None) -> bool:
-    if user is None or not user.is_active:  # 1
-        return False
-    if perm not in PERMISSIONS:  # 2
-        logger.error("Permiso fuera del catálogo: %s", perm)
-        return False
-    if any(rule(user, perm, resource) for rule in BLOCK_RULES):  # 3
-        return False
-    if any(rule(user, perm, resource) for rule in GRANT_RULES):  # 4
-        return True
-    scope = user.perms.get(perm)  # 5
-    if scope is None:  # 6
-        return False
-    if resource is None:  # 7
-        return True
-    if scope == "all":  # 8
-        return True
-    owner_id, department_id = describe(resource)  # sección 4
-    if (
-        scope == "department"
-        and user.department_id is not None
-        and department_id == user.department_id
-    ):  # 9
-        return True
-    if owner_id == user.id:  # 10
-        return True
-    return False  # 11
-```
+`authorize(user, perm, resource=None)` sigue los 11 pasos de §5, numerados en el código. Cada regla de §6 es un objeto con dos caras obligatorias, una para decidir sobre un registro (`matches`) y otra para filtrar un listado (`query`), para que ambas no puedan contestar distinto.
+
+Al escribir una regla nueva:
+- `query` nunca devuelve un `Q()` vacío: en un listado no bloquea ni concede nada.
+- `query` no cruza una relación a muchos: duplicaría filas.
 
 ### 9.5 Uso en vistas, servicios y listados
 
-```python
-# apps/tickets/views.py — verificación general
-@require_perm("tickets.assign")
-def assign_ticket(request, pk):
-    form = AssignForm(request.POST)
-    ...
-    services.assign_ticket(actor=request.user, ticket_id=pk, **form.cleaned_data)
-
-
-# apps/tickets/services.py — verificación específica
-def assign_ticket(actor, ticket_id, assignee):
-    ticket = Ticket.objects.get(pk=ticket_id)
-    if not authorize(actor, "tickets.assign", ticket):
-        raise PermissionDenied
-    with transaction.atomic():
-        ...
-        log_event(actor, "tickets.assign", ticket)
-
-
-# apps/tickets/selectors.py — listado: el alcance se convierte en WHERE
-def list_tickets(user):
-    return Ticket.objects.filter(scope_filter(user, "tickets.view", "ticket")).select_related(
-        "requester", "department"
-    )
-```
-
+- **Vista:** `@require_perm("tickets.assign")` comprueba el permiso en general, sin registro. Un permiso que alguien solo tiene por una regla de concesión (§6.2) no pasa este control: esas vistas comprueban el registro con `require()`.
+- **Servicio:** `require(actor, "tickets.assign", ticket)` comprueba el registro concreto, dentro de la transacción si la operación ya escribió algo.
+- **Listado:** `Ticket.objects.filter(scope_filter(user, "tickets.view", "ticket"))` en `selectors.py`.
+- En la intranet se niega **siempre** con `require()` o `@require_perm`, nunca con `PermissionDenied` a secas: es lo que permite registrar la denegación (§10).
 - Las vistas **nunca** usan `Model.objects` directamente: lecturas en `selectors`, escrituras en `services`.
 - Nunca se traen todos los registros para filtrarlos en memoria.
 
@@ -399,9 +306,10 @@ def list_tickets(user):
 
 ### 9.6 Plantillas
 
-- No hay endpoint `GET /me/permissions`: las plantillas usan `request.user.perms`, que ya calcula el middleware.
-- `{% if_can "perm" %}` solo oculta o muestra menús y botones; la protección real está en el backend.
-- El menú de módulos especializados se arma a partir de los `module.*.access` presentes.
+- No hay endpoint `GET /me/permissions`: `{% if_can "permiso" [registro] %}…{% else %}…{% endif_can %}` llama a `authorize()` con la persona de la petición.
+- Solo oculta o muestra menús y botones; la protección real está en el backend.
+- Si se pide un registro y no llega, oculta el contenido.
+- Cada módulo agrega su entrada al menú en [`_sidebar.html`](../templates/partials/_sidebar.html), dentro de `{% if_can %}` y solo cuando su pantalla ya existe.
 
 ### 9.7 Caché
 
@@ -465,7 +373,7 @@ Dar de baja un departamento: no se borra. Primero RH reasigna sus empleados y se
 - [ ] Actualizar la tabla de la sección 3 de esta guía.
 - [ ] Si es un recurso nuevo, declarar su campo dueño y su campo departamento (`resources.py` y sección 4).
 - [ ] Ejecutar `sync_permissions` (el rol TI lo recibe automáticamente), asignarlo a los demás roles que correspondan y actualizar la matriz de la sección 7.
-- [ ] Proteger las vistas con `@require_perm` y, si hay un registro concreto, con `authorize` en el `service`.
+- [ ] Proteger las vistas con `@require_perm` y, si hay un registro concreto, con `require()` en el `service`.
 - [ ] Hacer que los listados (`selectors`) usen `scope_filter`.
 - [ ] Agregar los casos a la tabla de tests (sección 12).
 - [ ] Para un módulo de departamento: crear `module.<nombre>.access` y asignarlo al rol del área.
