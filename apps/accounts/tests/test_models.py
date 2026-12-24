@@ -75,3 +75,11 @@ def test_model_shape():
     names = [f.name for f in User._meta.get_fields()]
     assert "email" not in names
     assert "legacy_email" in names
+
+
+@pytest.mark.parametrize("flag", ["is_staff", "is_superuser"])
+def test_create_superuser_refuses_to_run_without_a_console_flag(flag):
+    """El rol TI trae las dos marcas: pedir una cuenta sin alguna es un error, no se ignora."""
+    with pytest.raises(ValueError, match=flag):
+        User.objects.create_superuser("ana", "Clave-Segura-123", **{flag: False})
+    assert not User.objects.exists()

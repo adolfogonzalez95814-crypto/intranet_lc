@@ -1,6 +1,7 @@
 """`set_user_roles`: única escritura de `UserRole` y de las marcas de consola (FR-017, FR-022)."""
 
 import pytest
+from django.utils.functional import SimpleLazyObject
 
 from apps.accounts.models import User
 from apps.authz import services
@@ -107,3 +108,8 @@ def test_system_roles_are_recognized_even_if_their_name_changes(user):
     Role.objects.filter(system_key=Role.IT).update(name="Sistemas")
     services.set_user_roles(user, [role("Sistemas")])
     assert state(user) == (["Personal", "Sistemas"], True, True)
+
+
+def test_accepts_the_lazy_user_of_a_request(user):
+    services.set_user_roles(SimpleLazyObject(lambda: user), [role("TI")])
+    assert state(user) == (["Empleado", "TI"], True, True)

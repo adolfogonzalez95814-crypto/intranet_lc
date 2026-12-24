@@ -22,6 +22,10 @@ class UserManager(BaseUserManager):
 
         Las marcas de consola las deriva `set_user_roles` del rol TI.
         """
+        for flag in ("is_staff", "is_superuser"):
+            if extra.get(flag) is False:
+                raise ValueError(f"Una cuenta de TI siempre lleva {flag}=True.")
+
         # Se importan aquí para no crear un ciclo al cargar las apps.
         from apps.authz.models import Role
         from apps.authz.services import set_user_roles

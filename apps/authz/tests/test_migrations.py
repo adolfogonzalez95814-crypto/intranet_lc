@@ -107,6 +107,12 @@ def _roles(apps):
     return {username: sorted(keys) for username, keys in result.items()}
 
 
+def _assign(apps, username, **role):
+    user = apps.get_model("accounts", "User").objects.get(username=username)
+    role = apps.get_model("authz", "Role").objects.get(**role)
+    apps.get_model("authz", "UserRole").objects.create(user=user, role=role)
+
+
 def test_forward_backward_and_forward_again(before, capsys):
     _populate(before)
     kept = _kept(before)
@@ -117,7 +123,8 @@ def test_forward_backward_and_forward_again(before, capsys):
 
     after = _migrate(AFTER)
 
-    assert capsys.readouterr().out.splitlines() == [f"{NO_CONSOLE} ana, baja, luis"]
+    # Empieza en línea nueva: `migrate` deja abierta la suya ("Applying …").
+    assert capsys.readouterr().out == f"\n{NO_CONSOLE} ana, baja, luis\n"
     assert _roles(after) == expected_roles
     assert _flags(after) == expected_flags
     assert _kept(after) == kept
@@ -147,9 +154,10 @@ def test_warns_when_no_account_qualifies_for_it(before, capsys):
 
     after = _migrate(AFTER)
 
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == f"{NO_CONSOLE} baja, luis"
-    assert len(lines) == 2 and "createsuperuser" in lines[1]
+    assert capsys.readouterr().out == (
+        f"\n{NO_CONSOLE} baja, luis\n"
+        "Ninguna cuenta recibió el rol TI: cree una con createsuperuser.\n"
+    )
     assert _roles(after) == {"baja": ["base"], "luis": ["base"]}
 
 
@@ -174,3 +182,41 @@ def test_keeps_roles_already_assigned_and_covers_many_accounts(before):
     assignments = after.get_model("authz", "UserRole").objects
     assert assignments.count() == 1500
     assert assignments.filter(role__system_key="base").values("user").distinct().count() == 1500
+
+
+@pytest.mark.parametrize("flags", [(True, False, False), (True, True, False), (False, True, True)])
+def test_it_role_given_before_is_removed_if_the_account_does_not_qualify(before, flags):
+    """TI es solo para las activas con las dos marcas, también si alguien lo asignó antes."""
+    _create(before, "ana", *flags)
+    _assign(before, "ana", system_key="it")
+
+    after = _migrate(AFTER)
+
+    assert _roles(after) == {"ana": ["base"]}
+    assert _flags(after) == {"ana": (False, False)}
+
+
+def test_a_missing_role_changes_nothing_and_the_migration_can_run_again(before):
+    _populate(before)
+    flags = _flags(before)
+    _assign(before, "eva", name="RH")
+    roles = before.get_model("authz", "Role").objects
+    roles.filter(system_key="it").update(system_key=None, name="Sistemas")
+
+    with pytest.raises(Exception, match="Role matching query does not exist"):
+        _migrate(AFTER)
+
+    assert _flags(before) == flags
+    assert before.get_model("authz", "UserRole").objects.count() == 1
+
+    # El rol se reconoce por su clave aunque tenga otro nombre, y RH se conserva.
+    roles.filter(name="Sistemas").update(system_key="it")
+    after = _migrate(AFTER)
+
+    assigned = set(
+        after.get_model("authz", "UserRole").objects.values_list("user__username", "role__name")
+    )
+    assert assigned == {(name, "Empleado") for name in ACCOUNTS} | {
+        ("ti", "Sistemas"),
+        ("eva", "RH"),
+    }

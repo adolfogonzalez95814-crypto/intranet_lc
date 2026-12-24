@@ -4,8 +4,8 @@ Todas reciben el rol base. El rol TI es la llave de la consola: solo lo reciben 
 marcadas como personal y como superusuario, y las demás con alguna marca la pierden. No registra
 auditoría, porque no la ejecuta una persona.
 
-La reversa borra las asignaciones, pero no devuelve las marcas retiradas: no se guardan en ningún
-sitio y para recuperarlas está el respaldo previo.
+La reversa borra todas las asignaciones, también las que TI haya hecho después, y no devuelve las
+marcas retiradas: no se guardan en ningún sitio y para recuperarlas está el respaldo previo.
 """
 
 from django.db import migrations
@@ -28,15 +28,21 @@ def assign(apps, schema_editor):
     qualifies = Q(is_active=True, is_staff=True, is_superuser=True)
     it_users = User.objects.filter(qualifies)
     give("base", User.objects.all())
+    # También se retira a quien lo tuviera de antes sin cumplir: el rol y las marcas van juntos.
+    UserRole.objects.filter(role__system_key="it").exclude(user__in=it_users).delete()
     give("it", it_users)
 
     losing = User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).exclude(qualifies)
     usernames = sorted(losing.values_list("username", flat=True))
     losing.update(is_staff=False, is_superuser=False)
+    messages = []
     if usernames:
-        print(f"Sin acceso a la consola: {', '.join(usernames)}")
+        messages.append(f"Sin acceso a la consola: {', '.join(usernames)}")
     if User.objects.exists() and not it_users.exists():
-        print("Ninguna cuenta recibió el rol TI: cree una con createsuperuser.")
+        messages.append("Ninguna cuenta recibió el rol TI: cree una con createsuperuser.")
+    if messages:
+        # `migrate` deja su línea abierta ("Applying …"): se empieza en otra para que se lea.
+        print("", *messages, sep="\n")
 
 
 def unassign(apps, schema_editor):

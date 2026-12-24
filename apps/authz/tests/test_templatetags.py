@@ -3,6 +3,7 @@
 import pytest
 from django.db import connection
 from django.template import Context, Template, TemplateSyntaxError
+from django.template.loader_tags import BlockNode
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 
@@ -98,3 +99,12 @@ def test_an_account_without_employee_hides(org, who):
     # Django resuelve la relación uno a uno que falta como "" y no como None.
     source = '{% if_can "employees.view" account.employee %}sí{% else %}no{% endif_can %}'
     assert render(source, org.users[who], account=org.users["technical"]) == "no"
+
+
+def test_blocks_inside_the_tag_are_found_by_template_inheritance():
+    template = Template(
+        "{% load authz %}{% if_can 'users.view' %}{% block a %}{% endblock %}"
+        "{% else %}{% block b %}{% endblock %}{% endif_can %}"
+    )
+    blocks = template.nodelist.get_nodes_by_type(BlockNode)
+    assert [block.name for block in blocks] == ["a", "b"]

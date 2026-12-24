@@ -104,7 +104,17 @@ vistas de prueba de `tests/urls_authz.py`.
 
 - [X] T412 [US3] Tests RED en `apps/accounts/tests/test_commands.py` (`createsuperuser`, también con `--noinput`, da Empleado y TI y entra a `/admin`), `apps/accounts/tests/test_services.py` y `apps/accounts/tests/test_admin.py` (alta de `lperez` con Empleado sin elegirlo; si el rol no se puede asignar, no se crea la cuenta; `users.create` incluye `roles`); `UserManager.create_superuser` en `apps/accounts/models.py` llama a `set_user_roles` en una transacción (importado dentro del método) y `create_user(actor, user, employee)` en `apps/accounts/services.py` asigna el rol base junto con la cuenta (FR-017, FR-019, FR-030, research R12)
 - [X] T413 [US3] Tests RED en `apps/authz/tests/test_migrations.py` con `MigrationExecutor` y `transaction=True` (la fixture crea sus propios datos, R13) y migración `apps/authz/migrations/0003_assign_roles.py`: rol base para todas; TI solo para activas con las dos marcas; las demás con alguna marca la pierden (también una inactiva con las dos) y salen en `Sin acceso a la consola: …`; aviso de `createsuperuser` si hay cuentas y ninguna cumple, y sin aviso en una base vacía; mismos usuario, contraseña, empleado, estado y número de cuentas y de registros de auditoría; ida, vuelta e ida (FR-018, SC-003, research R7)
-- [ ] T414 [US3] Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T412 y T413 contra FR-017 a FR-019 de `specs/004-autorizacion/spec.md`; correcciones en su propio commit y resultado anotado bajo esta tarea
+- [X] T414 [US3] Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T412 y T413 contra FR-017 a FR-019 de `specs/004-autorizacion/spec.md`; correcciones en su propio commit y resultado anotado bajo esta tarea
+  - **Resultado (2026-12-24)**: sin hallazgos graves. Un fallo a mitad de la migración no deja nada a
+    medias y se puede volver a ejecutar. La revisión nativa de T405 a T413 quedó aprobada.
+  - Corregido: una cuenta con el rol TI asignado antes de migrar lo conservaba sin cumplir las tres
+    condiciones (solo posible en desarrollo); `create_superuser` ignoraba `is_staff=False` e
+    `is_superuser=False`; el aviso de la migración salía pegado a la línea de `migrate`;
+    `set_user_roles` fallaba con el usuario diferido de la petición; los bloques dentro de
+    `{% if_can %}` no contaban para la herencia de plantillas.
+  - Para la 005: `@require_perm("employees.view")` pregunta en general, sin registro, así que un jefe
+    directo sin ese permiso en ningún rol recibe 403 aunque C4 le deje ver a sus subordinados. Hoy
+    solo pasaría si TI le quita `employees.view` al rol Empleado.
 
 **Checkpoint**: nadie se queda sin rol. "No se puede quitar Empleado" se prueba en la consola en T415, donde aparecen las casillas.
 

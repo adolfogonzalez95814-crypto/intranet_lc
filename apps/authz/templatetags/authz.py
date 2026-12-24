@@ -12,6 +12,8 @@ register = template.Library()
 
 
 class IfCanNode(template.Node):
+    child_nodelists = ("allowed", "denied")  # para que la herencia vea los bloques de dentro
+
     def __init__(self, perm, record, allowed, denied):
         self.perm = perm
         self.record = record
