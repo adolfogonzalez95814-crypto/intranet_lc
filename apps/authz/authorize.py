@@ -2,12 +2,29 @@
 
 import logging
 
+from django.core.exceptions import PermissionDenied
+
 from . import rules
 from .loader import ensure_access
 from .permissions import ALL, DEPARTMENT, PERMISSIONS
 from .resources import describe
 
 logger = logging.getLogger(__name__)
+
+
+class AccessDenied(PermissionDenied):
+    """Denegación de la intranet: lleva qué se pidió, para poder registrarla (research R6)."""
+
+    def __init__(self, perm, resource=None):
+        super().__init__(perm)
+        self.perm = perm
+        self.resource = resource
+
+
+def require(user, perm, resource=None):
+    """Como `authorize()`, pero detiene la petición: responde la 403 de siempre."""
+    if not authorize(user, perm, resource):
+        raise AccessDenied(perm, resource)
 
 
 def authorize(user, perm, resource=None):
