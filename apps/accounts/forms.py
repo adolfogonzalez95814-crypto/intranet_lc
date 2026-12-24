@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.forms import UserChangeForm as DjangoUserChangeForm
 
+from apps.authz.models import Role
+from apps.authz.selectors import assignable_roles
 from apps.employees.models import Employee
 from apps.employees.selectors import linkable_employees
 
@@ -85,6 +87,25 @@ class UserAddForm(EmployeeLinkForm):
 
 
 class UserChangeForm(EmployeeLinkForm, DjangoUserChangeForm):
+    """Edición con "Roles" en casillas; el acceso se da solo con roles (004 FR-005, FR-020).
+
+    Las marcas de consola no aparecen: las deriva el rol TI. Los roles no son un campo del
+    modelo: los guarda `services.update_user` con `cleaned_data["roles"]`.
+    """
+
+    roles = forms.ModelMultipleChoiceField(
+        queryset=Role.objects.none(),
+        required=False,
+        label="Roles",
+        widget=forms.CheckboxSelectMultiple,
+        help_text=(
+            "El rol Empleado lo tienen todas las cuentas y no se puede quitar; "
+            "por eso no está en la lista."
+        ),
+    )
+    # La consola lo activa cuando quien edita es el dueño de la cuenta (B2, FR-034).
+    own_account = False
+
     class Meta(DjangoUserChangeForm.Meta):
         model = User
         fields = (
@@ -93,10 +114,17 @@ class UserChangeForm(EmployeeLinkForm, DjangoUserChangeForm):
             "first_name",
             "last_name",
             "is_active",
-            "is_staff",
-            "is_superuser",
-            "groups",
-            "user_permissions",
             "last_login",
             "date_joined",
         )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["roles"].queryset = assignable_roles()
+        if self.instance.pk:
+            chosen = assignable_roles().filter(user_roles__user=self.instance)
+            self.fields["roles"].initial = list(chosen.values_list("pk", flat=True))
+        if self.own_account:
+            # Django ignora lo que se envíe en un campo deshabilitado.
+            for name in ("roles", "is_active"):
+                self.fields[name].disabled = True

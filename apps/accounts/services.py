@@ -1,8 +1,10 @@
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
 
 from apps.audit.services import log_event
+from apps.authz.models import Role
+from apps.authz.selectors import has_it_role, roles_of
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 
@@ -29,6 +31,21 @@ def _move_link(user, old, new):
         new.user = user
 
 
+def _role_names(user):
+    return sorted(role.name for role in roles_of(user))
+
+
+def _chosen_role_ids(roles):
+    """Roles que se eligen a mano: el base no cuenta, se pone siempre."""
+    return {role.pk for role in roles if role.system_key != Role.BASE}
+
+
+def _require_it_actor(actor):
+    """Quien actúa sigue activo y con el rol TI según la BD, no según el objeto de la petición."""
+    if not (User.objects.filter(pk=actor.pk, is_active=True).exists() and has_it_role(actor)):
+        raise PermissionDenied("Solo una persona de TI activa puede cambiar cuentas.")
+
+
 @sensitive_variables("password")
 def create_user(actor, user, employee=None):
     """Da de alta `user` con el rol base, contraseña generada y vinculado a `employee`.
@@ -46,25 +63,45 @@ def create_user(actor, user, employee=None):
         values = {
             "username": user.username,
             "employee": _employee_value(employee),
-            "roles": sorted(user.user_roles.values_list("role__name", flat=True)),
+            "roles": _role_names(user),
         }
         log_event(actor, "users.create", "user", user.pk, "ALLOW", {"values": values})
     return password
 
 
-def update_user(actor, user, employee):
-    """Guarda `user` y cambia o quita su empleado; audita solo el nombre de usuario y el
-    empleado, en un solo evento y solo si alguno cambió (FR-017, FR-018, FR-031, FR-032)."""
+def update_user(actor, user, employee, roles):
+    """Guarda `user`, cambia o quita su empleado y deja en él los `roles` más el base.
+
+    Solo una persona de TI activa (004 FR-022), y nunca sobre sus propios roles ni su estado (B2,
+    FR-034). Audita nombre de usuario, empleado, roles y estado en un solo evento y solo si algo
+    cambió; el cambio y su registro se guardan juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
+    """
     with transaction.atomic():
         stored = User.objects.select_for_update().get(pk=user.pk)
+        _require_it_actor(actor)
+        roles_changed = _chosen_role_ids(roles) != _chosen_role_ids(roles_of(user))
+        state_changed = stored.is_active != user.is_active
+        if actor.pk == user.pk and (roles_changed or state_changed):
+            raise PermissionDenied("Nadie cambia sus propios roles ni el estado de su cuenta.")
+
         old = Employee.objects.select_for_update().filter(user_id=user.pk).first()
+        old_roles = _role_names(user)
+        # Las marcas de consola salen solo de los roles: no se toman del objeto recibido.
+        user.is_staff, user.is_superuser = stored.is_staff, stored.is_superuser
         user.save()
         _move_link(user, old, employee)
+        if roles_changed:
+            set_user_roles(user, roles)
+
         changes = {}
         if stored.username != user.username:
             changes["username"] = {"old": stored.username, "new": user.username}
         if _employee_value(old) != _employee_value(employee):
             changes["employee"] = {"old": _employee_value(old), "new": _employee_value(employee)}
+        if roles_changed:
+            changes["roles"] = {"old": old_roles, "new": _role_names(user)}
+        if state_changed:
+            changes["is_active"] = {"old": stored.is_active, "new": user.is_active}
         if changes:
             log_event(actor, "users.update", "user", user.pk, "ALLOW", {"changes": changes})
     return user

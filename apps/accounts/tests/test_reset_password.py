@@ -9,6 +9,8 @@ from django.contrib.auth import get_user_model
 
 from apps.accounts import services
 from apps.audit.models import AuditLog
+from apps.authz.models import Role
+from apps.authz.services import set_user_roles
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
@@ -117,13 +119,15 @@ def test_self_reset_is_allowed_and_closes_own_session(client, ti):
     assert follow.status_code == 302 and "login" in follow["Location"]
 
 
-def test_view_only_staff_cannot_reset_passwords(client, ti):
-    from django.contrib.auth.models import Permission
-
-    viewer = User.objects.create_user("view", "clave-View-123", is_staff=True)
-    viewer.user_permissions.add(Permission.objects.get(codename="view_user"))
+def test_account_without_the_it_role_cannot_reset_passwords(client, ti):
+    """Ningún otro rol abre la consola (004 FR-022)."""
+    viewer = User.objects.create_user("view", "clave-View-123")
+    set_user_roles(viewer, [Role.objects.get(name="RH")])
     client.force_login(viewer)
-    _reset(client, ti)
+
+    response = _reset(client, ti)
+
+    assert "/admin/login/" in response.redirect_chain[0][0]
     ti.refresh_from_db()
     assert ti.check_password("clave-Ti-123")
     assert AuditLog.objects.count() == 0

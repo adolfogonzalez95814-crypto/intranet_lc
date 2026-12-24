@@ -20,10 +20,7 @@ class UserAdmin(DjangoUserAdmin):
     fieldsets = (
         (None, {"fields": ("username", "password", "employee", "legacy_email")}),
         ("Datos personales", {"fields": ("first_name", "last_name")}),
-        (
-            "Permisos",
-            {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
-        ),
+        ("Permisos", {"fields": ("is_active", "roles")}),
         ("Fechas importantes", {"fields": ("last_login", "date_joined")}),
     )
     actions = ["reset_password"]
@@ -51,6 +48,12 @@ class UserAdmin(DjangoUserAdmin):
     def is_ti(self, user):
         return user.is_staff
 
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        # La clase se crea en cada petición: la marca no pasa a otras cuentas.
+        form.own_account = obj is not None and obj.pk == request.user.pk
+        return form
+
     def changeform_view(self, request, *args, **kwargs):
         """Si otro TI vinculó al empleado con el formulario abierto, avisa en vez de fallar.
 
@@ -67,7 +70,7 @@ class UserAdmin(DjangoUserAdmin):
     def save_model(self, request, obj, form, change):
         employee = form.cleaned_data.get("employee")
         if change:
-            services.update_user(request.user, obj, employee)
+            services.update_user(request.user, obj, employee, form.cleaned_data["roles"])
             return
         password = services.create_user(request.user, obj, employee)
         messages.warning(

@@ -110,11 +110,15 @@ def test_password_is_not_in_log_entry(ti_client):
 import datetime  # noqa: E402
 
 from django.contrib.auth import SESSION_KEY  # noqa: E402
+from django.contrib.auth.models import Group, Permission  # noqa: E402
 from django.test import Client  # noqa: E402
 
 from apps.audit.models import AuditLog  # noqa: E402
+from apps.authz.authorize import authorize  # noqa: E402
 from apps.authz.models import Role  # noqa: E402
+from apps.authz.services import set_user_roles  # noqa: E402
 from apps.employees.models import Employee  # noqa: E402
+from apps.org.models import Department  # noqa: E402
 
 
 def make_employee(number, first, last, email):
@@ -396,9 +400,9 @@ def test_employee_taken_while_the_form_was_open_shows_a_message(
     editing = User.objects.create_user("soporte", "clave-Segura-123")
     save = getattr(services, operation)
 
-    def save_late(actor, user, employee):
+    def save_late(actor, user, employee, *roles):
         Employee.objects.filter(pk=employee.pk).update(user=other)
-        return save(actor, user, employee)
+        return save(actor, user, employee, *roles)
 
     monkeypatch.setattr(services, operation, save_late)
     if operation == "create_user":
@@ -421,3 +425,316 @@ def test_console_names_the_account_in_spanish(ti_client):
     listing = ti_client.get("/admin/accounts/user/").content.decode()
     assert "Seleccione usuario a modificar" in listing
     assert ">Usuarios</a>" in ti_client.get("/admin/").content.decode()
+
+
+# --- T415: roles en la edición del usuario (004 US4; FR-005, FR-017, FR-020-FR-022, FR-030,
+# FR-034; fila 13 de docs/PERMISOS.md §12) ---
+
+
+def role(name):
+    return Role.objects.get(name=name)
+
+
+def role_names(user):
+    return sorted(user.user_roles.values_list("role__name", flat=True))
+
+
+def account_state(user):
+    stored = User.objects.get(pk=user.pk)
+    flags = (stored.is_active, stored.is_staff, stored.is_superuser)
+    linked = Employee.objects.filter(user_id=user.pk).values_list("pk", flat=True).first()
+    return (stored.username, *flags, role_names(stored), linked)
+
+
+def update_events():
+    return list(AuditLog.objects.filter(action="users.update").order_by("pk"))
+
+
+def role_boxes(html):
+    """Casillas de roles de la página: `{id del rol: etiqueta <input>}`."""
+    inputs = re.findall(r'<input type="checkbox" name="roles"[^>]*>', html)
+    return {int(re.search(r'value="(\d+)"', tag).group(1)): tag for tag in inputs}
+
+
+def make_account(username, *roles):
+    user = User.objects.create_user(username, "clave-Segura-123")
+    set_user_roles(user, [role(name) for name in roles])
+    return user
+
+
+def session_of(user):
+    visitor = Client()
+    visitor.force_login(user)
+    return visitor
+
+
+@pytest.fixture
+def ti(ti_client):
+    return User.objects.get(username="ti")
+
+
+@pytest.fixture
+def mruiz():
+    return make_account("mruiz")
+
+
+def may_view(user, employee):
+    return authorize(User.objects.get(pk=user.pk), "employees.view", employee)
+
+
+@pytest.fixture
+def colleague(mruiz):
+    """Otro empleado del departamento de `mruiz`, que no le reporta: solo lo ve como Jefe."""
+    department = Department.objects.create(name="Finanzas")
+    own = make_employee("E-0010", "María", "Ruiz", "mruiz@lopezcastro.com")
+    other = make_employee("E-0011", "Pedro", "Soto", "pedro.soto@lopezcastro.com")
+    Employee.objects.filter(pk__in=[own.pk, other.pk]).update(department=department)
+    Employee.objects.filter(pk=own.pk).update(user=mruiz)
+    return Employee.objects.get(pk=other.pk)
+
+
+def test_assigning_a_role_applies_from_the_next_click(ti_client, mruiz, colleague):
+    """US4-1 (la columna de roles del listado es de T417)."""
+    assert not may_view(mruiz, colleague)
+    own = mruiz.employee.pk
+
+    response = ti_client.post(
+        change_url(mruiz), change_data(mruiz, roles=[role("Jefe").pk], employee=own)
+    )
+
+    assert response.status_code == 302
+    assert role_names(mruiz) == ["Empleado", "Jefe"]
+    assert may_view(mruiz, colleague)
+    [event] = update_events()
+    assert event.data == {"changes": {"roles": {"old": ["Empleado"], "new": ["Empleado", "Jefe"]}}}
+    boxes = role_boxes(ti_client.get(change_url(mruiz)).content.decode())
+    assert "checked" in boxes[role("Jefe").pk]
+    assert "checked" not in boxes[role("RH").pk]
+
+
+def test_repeating_a_role_assigns_it_once(ti_client, mruiz):
+    """US4-2."""
+    set_user_roles(mruiz, [role("Jefe")])
+    jefe = role("Jefe").pk
+
+    response = ti_client.post(change_url(mruiz), change_data(mruiz, roles=[jefe, jefe]))
+
+    assert response.status_code == 302
+    assert role_names(mruiz) == ["Empleado", "Jefe"]
+    assert update_events() == []
+
+
+def test_base_role_is_not_offered_and_the_help_text_says_why(ti_client, mruiz):
+    html = ti_client.get(change_url(mruiz)).content.decode()
+
+    offered = set(role_boxes(html))
+    assert offered == {role("Jefe").pk, role("RH").pk, role("TI").pk}
+    assert "El rol Empleado lo tienen todas las cuentas y no se puede quitar" in html
+
+
+def test_posting_no_roles_keeps_the_base_role(ti_client, mruiz):
+    set_user_roles(mruiz, [role("RH")])
+
+    response = ti_client.post(change_url(mruiz), change_data(mruiz))
+
+    assert response.status_code == 302
+    assert role_names(mruiz) == ["Empleado"]
+
+
+def test_posting_the_base_role_id_is_rejected_and_removes_nothing(ti_client, mruiz):
+    set_user_roles(mruiz, [role("RH")])
+    before = account_state(mruiz)
+
+    response = ti_client.post(change_url(mruiz), change_data(mruiz, roles=[role("Empleado").pk]))
+
+    assert response.status_code == 200
+    assert "roles" in response.context["adminform"].form.errors
+    assert account_state(mruiz) == before
+    assert not AuditLog.objects.exists()
+
+
+def test_own_account_shows_roles_and_state_disabled(ti_client, ti):
+    """US4-3."""
+    html = ti_client.get(change_url(ti)).content.decode()
+
+    boxes = role_boxes(html)
+    assert set(boxes) == {role("Jefe").pk, role("RH").pk, role("TI").pk}
+    assert all("disabled" in tag for tag in boxes.values())
+    assert "checked" in boxes[role("TI").pk]
+    active = re.search(r'<input type="checkbox" name="is_active"[^>]*>', html).group(0)
+    assert "disabled" in active and "checked" in active
+
+
+def test_another_account_has_roles_and_state_enabled(ti_client, ti, mruiz):
+    ti_client.get(change_url(ti))  # deshabilitar en la cuenta propia no afecta a las demás
+    html = ti_client.get(change_url(mruiz)).content.decode()
+
+    assert not any("disabled" in tag for tag in role_boxes(html).values())
+    active = re.search(r'<input type="checkbox" name="is_active"[^>]*>', html).group(0)
+    assert "disabled" not in active
+
+
+@pytest.mark.parametrize("roles", [[], ["RH"], ["TI", "Jefe"]], ids=["quitar", "cambiar", "sumar"])
+def test_row_13_own_roles_do_not_change_with_a_forged_post(ti_client, ti, roles):
+    """US4-4 y fila 13 de §12 (B2)."""
+    before = account_state(ti)
+
+    response = ti_client.post(
+        change_url(ti), change_data(ti, roles=[role(name).pk for name in roles])
+    )
+
+    assert response.status_code == 302
+    assert account_state(ti) == before
+    assert not AuditLog.objects.exists()
+    assert ti_client.get("/admin/").status_code == 200
+
+
+def test_own_account_cannot_be_deactivated_with_a_forged_post(ti_client, ti):
+    """US4-9."""
+    data = change_data(ti)
+    del data["is_active"]
+
+    response = ti_client.post(change_url(ti), data)
+
+    assert response.status_code == 302
+    assert account_state(ti)[1] is True
+    assert not AuditLog.objects.exists()
+
+
+def test_other_fields_of_the_own_account_can_be_saved(ti_client, ti):
+    response = ti_client.post(
+        change_url(ti), change_data(ti, username="teresa", first_name="Teresa")
+    )
+
+    assert response.status_code == 302
+    ti.refresh_from_db()
+    assert (ti.username, ti.first_name) == ("teresa", "Teresa")
+    assert role_names(ti) == ["Empleado", "TI"]
+    [event] = update_events()
+    assert event.data == {"changes": {"username": {"old": "ti", "new": "teresa"}}}
+
+
+@pytest.mark.parametrize("own", [True, False], ids=["propia", "ajena"])
+def test_change_form_has_no_flags_groups_or_loose_permissions(ti_client, ti, mruiz, own):
+    """US4-5 y FR-005."""
+    html = ti_client.get(change_url(ti if own else mruiz)).content.decode()
+
+    for name in ("is_staff", "is_superuser", "groups", "user_permissions"):
+        assert f'name="{name}"' not in html
+
+
+def test_forged_flags_groups_and_permissions_change_nothing(ti_client, mruiz):
+    group = Group.objects.create(name="Admins")
+    permission = Permission.objects.get(codename="view_user")
+    before = account_state(mruiz)
+
+    response = ti_client.post(
+        change_url(mruiz),
+        change_data(
+            mruiz,
+            is_staff="on",
+            is_superuser="on",
+            groups=[group.pk],
+            user_permissions=[permission.pk],
+        ),
+    )
+
+    assert response.status_code == 302
+    assert account_state(mruiz) == before
+    assert not mruiz.groups.exists() and not mruiz.user_permissions.exists()
+    assert not AuditLog.objects.exists()
+
+
+def test_it_role_opens_the_console_and_removing_it_closes_it(ti_client, mruiz):
+    """US4-7 y US4-8, sobre la sesión ya abierta de `mruiz`."""
+    visitor = session_of(mruiz)
+    assert visitor.get("/admin/").status_code == 302
+
+    ti_client.post(change_url(mruiz), change_data(mruiz, roles=[role("TI").pk]))
+
+    for url in ("/admin/", "/admin/accounts/user/", ADD_URL, "/admin/audit/auditlog/"):
+        assert visitor.get(url).status_code == 200, url
+
+    ti_client.post(change_url(mruiz), change_data(mruiz))
+
+    response = visitor.get("/admin/")
+    assert response.status_code == 302 and "/admin/login/" in response["Location"]
+    assert visitor.get("/").status_code == 200
+
+
+def test_several_changes_log_one_event_with_only_what_changed(ti_client, mruiz, luis):
+    data = change_data(mruiz, username="maria", employee=luis.pk, roles=[role("RH").pk])
+    del data["is_active"]
+
+    ti_client.post(change_url(mruiz), data)
+
+    [event] = AuditLog.objects.all()
+    assert event.action == "users.update"
+    assert event.data == {
+        "changes": {
+            "username": {"old": "mruiz", "new": "maria"},
+            "employee": {"old": None, "new": {"id": luis.pk, "label": str(luis)}},
+            "roles": {"old": ["Empleado"], "new": ["Empleado", "RH"]},
+            "is_active": {"old": True, "new": False},
+        }
+    }
+
+
+def test_reactivated_account_recovers_what_its_roles_gave(ti_client, mruiz, colleague):
+    set_user_roles(mruiz, [role("Jefe"), role("TI")])
+    mruiz.refresh_from_db()
+    jefe_ti = [role("Jefe").pk, role("TI").pk]
+    visitor = session_of(mruiz)
+    own = mruiz.employee.pk
+    off = change_data(mruiz, roles=jefe_ti, employee=own)
+    del off["is_active"]
+
+    ti_client.post(change_url(mruiz), off)
+
+    assert role_names(mruiz) == ["Empleado", "Jefe", "TI"]
+    assert not may_view(mruiz, colleague)
+    assert visitor.get("/admin/").status_code == 302
+
+    ti_client.post(change_url(mruiz), change_data(mruiz, roles=jefe_ti, employee=own))
+
+    assert may_view(mruiz, colleague)
+    assert session_of(User.objects.get(pk=mruiz.pk)).get("/admin/").status_code == 200
+    assert [event.data["changes"] for event in update_events()] == [
+        {"is_active": {"old": True, "new": False}},
+        {"is_active": {"old": False, "new": True}},
+    ]
+
+
+def test_if_logging_fails_roles_flags_and_state_stay(ti_client, mruiz, luis, monkeypatch):
+    from django.contrib.admin.models import LogEntry
+
+    from apps.accounts import services
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    monkeypatch.setattr(services, "log_event", boom)
+    ti_client.raise_request_exception = False
+    before = account_state(mruiz)
+    data = change_data(mruiz, username="otro", employee=luis.pk, roles=[role("TI").pk])
+    del data["is_active"]
+
+    response = ti_client.post(change_url(mruiz), data)
+
+    assert response.status_code == 500
+    assert account_state(mruiz) == before
+    assert not LogEntry.objects.exists()
+
+
+def test_console_history_keeps_one_entry_per_edit(ti_client, mruiz):
+    from django.contrib.admin.models import LogEntry
+
+    ti_client.post(change_url(mruiz), change_data(mruiz, roles=[role("Jefe").pk]))
+    data = change_data(mruiz, roles=[role("Jefe").pk])
+    del data["is_active"]
+    ti_client.post(change_url(mruiz), data)
+
+    first, second = LogEntry.objects.filter(object_id=str(mruiz.pk)).order_by("action_time", "pk")
+    assert "Roles" in first.get_change_message()
+    assert "Roles" not in second.get_change_message()
+    assert "Active" in second.get_change_message()  # el historial guarda la etiqueta sin traducir
