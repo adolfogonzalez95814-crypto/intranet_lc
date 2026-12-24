@@ -136,12 +136,12 @@ apps/<modulo>/
 
 | | Consola de TI (`/admin` de Django) | Intranet |
 |---|---|---|
-| Quién | Solo personal de TI (`is_staff = True`) | Todos los empleados |
+| Quién | Solo personal de TI (rol `TI`) | Todos los empleados |
 | Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, sucursales, temas, correcciones | Operación diaria: empleados (RH), expedientes y documentos, vacaciones, tickets… |
-| Protección | `is_staff` / `is_superuser` | `authorize()` según `docs/PERMISOS.md` |
+| Protección | El rol `TI` da y quita el acceso completo; `is_staff` / `is_superuser` no se marcan a mano (spec 004) | `authorize()` según `docs/PERMISOS.md` |
 
 - `authorize()` nunca mira `is_superuser`/`is_staff`.
-- Lo que se edita en `/admin` se salta los `services` (solo queda `django_admin_log`): la operación diaria va en la intranet; `/admin` es para configuración y correcciones.
+- Lo que se edita en `/admin` no pasa por `authorize()`. Cuentas, roles, departamentos, sucursales y empleados se guardan con sus `services` y su auditoría (`docs/PERMISOS.md` §10); el resto solo queda en `django_admin_log`. La operación diaria va en la intranet; `/admin` es para configuración y correcciones.
 - **Catálogo de cuentas en la intranet** (spec 006): vista de solo lectura con el permiso `users.view` (solo TI). "Nuevo usuario" y "Configurar" son enlaces a las páginas de `/admin`; `admin.site.site_url` apunta de regreso al catálogo.
 - Opcional: restringir `/admin` a la subred de TI.
 
@@ -184,9 +184,10 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 - Alta sin contraseña (spec 002): se genera una contraseña inicial (`secrets.token_urlsafe(9)`) y se muestra una sola vez. Desde la spec 004 además se asigna el rol `Empleado` automáticamente.
 - Acción "Restablecer contraseña" (spec 002): genera una contraseña nueva, la muestra una sola vez y registra `log_event("users.reset_password")` (`apps/audit` nace en la 002).
 - El alta y la edición pasan por `services.create_user` / `services.update_user` (spec 003), que guardan el vínculo en `Employee.user` y auditan `users.create` / `users.update`.
-- El inline de roles (spec 004) no permite editar los propios roles (regla B2).
+- El inline de roles (spec 004) no permite editar los propios roles (regla B2). El rol `TI` es el único control del acceso a `/admin`: asignarlo lo da y quitarlo lo retira.
+- Las cuentas no se borran, solo se desactivan, y nadie puede desactivar la suya (spec 004).
 
-**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña.
+**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña y, desde la 004, crea la cuenta con los roles `Empleado` y `TI`.
 
 **Flujo de alta:** RH registra al empleado (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con un nombre de usuario y elige a ese empleado → el empleado entra con la contraseña inicial usando su nombre de usuario o su correo (puede cambiar la contraseña si quiere). Baja: RH da de baja al empleado; propuesta (pendiente P14): la cuenta vinculada se desactiva en la misma operación.
 
