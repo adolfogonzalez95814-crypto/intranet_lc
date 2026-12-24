@@ -16,11 +16,11 @@
     <div class="login__card shadow-lg" data-ui="login-card">
       <div class="login__card-head">
         <div class="login__brand" data-ui="card-brand">
-          <span class="material-symbols-outlined" aria-hidden="true">corporate_fare</span>
-          <span>Lopez Castro</span>
+          <span class="login__brand-logo" aria-hidden="true"><span class="material-symbols-outlined">corporate_fare</span></span>
+          <span class="login__brand-name">Lopez Castro</span>
         </div>
         <h1 class="login__title" data-ui="login-title">Iniciar Sesión</h1>
-        <p class="login__subtitle" data-ui="login-subtitle">Ingrese con su correo corporativo</p>
+        <p class="login__subtitle" data-ui="login-subtitle">Ingrese con su usuario o correo corporativo</p>
       </div>
 
       <form method="post" class="login__form" data-ui="login-form" novalidate>
@@ -38,7 +38,7 @@
         <div class="login-field">
           <label for="{{ form.username.id_for_label }}" class="login-field__label" data-ui="email-label">{{ form.username.label }} <span class="login-field__required" aria-hidden="true">*</span></label>
           <div class="login-field__control">
-            <span class="material-symbols-outlined login-field__icon" aria-hidden="true">mail</span>
+            <span class="material-symbols-outlined login-field__icon" aria-hidden="true">person</span>
             {{ form.username }}
           </div>
           {% for error in form.username.errors %}<p class="login-field__error">{{ error }}</p>{% endfor %}
@@ -60,12 +60,15 @@
 
         <div class="login__help" data-ui="login-help">
           <span class="material-symbols-outlined" aria-hidden="true">support_agent</span>
-          <p><strong>¿Problemas para acceder?</strong><br>Comuníquese con el Departamento de Sistemas</p>
+          <div class="login__help-text">
+            <span class="login__help-title">¿Problemas para acceder?</span>
+            <p>Comuníquese con el <strong>Departamento de Sistemas</strong> para la recuperación o restablecimiento de sus credenciales de acceso institucional.</p>
+          </div>
         </div>
       </form>
     </div>
   </section>
 
-  <footer class="login__footer" data-ui="login-footer">© {% now "Y" %} Lopez Castro · Intranet corporativa</footer>
+  <footer class="login__footer" data-ui="login-footer"></footer>
 </main>
 {% endblock %}

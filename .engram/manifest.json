@@ -40,6 +40,22 @@
       "sessions": 1,
       "memories": 1,
       "prompts": 0
+    },
+    {
+      "id": "8a6c8de4",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-17T21:13:44.8976586Z",
+      "sessions": 11,
+      "memories": 235,
+      "prompts": 0
+    },
+    {
+      "id": "9fc845e1",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-23T16:32:55.4587418Z",
+      "sessions": 16,
+      "memories": 2,
+      "prompts": 0
     }
   ]
 }

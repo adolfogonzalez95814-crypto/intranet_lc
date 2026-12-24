@@ -1,6 +1,6 @@
 # Intranet LC
 
-Intranet corporativa de Lopez Castro: login, expedientes de RH, roles y permisos, documentos. Monolito **Django 5.2 + HTMX + Bootstrap 5.3 + MySQL 8.4**, Python 3.13, `uv`. Se despliega con Docker Compose en un NAS; MySQL está en un Windows Server aparte.
+Intranet corporativa de Lopez Castro: login, empleados de RH, roles y permisos, expedientes y documentos. Monolito **Django 5.2 + HTMX + Bootstrap 5.3 + MySQL 8.4**, Python 3.13, `uv`. Se despliega con Docker Compose en un NAS; MySQL está en un Windows Server aparte.
 
 Habla con el usuario en **español**. Código en inglés; interfaz, specs y comentarios en español.
 

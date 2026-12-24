@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "001-fundacion: esqueleto del proyecto, sin funcionalidades de negocio. Sigue docs/ARQUITECTURA.md (§2, §3, §9.2, §11.1) y la constitución. - Proyecto Django 5.2 con uv (pyproject.toml), Python 3.13, settings base/dev/prod que leen todo de variables de entorno, y .env.example. - Conexión a MySQL 8.4 (utf8mb4, sql_mode estricto, CONN_MAX_AGE y CONN_HEALTH_CHECKS); compose.dev.yml con MySQL local. - apps/accounts con el modelo User personalizado (correo como identificador), sin pantallas: debe existir antes de la primera migración. - apps/core con base.html y base_public.html según el layout de design/tokens.md (nombre de usuario, rol y módulos de la barra lateral como marcadores fijos: se llenan en las specs 002 y 004), páginas de error 403/404/500 y un endpoint de salud público para el contenedor. - Sistema de estilos: tokens.css con los valores de design/tokens.md, bootstrap-bridge.css y app.css; Bootstrap 5.3, htmx.min.js, Inter y Material Symbols como archivos locales en static/ (sin CDN ni Google Fonts). - pytest-django, ruff y cobertura configurados; test que falla si hay colores fijos fuera de tokens y temas. - Dockerfile de la app (Gunicorn, 2 workers) y deploy/compose.yml genéricos de referencia para el NAS (se ajustarán con la plantilla del proyecto existente). - GitHub Actions: ruff y pytest en cada push y PR. - Sección Interfaz: referencia visual = barra superior y lateral de design/mockups/005-expedientes-rh/empleados.png con las medidas de design/tokens.md; criterios visuales del layout base. Fuera de alcance: login, auditoría, permisos, expedientes y el modelo Theme (van en specs posteriores)."
+**Input**: User description: "001-fundacion: esqueleto del proyecto, sin funcionalidades de negocio. Sigue docs/ARQUITECTURA.md (§2, §3, §9.2, §11.1) y la constitución. - Proyecto Django 5.2 con uv (pyproject.toml), Python 3.13, settings base/dev/prod que leen todo de variables de entorno, y .env.example. - Conexión a MySQL 8.4 (utf8mb4, sql_mode estricto, CONN_MAX_AGE y CONN_HEALTH_CHECKS); compose.dev.yml con MySQL local. - apps/accounts con el modelo User personalizado (correo como identificador), sin pantallas: debe existir antes de la primera migración. - apps/core con base.html y base_public.html según el layout de design/tokens.md (nombre de usuario, rol y módulos de la barra lateral como marcadores fijos: se llenan en las specs 002 y 004), páginas de error 403/404/500 y un endpoint de salud público para el contenedor. - Sistema de estilos: tokens.css con los valores de design/tokens.md, bootstrap-bridge.css y app.css; Bootstrap 5.3, htmx.min.js, Inter y Material Symbols como archivos locales en static/ (sin CDN ni Google Fonts). - pytest-django, ruff y cobertura configurados; test que falla si hay colores fijos fuera de tokens y temas. - Dockerfile de la app (Gunicorn, 2 workers) y deploy/compose.yml genéricos de referencia para el NAS (se ajustarán con la plantilla del proyecto existente). - GitHub Actions: ruff y pytest en cada push y PR. - Sección Interfaz: referencia visual = barra superior y lateral de design/mockups/005-empleados/empleados.png con las medidas de design/tokens.md; criterios visuales del layout base. Fuera de alcance: login, auditoría, permisos, expedientes y el modelo Theme (van en specs posteriores)."
 
 > **Nota sobre el nivel técnico.** Esta spec es la base técnica del proyecto: sus "usuarios" son
 > el equipo de desarrollo, TI (que despliega) y, de forma indirecta, los empleados que verán el
@@ -24,7 +24,7 @@
 ### Session 2026-11-30 (checklist de revisión)
 
 - Q: ¿Zona horaria e idioma? → A: `America/Mexico_City` y `es-mx`, con `USE_TZ` activo.
-- Q: ¿Cómo se crean cuentas "normales" por línea de comandos? → A: No en esta spec: solo existe `createsuperuser` (cuentas de TI). Las cuentas normales llegan con `/admin` y las specs 003/008.
+- Q: ¿Cómo se crean cuentas "normales" por línea de comandos? → A: No en esta spec: solo existe `createsuperuser` (cuentas de TI). Las cuentas normales llegan con `/admin` y las specs 003/006.
 - Q: ¿Por debajo de 1280 px la barra lateral visible se superpone o desplaza el contenido? → A: Desplaza el contenido, igual que en escritorio.
 - Q: ¿Qué marcadores fijos muestra la barra lateral y qué hay en el inicio? → A: Dos módulos, "Home" (activo en el inicio) y "Empleados/Usuarios"; el inicio muestra una tarjeta de bienvenida.
 
@@ -81,7 +81,7 @@ usan un layout sin barra lateral.
 **Why this priority**: Todas las pantallas de las specs siguientes se montan sobre este layout;
 fijarlo ahora con los tokens evita que cada spec invente su propio estilo.
 
-**Independent Test**: `ui-verifier` abre con ego-browser `design/mockups/005-expedientes-rh/empleados.html`
+**Independent Test**: `ui-verifier` abre con ego-browser `design/mockups/005-empleados/empleados.html`
 y la página de inicio a 1920×1080, mide los elementos del mapa de `design/mockups/README.md`
 (sección 001) y no encuentra diferencias fuera de tolerancia; en el navegador, ningún recurso se
 pide a un dominio externo.
@@ -300,7 +300,7 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
 ## Interfaz *(obligatoria: si la spec no tiene pantallas, escribir solo "Sin interfaz")*
 
 **Referencia visual**: barra superior y barra lateral de
-`design/mockups/005-expedientes-rh/empleados.html` (se mide en ego-browser; `empleados.png` solo
+`design/mockups/005-empleados/empleados.html` (se mide en ego-browser; `empleados.png` solo
 como vista previa).
 
 **Mapa de elementos**: `design/mockups/README.md`, sección "001-fundacion / layout base", con sus
@@ -354,7 +354,7 @@ layout a las specs siguientes.
   hasta que se entreguen los definitivos.
 - `deploy/compose.yml` y el `Dockerfile` son genéricos: se ajustarán con la plantilla del proyecto
   que ya corre en el NAS. El proxy HTTPS, Nginx y los respaldos quedan fuera de esta spec.
-- El modelo `Theme` y la carga de temas son de la spec 007; aquí solo existen la carpeta
+- El modelo `Theme` y la carga de temas son de la spec 008; aquí solo existen la carpeta
   `static/css/themes/` y el atributo `data-theme`.
 - Fuera de alcance: login, logout, cambio de contraseña, auditoría, permisos, expedientes,
   `seed_dev` y el modelo `Theme`.

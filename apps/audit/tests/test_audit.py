@@ -10,7 +10,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def user():
-    return get_user_model().objects.create_user("ana@empresa.com", "clave-Segura-123")
+    return get_user_model().objects.create_user("ana", "clave-Segura-123")
 
 
 def test_log_event_stores_all_fields(user):
@@ -73,7 +73,7 @@ def test_table_name_and_indexes():
 def test_admin_is_registered_and_read_only(rf, user):
     model_admin = admin.site._registry[AuditLog]
     request = rf.get("/")
-    request.user = get_user_model().objects.create_superuser("ti@empresa.com", "clave-Segura-123")
+    request.user = get_user_model().objects.create_superuser("ti", "clave-Segura-123")
 
     assert not model_admin.has_add_permission(request)
     assert not model_admin.has_change_permission(request)
@@ -83,12 +83,79 @@ def test_admin_is_registered_and_read_only(rf, user):
 
 def test_admin_lists_entries_for_it_console(client, user):
     log_event(user, "users.reset_password", "user", "7")
-    client.force_login(
-        get_user_model().objects.create_superuser("ti@empresa.com", "clave-Segura-123")
-    )
+    client.force_login(get_user_model().objects.create_superuser("ti", "clave-Segura-123"))
 
     response = client.get("/admin/audit/auditlog/")
 
     assert response.status_code == 200
     assert "users.reset_password" in response.content.decode()
     assert client.get("/admin/audit/auditlog/add/").status_code == 403
+
+
+# --- Ayudantes de cambios (spec 003, T302) ---------------------------------
+
+
+class _Related:
+    pk = 4
+
+    def __str__(self):
+        return "Sistemas"
+
+
+class _Thing:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+def test_audit_values_serializes_plain_fk_none_and_dates():
+    from datetime import date, datetime
+
+    from apps.audit.services import audit_values
+
+    thing = _Thing(
+        name="Ana",
+        active=True,
+        department=_Related(),
+        manager=None,
+        hired=date(2024, 3, 1),
+        stamp=datetime(2024, 3, 1, 8, 30),
+    )
+    assert audit_values(thing, ["name", "active", "department", "manager", "hired", "stamp"]) == {
+        "name": "Ana",
+        "active": True,
+        "department": {"id": 4, "label": "Sistemas"},
+        "manager": None,
+        "hired": "2024-03-01",
+        "stamp": "2024-03-01T08:30:00",
+    }
+
+
+def test_audit_values_only_returns_requested_fields():
+    from apps.audit.services import audit_values
+
+    assert audit_values(_Thing(a=1, b=2), ["a"]) == {"a": 1}
+
+
+def test_audit_changes_returns_old_and_new_only_for_changed_fields():
+    from apps.audit.services import audit_changes
+
+    before = {"name": "Ana", "department": {"id": 1, "label": "RH"}, "active": True}
+    after = {"name": "Ana", "department": {"id": 4, "label": "Sistemas"}, "active": True}
+    assert audit_changes(before, after) == {
+        "department": {"old": {"id": 1, "label": "RH"}, "new": {"id": 4, "label": "Sistemas"}}
+    }
+
+
+def test_audit_changes_without_differences_is_empty():
+    from apps.audit.services import audit_changes
+
+    same = {"name": "Ana", "manager": None}
+    assert audit_changes(same, dict(same)) == {}
+
+
+def test_audit_changes_handles_fk_to_none():
+    from apps.audit.services import audit_changes
+
+    assert audit_changes({"manager": {"id": 2, "label": "Luis"}}, {"manager": None}) == {
+        "manager": {"old": {"id": 2, "label": "Luis"}, "new": None}
+    }

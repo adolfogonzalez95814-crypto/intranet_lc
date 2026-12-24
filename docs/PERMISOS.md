@@ -2,7 +2,7 @@
 
 > Documento de referencia para todo el desarrollo. Si el código y esta guía no coinciden, **se corrige uno de los dos en el mismo commit**. Ningún módulo inventa su propio esquema de permisos.
 >
-> **Versión 2.1 (2026-11-30).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1: sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas.
+> **Versión 2.2 (2026-12-17).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1 (2026-11-30): sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas. v2.2 (2026-12-17): «empleado» es el registro de la persona y «expediente» sus documentos (spec 007); specs renumeradas por orden de desarrollo. Spec 003 (2026-12-17): la cuenta tiene nombre de usuario y no tiene correo propio; TI la vincula a su empleado en la consola y se entra con el nombre de usuario o el correo del empleado vinculado.
 
 ---
 
@@ -29,8 +29,9 @@
 | **Regla de dominio** | Relación que da o quita acceso sin depender de roles (por ejemplo, el solicitante de un ticket siempre lo ve). Lista cerrada en código. |
 | **Audiencia** | A quién va dirigido un contenido (curso o anuncio). Es visibilidad, no permiso. |
 | **Recurso** | El registro concreto sobre el que se actúa (un ticket, un documento…). |
-| **Cuenta** | Registro de `users`: credenciales de acceso. La administra TI. |
-| **Expediente** | Registro de `employees`: datos laborales y de contacto, departamento, sucursal y jefe. Lo mantiene RH. Su correo es el mismo que el de la cuenta. |
+| **Cuenta** | Registro de `users`: credenciales de acceso (nombre de usuario único y contraseña, sin correo propio). La administra TI, que la vincula a su empleado en la consola. |
+| **Empleado** | Registro de `employees`: datos laborales y de contacto, departamento, sucursal y jefe. Lo mantiene RH. Si tiene cuenta vinculada, su correo también sirve para entrar; sin cuenta, no da acceso. (No confundir con el rol `Empleado`.) |
+| **Expediente** | Documentos del empleado (spec 007); no existe sin un empleado. |
 | **Consola de TI** | El `/admin` de Django. Solo para personal de TI (`is_staff = True`). |
 
 ---
@@ -43,15 +44,15 @@ departments (id, name, receives_tickets BOOL NOT NULL DEFAULT false)  -- true: a
 branches    (id, name, is_active BOOL)                                -- sucursal: solo filtra, no da permisos
 
 -- Cuenta (TI)
-users (id, email UNIQUE, password, first_name, last_name,
+users (id, username UNIQUE, password, first_name, last_name,   -- sin correo propio (spec 003)
        is_active BOOL, is_staff BOOL, is_superuser BOOL, ...)
 
--- Expediente (RH)
+-- Empleado (RH)
 employees (id,
-           user_id NULL UNIQUE      → users.id,
+           user_id NULL UNIQUE      → users.id,   -- lo elige TI en la consola (spec 003)
            employee_number UNIQUE,
            first_name, last_name, position,
-           email UNIQUE,            -- correo empresarial = correo de acceso de la cuenta
+           email UNIQUE,            -- correo empresarial; sirve para entrar solo si hay cuenta vinculada
            phone, birth_date,
            department_id NULL       → departments.id,
            branch_id NULL           → branches.id,
@@ -71,7 +72,7 @@ audit_log (id, user_id, action, entity, entity_id, result, data_json, created_at
 ```
 
 Reglas de datos:
-- `department_id` y `manager_id` **no** están en `users`: salen del expediente vinculado. El usuario actual recibe `department_id` y `employee_id` por petición (sección 9.3). Una cuenta sin expediente no tiene departamento.
+- `department_id` y `manager_id` **no** están en `users`: salen del empleado vinculado. El usuario actual recibe `department_id` y `employee_id` por petición (sección 9.3). Una cuenta sin empleado vinculado no tiene departamento.
 - Un permiso aparece **una sola vez** por rol (restricción única), así que no hay alcances duplicados ni contradictorios dentro de un rol.
 - La tabla `permissions` se llena **solo con `sync_permissions`**, que sale del catálogo en código. No se edita a mano.
 - Todo usuario activo tiene el rol base `Empleado`. La consola de TI lo asigna al crear la cuenta y no permite quitarlo.
@@ -80,7 +81,7 @@ Reglas de datos:
 - **No existe** `user_permissions` (permisos sueltos por usuario). Una excepción se resuelve con un rol. No se usan `Group` ni `Permission` nativos de Django.
 - **No existe** herencia de roles. Cada rol lista explícitamente lo que da.
 - Un ticket solo puede dirigirse a un departamento con `receives_tickets = true`. El backend lo valida al crear y al reasignar; el formulario solo lista esos departamentos.
-- Los roles son **genéricos** (Jefe, Soporte), nunca por departamento ("Jefe de Ventas"). El departamento lo aporta el expediente del usuario, y el alcance `department` hace el resto.
+- Los roles son **genéricos** (Jefe, Soporte), nunca por departamento ("Jefe de Ventas"). El departamento lo aporta el empleado vinculado al usuario, y el alcance `department` hace el resto.
 
 ---
 
@@ -90,8 +91,8 @@ Convención: `<modulo>.<accion>`, en minúsculas y en inglés. La columna "Alcan
 
 | Código | Descripción | Alcances válidos |
 |---|---|---|
-| `employees.view` | Ver expedientes de empleados | own, department, all |
-| `employees.manage` | Crear, editar y dar de baja expedientes; cambiar departamento, sucursal y jefe; vincular cuenta (si no es automática, P22) | all |
+| `employees.view` | Ver empleados | own, department, all |
+| `employees.manage` | Crear, editar y dar de baja empleados; cambiar departamento, sucursal y jefe. No vincula cuentas: eso lo hace TI en la consola (spec 003) | all |
 | `vacations.request` | Solicitar vacaciones | own |
 | `vacations.view` | Ver solicitudes de vacaciones | own, department, all |
 | `vacations.approve` | Aprobar o rechazar solicitudes | department, all |
@@ -110,7 +111,7 @@ Convención: `<modulo>.<accion>`, en minúsculas y en inglés. La columna "Alcan
 
 Fuera del catálogo (se hacen en la consola de TI, protegidas por `is_staff`): crear, editar y desactivar cuentas, contraseñas, roles y permisos de rol, departamentos, sucursales, temas, y consultar la bitácora.
 
-> **Pendiente (P5):** si el expediente incluye datos sensibles (salario, NSS, CURP, cuenta bancaria, domicilio), se agrega `employees.view_sensitive` (all) solo para RH y TI.
+> **Pendiente (P5):** si el registro del empleado incluye datos sensibles (salario, NSS, CURP, cuenta bancaria, domicilio), se agrega `employees.view_sensitive` (all) solo para RH y TI.
 
 Este catálogo vive en `apps/authz/permissions.py` y es la **única fuente de verdad**. `sync_permissions` llena la BD a partir de él.
 
@@ -124,9 +125,9 @@ Cada tipo de recurso declara **un** campo de dueño y **un** campo de departamen
 
 | Recurso | Campo dueño (`own`) | Campo departamento (`department`) |
 |---|---|---|
-| Empleado (expediente) | `employee.user_id` | `employee.department_id` |
-| Solicitud de vacaciones | `request.user_id` | departamento del expediente del solicitante |
-| Documento | `document.owner_user_id` | departamento del expediente del dueño |
+| Empleado | `employee.user_id` | `employee.department_id` |
+| Solicitud de vacaciones | `request.user_id` | departamento del empleado solicitante |
+| Documento | `document.owner_user_id` | departamento del empleado dueño |
 | Ticket | `ticket.requester_id` | `ticket.department_id` (área que lo atiende) |
 
 Evaluación:
@@ -135,7 +136,7 @@ Evaluación:
 - `all` → siempre verdadero.
 
 Casos borde (definidos para que no haya ambigüedad):
-- Un usuario sin expediente, o con expediente sin departamento, nunca cumple `department`, solo `own` o `all`.
+- Un usuario sin empleado vinculado, o con empleado sin departamento, nunca cumple `department`, solo `own` o `all`.
 - No hay subdepartamentos: `department` compara igualdad exacta de `department_id`.
 - Acciones de creación (`tickets.create`, `vacations.request`) solo usan `own`: siempre se crean a nombre del usuario actual, y el backend ignora cualquier `user_id` que mande el cliente.
 
@@ -165,7 +166,7 @@ Se evalúa **en este orden exacto**. La primera regla que aplica termina la eval
 Propiedades garantizadas:
 - **Sin dependencia del orden de los roles**: el alcance efectivo es un máximo, y el máximo no cambia si cambias el orden.
 - **Sin conflictos**: no hay permisos negativos en la BD; los bloqueos son una lista fija en código y se evalúan antes que todo lo demás.
-- **Sin estado oculto**: la decisión depende solo de `user`, de sus roles, de su expediente, del `permission` y del `resource`.
+- **Sin estado oculto**: la decisión depende solo de `user`, de sus roles, de su empleado vinculado, del `permission` y del `resource`.
 - **Sin comodín**: `authorize` nunca evalúa `is_superuser` ni `is_staff`. TI puede todo porque su rol tiene todos los permisos, no por una excepción en el código.
 
 ---
@@ -191,7 +192,7 @@ Definición de **jefe directo**: `solicitante.employee.manager.user_id == actor.
 | C1 | El **solicitante** de un ticket puede `tickets.view` y `tickets.comment` sobre ese ticket. |
 | C2 | El **asignado** de un ticket puede `tickets.view` y `tickets.update_status` sobre ese ticket. |
 | C3 | El **jefe directo** del solicitante puede `vacations.view` y `vacations.approve` sobre la solicitud. |
-| C4 | El **jefe directo** puede `employees.view` sobre el expediente de sus subordinados directos. |
+| C4 | El **jefe directo** puede `employees.view` sobre el registro de sus subordinados directos. |
 
 ---
 
@@ -408,19 +409,22 @@ Se registra en `audit_log` (vía `log_event()` dentro de los `services`):
 - Aprobaciones y rechazos de vacaciones.
 - Altas, bajas y descargas de documentos.
 - Cambios de estado y asignaciones de tickets.
-- Altas y bajas de expedientes, y cambios de departamento o de jefe.
+- Altas y bajas de empleados, y cambios de departamento o de jefe.
+- Altas y ediciones de departamentos y sucursales hechas en la consola de TI (spec 003): `departments.create`, `departments.update`, `branches.create` y `branches.update`.
+- Altas y ediciones de empleados hechas en la consola de TI, con sus cambios de departamento, sucursal, jefe y correo (spec 003): `employees.create` y `employees.update`. Se guardan los valores anterior y nuevo; el cambio y su registro se guardan juntos o ninguno.
+- Altas de cuentas con su nombre de usuario, cambios de nombre de usuario y el vínculo, cambio o retiro del empleado de una cuenta, hechos por TI en la consola (spec 003): `users.create` y `users.update`. Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno.
 - Restablecimiento de contraseñas (`users.reset_password`).
 - Toda respuesta `DENY` en endpoints de escritura (para detectar errores o abusos).
 
-Los cambios hechos en la consola de TI (cuentas, roles, permisos de rol, asignaciones de roles, departamentos, sucursales) quedan en `django_admin_log`.
+Los cambios hechos en la consola de TI (cuentas, roles, permisos de rol, asignaciones de roles, departamentos, sucursales, empleados) quedan en `django_admin_log`. Departamentos, sucursales y empleados, y en las cuentas el nombre de usuario y el vínculo con el empleado, además, se registran en `audit_log` como se indica arriba (spec 003).
 
 ---
 
 ## 11. Checklists
 
 Quién hace qué:
-- **TI, en la consola (`/admin`):** crear departamentos y sucursales, crear cuentas (con el mismo correo del expediente), asignar roles.
-- **RH, en la intranet:** crear expedientes; asignar departamento, sucursal y jefe. La cuenta se vincula al expediente por el correo (propuesta P22; si no se aprueba, RH la vincula a mano).
+- **TI, en la consola (`/admin`):** crear departamentos y sucursales, crear cuentas con su nombre de usuario y vincularlas a su empleado (solo se ofrecen empleados sin cuenta), asignar roles.
+- **RH, en la intranet:** crear empleados; asignar departamento, sucursal y jefe. RH no vincula cuentas: un empleado sin cuenta no puede entrar hasta que TI le crea la cuenta y la vincula (P22, spec 003).
 
 ### 11.1 Agregar un departamento
 
@@ -428,7 +432,7 @@ Primero se decide en cuál de estos tres casos cae. Los casos se acumulan: el C 
 
 **A. Departamento normal** (solo usa lo que ya existe). *No requiere código ni cambios en esta guía.*
 - [ ] TI crea el registro en `departments` con `receives_tickets = false`.
-- [ ] RH asigna el departamento y el jefe en el expediente de cada integrante.
+- [ ] RH asigna el departamento y el jefe en el registro de empleado de cada integrante.
 - [ ] TI asigna el rol `Jefe` al responsable o responsables del área. `Empleado` ya está asignado a todos.
 - [ ] (Opcional) Crear audiencias de contenido para el nuevo departamento.
 

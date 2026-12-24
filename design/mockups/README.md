@@ -8,7 +8,7 @@ Cada pantalla con boceto tiene aquí su **mapa de elementos** (selector en el bo
 
 ## 001-fundacion / layout base
 
-Referencia: barra superior y barra lateral de `005-expedientes-rh/empleados.html`. El contenido central muestra solo una tarjeta de bienvenida (no se compara con el boceto); nombre, rol y módulos ("Home" y "Empleados/Usuarios") son marcadores fijos hasta las specs 002 y 004.
+Referencia: barra superior y barra lateral de `005-empleados/empleados.html`. El contenido central muestra solo una tarjeta de bienvenida (no se compara con el boceto); nombre, rol y módulos ("Home" y "Empleados/Usuarios") son marcadores fijos hasta las specs 002 y 004.
 
 **Mapa de elementos**
 
@@ -69,35 +69,37 @@ Medidas del boceto a 1920×1080 (T212; la intranet coincide con ellas): barra su
 
 **Diferencias intencionales**
 
-- El campo dice **"Correo electrónico"** (no "Usuario o correo"): se entra solo con el correo corporativo.
+- El campo dice **"Usuario o correo"** (spec 003): se entra con el nombre de usuario o con el correo del empleado vinculado. El campo es de texto, no de tipo correo, para aceptar nombres de usuario. Los atributos `email-label` y `email-input` del mapa se conservan. (En la 002 decía "Correo electrónico" y era de tipo correo, porque se entraba solo con el correo.) Por lo mismo, el subtítulo dice "Ingrese con su usuario o correo corporativo" (el boceto: "Ingrese sus credenciales para acceder al sistema") y el marcador es "usuario o nombre@lopezcastro.com"; el ícono es la persona del boceto.
+- Remedido en T310 (spec 003, 1920×1080): marca (logo en cuadro de 40×40 con `--color-primary` y "Lopez Castro"), título y subtítulo centrados, campos, botón y aviso (con el texto completo del boceto) coinciden dentro de ±2 px. El pie queda vacío como en el boceto, sin leyenda de derechos.
+- Barra superior: logo provisional `static/img/logo.svg` en vez del ícono `domain` del boceto, hasta que haya logo definitivo.
 - El botón de mostrar/ocultar contraseña es la única pieza de JavaScript propio (unas líneas en `app.js`).
 - Sin "recordarme" ni "olvidé mi contraseña": el aviso "¿Problemas para acceder? Comuníquese con el Departamento de Sistemas" se mantiene.
 - Colores: el boceto usa la paleta de Material/Tailwind y la intranet usa `tokens.css`; no se agregan tokens nuevos. Equivalencias: `#435aa4` → `--color-secondary` (etiqueta "INTRANET LC", ícono del aviso); `#0b1c30` → `--color-text`; `#454650` → `--color-text-muted` (algo más claro); `#eff4ff` → `--color-primary-soft` (fondo de campos y aviso); `#d3e4fe` y `#6b7280` → `--color-border` (borde del aviso y de los campos); `#ba1a1a` → `--color-danger` (asterisco de obligatorio).
 - Fondo: el degradado (`#eef2f9`, `#e5ecf8`, `#dde6f5`) y las manchas difuminadas se derivan de los tokens con `color-mix` (por ejemplo `color-mix(in srgb, var(--color-primary) 6%, var(--color-bg))`), sin colores fijos.
 - Sombras: la tarjeta y la barra superior usan las sombras de Bootstrap (`shadow-lg` y `shadow`), no las exactas del boceto.
 
-## 005-expedientes-rh / `empleados`
+## 005-empleados / `empleados`
 
-- La pestaña **"Cuentas de Usuarios de Sistema"** **no** se construye en la 005: se agrega en la spec 008 y solo se muestra con el permiso `users.view` (TI). Hasta entonces, y para quien no tenga ese permiso, la pantalla es solo "Directorio de Empleados".
+- La pestaña **"Cuentas de Usuarios de Sistema"** **no** se construye en la 005: se agrega en la spec 006 y solo se muestra con el permiso `users.view` (TI). Hasta entonces, y para quien no tenga ese permiso, la pantalla es solo "Directorio de Empleados".
 - La barra lateral y la barra superior **no** son de esta spec: son el `base.html` de la 001.
 - Filtros: búsqueda (nombre, puesto o correo), **sucursal** y departamento; "Limpiar filtros". Paginación de 12 por página. Todo con HTMX (la lista se actualiza sin recargar).
 - Tarjeta: nombre, puesto, fecha de nacimiento y edad (quién la ve depende de P5), correo, teléfono, departamento, sucursal, número de empleado, "Ver expediente" y menú ⋮ (editar, dar de baja), según permisos.
 - "+ Nuevo Empleado" solo aparece con `employees.manage` (`{% if_can %}`).
-- **"Ver expediente" no tiene pantalla definida todavía.** En la spec 005 el botón puede quedar deshabilitado o ir a una vista mínima de datos; la pantalla real se define y se diseña en la spec 006 (documentos). No inventarla.
+- **"Ver expediente" queda deshabilitado en la spec 005.** La pantalla real (los documentos del empleado) es la spec 007; el usuario ya tiene su boceto, que se agrega al repositorio al especificarla. No inventarla.
 
-## 005-expedientes-rh / `empleados-modal`
+## 005-empleados / `empleados-modal`
 
 - Patrón HTMX: el botón carga el parcial `_formulario.html` dentro de un modal de Bootstrap; si hay errores, Django devuelve el mismo parcial con los mensajes, sin cerrar el modal.
 - **Campos del boceto:** nombre, apellido, correo empresarial, teléfono empresarial, departamento, sucursal.
 - **Campos que faltan en el boceto y sí van:** número de empleado, puesto, fecha de nacimiento, fecha de ingreso y jefe directo.
 - El **correo empresarial es el mismo con el que el empleado entrará a la intranet** (debe ser único).
 
-## 008-catalogo-usuarios / `usuarios`
+## 006-catalogo-usuarios / `usuarios`
 
 - **Solo lectura**, visible solo con `users.view` (TI). Es la pestaña "Cuentas de Usuarios de Sistema" de la pantalla de empleados.
 - **"+ Nuevo Usuario"** es un enlace a `/admin` (alta de cuenta), no un modal.
 - **Menú ⋮ de cada tarjeta → "Configurar"**: enlace a la página de esa cuenta en `/admin` (roles, desactivar, restablecer contraseña).
-- Tarjeta: **correo** (no "nombre de usuario"), roles, empleado asociado, departamento, sucursal, estado (activa/inactiva), ID.
+- Tarjeta: **nombre de usuario** y, si tiene empleado, su **correo** (decisión 28), roles, empleado asociado, departamento, sucursal, estado (activa/inactiva), ID.
 - Filtros: búsqueda (correo o nombre del empleado) y rol. Paginación de 12.
 - En `/admin`, el enlace "Ver sitio" regresa a este catálogo.
 
@@ -109,8 +111,8 @@ No inventan estilo: usan `design/tokens.md`, el layout base y el patrón de una 
 |---|---|
 | Listado con filtros y paginación | Directorio de empleados (005) |
 | Alta o edición | Modal de empleado (005), con errores en línea |
-| Catálogo de solo lectura | Catálogo de usuarios (008) |
-| Detalle | El que defina la 006 ("Ver expediente") cuando exista |
+| Catálogo de solo lectura | Catálogo de usuarios (006) |
+| Detalle | El que defina la 007 ("Ver expediente") cuando exista |
 
 Si una pantalla nueva no encaja en ningún patrón, conviene pedir un boceto antes de especificarla.
 

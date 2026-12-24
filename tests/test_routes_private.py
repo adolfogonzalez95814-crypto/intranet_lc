@@ -79,8 +79,8 @@ def test_home_is_private(client):
 
 @pytest.fixture
 def logged_client(client):
-    get_user_model().objects.create_user("ana@empresa.com", "clave-Segura-123")
-    client.post(LOGIN_URL, {"username": "ana@empresa.com", "password": "clave-Segura-123"})
+    get_user_model().objects.create_user("ana", "clave-Segura-123")
+    client.post(LOGIN_URL, {"username": "ana", "password": "clave-Segura-123"})
     return client
 
 

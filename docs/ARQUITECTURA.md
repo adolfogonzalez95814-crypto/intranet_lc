@@ -90,7 +90,7 @@ intranet/
 │   ├── core/          # layout, temas, utilidades, páginas de error
 │   ├── accounts/      # User, login, logout, cambio de contraseña, consola de TI
 │   ├── org/           # Department, Branch (sucursal)
-│   ├── employees/     # Employee (expediente: email = correo de acceso, phone, birth_date, branch)
+│   ├── employees/     # Employee (registro del empleado: email = correo de acceso, phone, birth_date, branch)
 │   ├── authz/         # permisos (implementa docs/PERMISOS.md)
 │   ├── audit/         # AuditLog + log_event()
 │   ├── documents/     # documentos electrónicos
@@ -137,12 +137,12 @@ apps/<modulo>/
 | | Consola de TI (`/admin` de Django) | Intranet |
 |---|---|---|
 | Quién | Solo personal de TI (`is_staff = True`) | Todos los empleados |
-| Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, sucursales, temas, correcciones | Operación diaria: expedientes (RH), documentos, vacaciones, tickets… |
+| Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, sucursales, temas, correcciones | Operación diaria: empleados (RH), expedientes y documentos, vacaciones, tickets… |
 | Protección | `is_staff` / `is_superuser` | `authorize()` según `docs/PERMISOS.md` |
 
 - `authorize()` nunca mira `is_superuser`/`is_staff`.
 - Lo que se edita en `/admin` se salta los `services` (solo queda `django_admin_log`): la operación diaria va en la intranet; `/admin` es para configuración y correcciones.
-- **Catálogo de cuentas en la intranet** (spec 008): vista de solo lectura con el permiso `users.view` (solo TI). "Nuevo usuario" y "Configurar" son enlaces a las páginas de `/admin`; `admin.site.site_url` apunta de regreso al catálogo.
+- **Catálogo de cuentas en la intranet** (spec 006): vista de solo lectura con el permiso `users.view` (solo TI). "Nuevo usuario" y "Configurar" son enlaces a las páginas de `/admin`; `admin.site.site_url` apunta de regreso al catálogo.
 - Opcional: restringir `/admin` a la subred de TI.
 
 ---
@@ -173,8 +173,8 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 
 ## 7. Autenticación y cuentas
 
-- Se entra con el **correo corporativo** como identificador (no se verifica ni se envía nada). Sin Active Directory.
-- `AUTH_USER_MODEL = "accounts.User"` desde el día 1 (`username = None`, `USERNAME_FIELD = "email"`).
+- Se entra con el **nombre de usuario** o con el **correo del empleado vinculado** (spec 003; hasta la 002 se entraba solo con el correo). No se verifica ni se envía nada. Sin Active Directory.
+- `AUTH_USER_MODEL = "accounts.User"` desde el día 1. Desde la 003: `USERNAME_FIELD = "username"` (obligatorio y único), `email = None` y `legacy_email` (correo anterior de las cuentas migradas, solo lectura); en la 001 y la 002 era `username = None` y `USERNAME_FIELD = "email"`. El único backend es `UsernameOrEmailBackend`.
 - Vistas nativas de Django: `LoginView`, `LogoutView` (solo POST), `PasswordChangeView`. `LoginRequiredMiddleware`: todo es privado por defecto; las únicas vistas públicas son el login y el endpoint de salud del contenedor (`login_not_required`).
 - **Sin cambio obligatorio de contraseña** (decisión del usuario, 2026-11-30): la contraseña inicial sigue válida. El empleado puede cambiarla cuando quiera con `PasswordChangeView`. Costo asumido: TI conoce la contraseña inicial, así que la auditoría no prueba por sí sola quién actuó.
 - Sesión de 9 horas, expira al cerrar el navegador; cookies `Secure` en producción.
@@ -183,11 +183,12 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 **Consola de TI** (`apps/accounts/admin.py`):
 - Alta sin contraseña (spec 002): se genera una contraseña inicial (`secrets.token_urlsafe(9)`) y se muestra una sola vez. Desde la spec 004 además se asigna el rol `Empleado` automáticamente.
 - Acción "Restablecer contraseña" (spec 002): genera una contraseña nueva, la muestra una sola vez y registra `log_event("users.reset_password")` (`apps/audit` nace en la 002).
+- El alta y la edición pasan por `services.create_user` / `services.update_user` (spec 003), que guardan el vínculo en `Employee.user` y auditan `users.create` / `users.update`.
 - El inline de roles (spec 004) no permite editar los propios roles (regla B2).
 
-**Correo único:** el correo empresarial del expediente es el mismo con el que se entra. Propuesta (a confirmar en `/speckit.clarify` de la spec 003): al crear la cuenta se vincula sola al expediente con ese correo, y cambiar el correo del expediente actualiza el de la cuenta.
+**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña.
 
-**Flujo de alta:** RH crea el expediente (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con ese correo → la cuenta queda vinculada al expediente → el empleado entra con la contraseña inicial (puede cambiarla si quiere). Baja: RH da de baja el expediente; propuesta (pendiente P14): la cuenta vinculada se desactiva en la misma operación.
+**Flujo de alta:** RH registra al empleado (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con un nombre de usuario y elige a ese empleado → el empleado entra con la contraseña inicial usando su nombre de usuario o su correo (puede cambiar la contraseña si quiere). Baja: RH da de baja al empleado; propuesta (pendiente P14): la cuenta vinculada se desactiva en la misma operación.
 
 ---
 
@@ -245,7 +246,7 @@ Una pantalla sin boceto se construye solo con tokens, el layout base y patrones 
 
 **Convención `data-ui`:** cada elemento que aparece en un mapa de elementos se marca en la plantilla con `data-ui="<nombre>"` (p. ej. `topbar`, `sidebar`, `nav-item`); el ítem activo además con `aria-current="page"`. Los nombres no se cambian sin actualizar el mapa.
 
-`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios (empleado, jefe, RH, TI) con contraseñas solo de desarrollo y datos de ejemplo; **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003 expedientes, 004 roles).
+`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios con contraseñas solo de desarrollo y datos de ejemplo (hoy `ti` y `empleado`); **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003: departamentos, sucursales y empleados vinculados, con TI como jefe directo; 004: roles).
 
 ---
 
@@ -256,6 +257,8 @@ Una pantalla sin boceto se construye solo con tokens, el layout base y patrones 
 3. Dentro del contenedor: `migrate`, `collectstatic`, `sync_permissions`.
 4. Verificar el login y las pantallas incluidas en la versión desplegada.
 
+Al desplegar la 003 cambia el backend de autenticación: las sesiones abiertas antes del despliegue terminan una vez y hay que volver a entrar, con el nombre de usuario o con el correo del empleado vinculado.
+
 Los secretos de producción viven solo en el `.env` del NAS. El agente nunca toca producción.
 
 ---
@@ -264,107 +267,23 @@ Los secretos de producción viven solo en el `.env` del NAS. El agente nunca toc
 
 Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cerrar la spec que implementa un fragmento, ese fragmento se reemplaza aquí por la ruta del archivo real** (el código pasa a ser la fuente; así no hay dos versiones ni tokens leídos de más). Los permisos (`loader`, middleware, `authorize`) están en `docs/PERMISOS.md` §9.
 
-### 11.1 Cuenta (`apps/accounts`, spec 001 el modelo; 002 las vistas)
+### 11.1 Cuenta (`apps/accounts`, specs 001 a 003)
 
-`models.py` (implementado en la spec 001): [`apps/accounts/models.py`](../apps/accounts/models.py).
+Implementado; la fuente es el código:
 
-```python
-# forms.py — el campo se llama "username" en Django, pero recibe el correo
-from django.contrib.auth.forms import AuthenticationForm
+- [`models.py`](../apps/accounts/models.py): `User` con nombre de usuario único y sin correo propio (desde la 003); `legacy_email` guarda el correo anterior de las cuentas migradas.
+- [`backends.py`](../apps/accounts/backends.py) y [`selectors.py`](../apps/accounts/selectors.py): quién entra lo decide un único backend, `UsernameOrEmailBackend` (nombre de usuario o correo del empleado vinculado), también en `/admin/login/`.
+- [`forms.py`](../apps/accounts/forms.py), [`urls.py`](../apps/accounts/urls.py) y [`templates/accounts/login.html`](../templates/accounts/login.html): acceso con la etiqueta "Usuario o correo" y el error genérico "Usuario o contraseña incorrectos", cambio voluntario de contraseña y salida por POST. Los mensajes se muestran también en el acceso, para que TI vea su propia clave al restablecerla.
+- [`services.py`](../apps/accounts/services.py), [`passwords.py`](../apps/accounts/passwords.py) y [`admin.py`](../apps/accounts/admin.py): alta sin contraseña (clave inicial generada y mostrada una vez), vínculo con el empleado y acción "Restablecer contraseña" con permiso `change`; auditan `users.create`, `users.update` y `users.reset_password`.
+- [`config/settings/base.py`](../config/settings/base.py): `AUTH_USER_MODEL`, `AUTHENTICATION_BACKENDS`, `LoginRequiredMiddleware`, rutas de acceso y sesión de 9 horas que termina al cerrar el navegador. La spec 004 agrega `apps.authz.middleware.PermissionsMiddleware` después de `LoginRequiredMiddleware`.
 
+### 11.2 Organización y empleados (`apps/org`, `apps/employees`, spec 003)
 
-class LoginForm(AuthenticationForm):
-    def clean_username(self):
-        return self.cleaned_data["username"].strip().lower()
+Implementado; la fuente es el código:
 
-
-# urls.py
-app_name = "accounts"
-urlpatterns = [
-    path(
-        "login/",
-        auth_views.LoginView.as_view(
-            template_name="accounts/login.html",
-            authentication_form=LoginForm,
-            redirect_authenticated_user=True,
-        ),
-        name="login",
-    ),
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
-    path("contrasena/", PasswordChangeView.as_view(), name="password_change"),  # voluntario
-]
-
-
-class PasswordChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
-    template_name = "accounts/password_change.html"
-    success_url = reverse_lazy("core:home")
-    success_message = "Su contraseña se cambió correctamente."
-```
-
-Implementado en la spec 002 (ver [`apps/accounts/urls.py`](../apps/accounts/urls.py), [`services.py`](../apps/accounts/services.py), [`passwords.py`](../apps/accounts/passwords.py) y [`admin.py`](../apps/accounts/admin.py)): alta sin contraseña (clave inicial generada y mostrada una vez), acción "Restablecer contraseña" con permiso `change` y `users.reset_password` auditado, y los mensajes se muestran también en el acceso (para que TI vea su propia clave al restablecerla).
-
-```python
-# config/settings/base.py (extracto)
-AUTH_USER_MODEL = "accounts.User"  # spec 001: antes de la primera migración
-MIDDLEWARE = [
-    # ... los de Django por defecto ...
-    "django.contrib.auth.middleware.LoginRequiredMiddleware",  # spec 002
-    "apps.authz.middleware.PermissionsMiddleware",  # spec 004
-]
-LOGIN_URL = "accounts:login"
-LOGIN_REDIRECT_URL = "core:home"
-LOGOUT_REDIRECT_URL = "accounts:login"
-SESSION_ENGINE = "django.contrib.sessions.backends.db"
-SESSION_COOKIE_AGE = 60 * 60 * 9
-SESSION_EXPIRE_AT_BROWSER_CLOSE = True
-# prod: SESSION_COOKIE_SECURE = True, CSRF_COOKIE_SECURE = True
-```
-
-Plantilla de login: input `name="username" type="email"` con etiqueta "Correo electrónico", `{% csrf_token %}`, `next` oculto, error genérico "Correo o contraseña incorrectos".
-
-### 11.2 Organización y expediente (`apps/org`, `apps/employees`, spec 003)
-
-```python
-# apps/org/models.py
-class Department(models.Model):
-    name = models.CharField("nombre", max_length=100, unique=True)
-    receives_tickets = models.BooleanField(default=False)
-
-    class Meta:
-        db_table = "departments"
-
-
-class Branch(models.Model):  # sucursal: solo filtra, no da permisos
-    name = models.CharField("nombre", max_length=100, unique=True)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        db_table = "branches"
-
-
-# apps/employees/models.py
-class Employee(models.Model):
-    user = models.OneToOneField(
-        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="employee"
-    )
-    employee_number = models.CharField("número de empleado", max_length=20, unique=True)
-    first_name = models.CharField("nombre", max_length=100)
-    last_name = models.CharField("apellidos", max_length=100)
-    email = models.EmailField("correo empresarial", unique=True)  # = correo de acceso
-    phone = models.CharField("teléfono empresarial", max_length=30)
-    birth_date = models.DateField("fecha de nacimiento")  # dato personal (P5, P11)
-    position = models.CharField("puesto", max_length=100)
-    department = models.ForeignKey("org.Department", null=True, on_delete=models.PROTECT)
-    branch = models.ForeignKey("org.Branch", null=True, on_delete=models.PROTECT)
-    manager = models.ForeignKey(
-        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="subordinates"
-    )
-    hire_date = models.DateField("fecha de ingreso")
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        db_table = "employees"
-```
+- [`apps/org/models.py`](../apps/org/models.py): `Department` (`receives_tickets`) y `Branch` (sucursal: solo filtra, no da permisos).
+- [`apps/employees/models.py`](../apps/employees/models.py): `Employee`, con `user` opcional y único (`related_name="employee"`), departamento, sucursal y jefe directo. La fecha de nacimiento es un dato personal (P5, P11).
+- Escrituras auditadas en [`apps/org/services.py`](../apps/org/services.py) y [`apps/employees/services.py`](../apps/employees/services.py), con `audit_values` y `audit_changes` de [`apps/audit/services.py`](../apps/audit/services.py); lecturas en [`apps/org/selectors.py`](../apps/org/selectors.py) y [`apps/employees/selectors.py`](../apps/employees/selectors.py).
 
 ### 11.3 Rol TI con todo el catálogo (`apps/authz`, spec 004)
 
@@ -381,7 +300,7 @@ def handle(self, *args, **opts):
     Permission.objects.exclude(code__in=PERMISSIONS).delete()  # catálogo cerrado
 ```
 
-### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 007)
+### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 008)
 
 ```css
 /* static/css/bootstrap-bridge.css — conecta tokens.css con Bootstrap (una sola vez) */
@@ -401,7 +320,7 @@ def handle(self, *args, **opts):
 ```
 
 ```python
-# apps/core/models.py (spec 007)
+# apps/core/models.py (spec 008)
 class Theme(models.Model):
     slug = models.SlugField(unique=True)  # debe existir static/css/themes/<slug>.css
     name = models.CharField(max_length=80)
