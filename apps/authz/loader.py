@@ -9,9 +9,10 @@ from .permissions import SCOPE_RANK
 def load_access(user):
     """Deja en el usuario `perms`, `employee_id` y `department_id`, con dos consultas."""
     perms = {}
-    rows = RolePermission.objects.filter(role__user_roles__user=user).values_list(
-        "permission__code", "scope"
-    )
+    # Un alcance desconocido, escrito sin pasar por `clean()`, no da nada.
+    rows = RolePermission.objects.filter(
+        role__user_roles__user=user, scope__in=SCOPE_RANK
+    ).values_list("permission__code", "scope")
     for code, scope in rows:
         if code not in perms or SCOPE_RANK[scope] > SCOPE_RANK[perms[code]]:
             perms[code] = scope

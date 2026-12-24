@@ -4,6 +4,7 @@ Solo muestra u oculta menús y botones: la protección está en la vista y en el
 """
 
 from django import template
+from django.db.models import Model
 
 from ..authorize import authorize
 
@@ -29,8 +30,9 @@ class IfCanNode(template.Node):
         record = None
         if self.record is not None:
             record = self.record.resolve(context, ignore_failures=True)
-            # Si el registro no llegó, preguntar en general mostraría de más.
-            if record is None:
+            # Si el registro no llegó, preguntar en general mostraría de más. Django da `None` o
+            # "" según qué falte.
+            if not isinstance(record, Model):
                 return False
         return authorize(request.user, self.perm.resolve(context), record)
 

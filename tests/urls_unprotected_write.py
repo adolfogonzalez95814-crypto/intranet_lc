@@ -22,6 +22,7 @@ def delete_only(request):
 
 urlpatterns = [
     *base_patterns,
+    path("admin/reportes/borrar/", write),  # fuera de la consola, aunque lo parezca
     path("sin-permiso/", write),
     path("sin-permiso/<int:pk>/", write_record),
     path("solo-borrar/", delete_only),

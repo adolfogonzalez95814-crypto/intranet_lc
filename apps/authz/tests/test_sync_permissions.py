@@ -102,3 +102,10 @@ def test_if_it_fails_nothing_is_left_halfway(monkeypatch):
     with pytest.raises(RuntimeError):
         sync()
     assert snapshot() == before
+
+
+def test_it_role_is_recognized_even_if_its_name_changes(monkeypatch):
+    Role.objects.filter(system_key=Role.IT).update(name="Sistemas")
+    monkeypatch.setitem(PERMISSIONS, "tickets.view", Perm("Ver tickets", ("own", "department")))
+    sync()
+    assert scopes_of("Sistemas")["tickets.view"] == "department"

@@ -4,6 +4,7 @@ import pytest
 
 from apps.accounts.models import User
 from apps.authz import services
+from apps.authz.authorize import authorize
 from apps.authz.models import Permission, Role, RolePermission, UserRole
 from apps.authz.permissions import PERMISSIONS, SCOPE_RANK
 
@@ -92,3 +93,17 @@ def test_if_it_fails_nothing_is_left_halfway(user, monkeypatch, target):
     monkeypatch.undo()
     assert state(user) == (["Empleado", "RH"], False, False)
     assert (user.is_staff, user.is_superuser) == (False, False)
+
+
+def test_new_roles_count_on_the_same_object(user):
+    services.set_user_roles(user, [role("RH")])
+    assert authorize(user, "employees.manage")
+    services.set_user_roles(user, [])
+    assert not authorize(user, "employees.manage")
+
+
+def test_system_roles_are_recognized_even_if_their_name_changes(user):
+    Role.objects.filter(system_key=Role.BASE).update(name="Personal")
+    Role.objects.filter(system_key=Role.IT).update(name="Sistemas")
+    services.set_user_roles(user, [role("Sistemas")])
+    assert state(user) == (["Personal", "Sistemas"], True, True)

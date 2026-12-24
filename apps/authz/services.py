@@ -44,3 +44,5 @@ def set_user_roles(user, roles):
     is_it = any(role.system_key == Role.IT for role in wanted)
     type(user).objects.filter(pk=user.pk).update(is_staff=is_it, is_superuser=is_it)
     user.is_staff = user.is_superuser = is_it
+    if hasattr(user, "perms"):
+        del user.perms  # los permisos ya cargados son los de antes

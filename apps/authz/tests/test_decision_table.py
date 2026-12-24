@@ -11,6 +11,8 @@ from apps.authz import rules
 from apps.authz.authorize import authorize
 from apps.authz.models import Permission, Role, RolePermission, UserRole
 from apps.authz.permissions import PERMISSIONS
+from apps.authz.scope_filter import scope_filter
+from apps.employees.models import Employee
 
 pytestmark = pytest.mark.django_db
 
@@ -33,6 +35,18 @@ def test_row_02_permission_outside_the_catalog_is_denied_and_logged(org, caplog)
         assert not can(org, "ti", "tickets.delete")
     assert [r.levelno for r in caplog.records] == [logging.ERROR, logging.ERROR]
     assert "tickets.delete" in caplog.text
+
+
+def test_row_02_a_retired_code_still_in_the_database_is_denied(org):
+    """Entre un despliegue y `sync_permissions`, TI todavía tiene en la BD lo retirado."""
+    retired = Permission.objects.create(code="old.view", description="Retirado")
+    it_role = Role.objects.get(system_key=Role.IT)
+    RolePermission.objects.create(role=it_role, permission=retired, scope="all")
+    assert not can(org, "ti", "old.view")
+    assert not can(org, "ti", "old.view", "ana")
+    assert not Employee.objects.filter(
+        scope_filter(org.users["ti"], "old.view", "employee")
+    ).exists()
 
 
 def test_row_11_department_scope_without_department_is_denied(org):
@@ -86,6 +100,16 @@ def test_row_26_a_block_rule_beats_every_permission(org, monkeypatch):
     assert not can(org, "ti", record="ana")
     assert not can(org, "ana", record="ana")
     assert can(org, "ti", record="luis")
+
+
+def test_row_26_a_block_rule_also_beats_a_grant_rule(org, monkeypatch):
+    blocked = org.employees["luis"].pk
+    assert can(org, "ana", record="luis")
+    example = rules.Rule(
+        VIEW, "employee", lambda user, record: record.pk == blocked, lambda user: Q(pk=blocked)
+    )
+    monkeypatch.setattr(rules, "BLOCK_RULES", [example])
+    assert not can(org, "ana", record="luis")
 
 
 def test_direct_manager_rule_only_grants_viewing_direct_reports(org):
@@ -161,3 +185,16 @@ def test_the_loaded_attributes_describe_the_person(org):
 def test_a_record_of_an_undeclared_type_fails_loudly(org):
     with pytest.raises(TypeError, match="Department"):
         authorize(org.users["luis"], VIEW, org.finance)
+
+
+def test_an_unknown_scope_in_the_database_grants_nothing(org):
+    """La BD no lo impide si alguien escribe sin pasar por `clean()`."""
+    permission = Permission.objects.get(code=VIEW)
+    role = Role.objects.create(name="Dañado")
+    RolePermission.objects.create(role=role, permission=permission, scope="otro")
+    UserRole.objects.create(user=org.users["roleless_boss"], role=role)
+    assert not can(org, "roleless_boss", record="roleless_boss")
+    # Junto a un rol correcto, vale el correcto.
+    UserRole.objects.create(user=org.users["luis"], role=role)
+    assert can(org, "luis", record="luis")
+    assert not can(org, "luis", record="eva")

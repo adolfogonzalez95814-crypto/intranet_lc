@@ -80,7 +80,17 @@ vistas de prueba de `tests/urls_authz.py`.
 - [X] T408 [US2] Tests RED en `apps/authz/tests/test_middleware.py` y `apps/authz/tests/test_decorators.py` con vistas de prueba en `tests/urls_authz.py` (consulta, escritura, escritura con registro y parcial HTMX): 403 "Acceso denegado" con su texto y "Ir al inicio" sin datos del registro, misma 403 en el parcial y sin cambios en los datos, rol retirado, permiso de un rol cambiado, y empleado o departamento cambiado que se notan en el siguiente clic con la sesión abierta, y dos consultas más por petición como máximo, ninguna en vistas públicas. Implementar `require()` y `AccessDenied` en `apps/authz/authorize.py`, `@require_perm` en `apps/authz/decorators.py` (marca `required_permission`; falla al importar si el código no está en el catálogo) y `PermissionsMiddleware.process_view` en `apps/authz/middleware.py`, puesto en `config/settings/base.py` justo después de `LoginRequiredMiddleware` (FR-012, FR-013, SC-004, research R4 y R6)
 - [X] T409 [P] [US2] Tests RED en `apps/authz/tests/test_templatetags.py` y etiqueta `{% if_can "permiso" [registro] %}…{% else %}…{% endif_can %}` en `apps/authz/templatetags/authz.py`, que llama a `authorize()`; probar con y sin registro, con y sin `else`, y que la acción oculta enviada directamente se deniega (FR-014, research R11)
 - [X] T410 [P] [US2] Tests RED en `tests/test_routes_permissions.py`: recorre todas las rutas fuera de `/admin` y exige `required_permission`, un 405 ante POST o estar en la lista de tres excepciones (entrar, salir y cambiar la contraseña); probar también que falla con una escritura sin permiso, definida en `tests/urls_unprotected_write.py`. `home` y `health` pasan a `@require_safe` en `apps/core/views.py` (FR-015, SC-007, research R10)
-- [ ] T411 [US2] Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T401 a T410 contra FR-001 a FR-016 de `specs/004-autorizacion/spec.md` y `docs/PERMISOS.md` §4 a §6 y §12; correcciones en su propio commit y resultado anotado bajo esta tarea
+- [X] T411 [US2] Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T401 a T410 contra FR-001 a FR-016 de `specs/004-autorizacion/spec.md` y `docs/PERMISOS.md` §4 a §6 y §12; correcciones en su propio commit y resultado anotado bajo esta tarea
+  - **Resultado (2026-12-24)**: sin hallazgos graves; ninguna vía concede lo que niegan los 11 pasos.
+    33 mutaciones del código, 28 detectadas por los tests.
+  - Corregido: `{% if_can %}` con una relación que falta (mostraba de más o daba error 500), permisos
+    viejos en el mismo objeto tras `set_user_roles`, alcance desconocido en la BD, rutas propias que
+    empiezan con `admin/` fuera de la prueba de rutas, y pruebas del paso 2, del bloqueo sobre la
+    concesión y de roles de sistema renombrados.
+  - Queda anotado, sin efecto hoy: una regla nueva cuyo `query` devuelva `Q()` vacío no bloquea en
+    los listados, y una que cruce una relación a muchos duplica filas; las marcas de consola en
+    memoria no se deshacen si falla la transacción de quien llama a `set_user_roles`; y
+    `sync_permissions` no ajusta en los demás roles un alcance que un permiso deje de admitir.
 
 **Checkpoint**: la decisión y el listado coinciden; `apps/authz` al 100 % de cobertura.
 

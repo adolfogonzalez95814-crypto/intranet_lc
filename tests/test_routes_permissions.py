@@ -14,9 +14,9 @@ def routes(patterns=None, prefix="", namespace=""):
     """Todas las rutas fuera de /admin, también las que llevan parámetros."""
     for pattern in get_resolver().url_patterns if patterns is None else patterns:
         route = prefix + str(pattern.pattern)
-        if route.startswith("admin/"):
-            continue
         if isinstance(pattern, URLResolver):
+            if pattern.namespace == "admin":
+                continue
             inner = f"{namespace}{pattern.namespace}:" if pattern.namespace else namespace
             yield from routes(pattern.url_patterns, route, inner)
         else:
@@ -63,7 +63,12 @@ def test_every_write_requires_a_permission():
 
 @pytest.mark.urls("tests.urls_unprotected_write")
 def test_a_write_without_permission_is_detected():
-    assert unprotected() == ["/sin-permiso/", "/sin-permiso/<int:pk>/", "/solo-borrar/"]
+    assert unprotected() == [
+        "/admin/reportes/borrar/",
+        "/sin-permiso/",
+        "/sin-permiso/<int:pk>/",
+        "/solo-borrar/",
+    ]
 
 
 @pytest.mark.urls("tests.urls_authz")

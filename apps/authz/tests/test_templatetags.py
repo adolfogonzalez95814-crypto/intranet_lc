@@ -91,3 +91,10 @@ def test_view_and_template_share_the_two_queries(client, org):
     with CaptureQueriesContext(connection) as panel:
         client.get(f"/panel/{org.employees['ana'].pk}/")
     assert len(panel) == len(plain) + 1
+
+
+@pytest.mark.parametrize("who", ["rh", "boss_a", "luis"])
+def test_an_account_without_employee_hides(org, who):
+    # Django resuelve la relación uno a uno que falta como "" y no como None.
+    source = '{% if_can "employees.view" account.employee %}sí{% else %}no{% endif_can %}'
+    assert render(source, org.users[who], account=org.users["technical"]) == "no"
