@@ -2,13 +2,16 @@ from django.contrib.auth.decorators import login_not_required
 from django.http import HttpResponseServerError, JsonResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
+from django.views.decorators.http import require_safe
 
 
+@require_safe
 def home(request):
     return render(request, "core/home.html")
 
 
 @login_not_required
+@require_safe
 def health(request):
     """Salud del servicio (FR-017): sin BD ni autenticación.
 
