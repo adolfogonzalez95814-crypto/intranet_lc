@@ -62,7 +62,7 @@ vistas de prueba de `tests/urls_authz.py`.
 **Independent Test**: en una base recién preparada, `sync_permissions` deja los permisos y roles de FR-001 y FR-003; ejecutarlo otra vez no cambia nada.
 
 - [X] T403 [US1] Tests RED en `apps/authz/tests/test_initial_roles.py` y migración `apps/authz/migrations/0002_initial_roles.py` (`RunPython` con reversa; permisos, roles, descripciones y matriz de FR-003 como literales, sin importar el catálogo, research R7); incluye el **test de catálogo** de `docs/PERMISOS.md` §12 (cada fila de `role_permissions` existe en el catálogo y usa un alcance válido) y que solo Empleado (`base`) y TI (`it`) son de sistema (FR-003, FR-016)
-- [ ] T404 [US1] Tests RED en `apps/authz/tests/test_sync_permissions.py` (con `call_command`: escenarios 1–5 de la US1 con un catálogo modificado por el test, el **test de rol TI** de §12, segunda ejecución sin cambios, texto de salida y ningún evento de auditoría); `authz.services.sync_catalog()` en `apps/authz/services.py` y comando `apps/authz/management/commands/sync_permissions.py`, que imprime cuántos permisos hay y cuáles se retiraron (FR-004, SC-010, research R12)
+- [X] T404 [US1] Tests RED en `apps/authz/tests/test_sync_permissions.py` (con `call_command`: escenarios 1–5 de la US1 con un catálogo modificado por el test, el **test de rol TI** de §12, segunda ejecución sin cambios, texto de salida y ningún evento de auditoría); `authz.services.sync_catalog()` en `apps/authz/services.py` y comando `apps/authz/management/commands/sync_permissions.py`, que imprime cuántos permisos hay y cuáles se retiraron (FR-004, SC-010, research R12)
 
 **Checkpoint**: catálogo y roles cargados; ninguna cuenta los tiene todavía.
 
