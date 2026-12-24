@@ -111,7 +111,9 @@ import datetime  # noqa: E402
 
 from django.contrib.auth import SESSION_KEY  # noqa: E402
 from django.contrib.auth.models import Group, Permission  # noqa: E402
+from django.db import connection  # noqa: E402
 from django.test import Client  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
 
 from apps.audit.models import AuditLog  # noqa: E402
 from apps.authz.authorize import authorize  # noqa: E402
@@ -341,12 +343,14 @@ def test_change_shows_legacy_email_read_only(ti_client):
     assert 'name="legacy_email"' not in html
 
 
-def test_list_shows_name_employee_login_email_ti_and_active(ti_client, ana, alopez):
+def test_list_shows_name_employee_login_email_roles_and_active(ti_client, ana, alopez):
     html = ti_client.get("/admin/accounts/user/").content.decode()
 
-    for column in ("username", "full_name", "employee_label", "login_email", "is_ti", "is_active"):
+    columns = ("username", "full_name", "employee_label", "login_email", "role_names", "is_active")
+    for column in columns:
         assert f'class="sortable column-{column}' in html or f'class="column-{column}' in html
-    for header in ("Nombre de usuario", "Empleado", "Correo de acceso"):
+    assert "column-is_ti" not in html
+    for header in ("Nombre de usuario", "Empleado", "Correo de acceso", "Roles"):
         assert header in html
     assert "López, Ana (E-0001)" in html
     assert "ana.lopez@lopezcastro.com" in html
@@ -738,3 +742,98 @@ def test_console_history_keeps_one_entry_per_edit(ti_client, mruiz):
     assert "Roles" in first.get_change_message()
     assert "Roles" not in second.get_change_message()
     assert "Active" in second.get_change_message()  # el historial guarda la etiqueta sin traducir
+
+
+# --- T417: listado por roles, sin borrar cuentas y sin grupos (004 US4-1, US4-6, US4-10;
+# FR-005, FR-020, FR-032, FR-034) ---
+
+LIST_URL = "/admin/accounts/user/"
+
+
+def role_cells(html):
+    """`{usuario: texto de su celda "Roles"}` del listado."""
+    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S)
+    cells = {}
+    for row in rows:
+        name = re.search(r'class="field-username"><a [^>]*>([^<]+)</a>', row)
+        roles = re.search(r'class="field-role_names[^"]*">([^<]*)<', row)
+        if name and roles:
+            cells[name.group(1)] = roles.group(1)
+    return cells
+
+
+def test_list_shows_the_roles_of_each_account(ti_client, mruiz):
+    """US4-1: los nombres, ordenados como en la auditoría; sin roles, una raya."""
+    set_user_roles(mruiz, [role("RH"), role("Jefe")])
+    User.objects.create_user("sinrol")
+
+    cells = role_cells(ti_client.get(LIST_URL).content.decode())
+
+    assert cells == {"mruiz": "Empleado, Jefe, RH", "sinrol": "—", "ti": "Empleado, TI"}
+
+
+def test_list_queries_do_not_grow_with_the_number_of_accounts(ti_client):
+    def count():
+        with CaptureQueriesContext(connection) as captured:
+            assert ti_client.get(LIST_URL).status_code == 200
+        return len(captured)
+
+    make_account("uno", "Jefe")
+    few = count()
+    for number in range(8):
+        make_account(f"cuenta{number}", "Jefe", "RH")
+
+    assert count() == few
+
+
+def test_list_filters_by_role(ti_client):
+    """US4-6."""
+    rosa = make_account("rosa", "RH", "Jefe")
+    make_account("jorge", "Jefe")
+    html = ti_client.get(LIST_URL).content.decode()
+    link = f"?user_roles__role__id__exact={role('RH').pk}"
+    assert link in html
+
+    response = ti_client.get(LIST_URL + link)
+
+    assert list(response.context["cl"].result_list) == [rosa]
+
+
+def test_list_keeps_only_the_role_and_state_filters(ti_client):
+    cl = ti_client.get(LIST_URL).context["cl"]
+
+    assert [spec.title for spec in cl.filter_specs] == ["rol", "activo"]
+
+
+def test_accounts_cannot_be_deleted_one_by_one(ti_client, alopez, ana):
+    """US4-10 y FR-034."""
+    delete_url = f"{LIST_URL}{alopez.pk}/delete/"
+
+    assert delete_url not in ti_client.get(change_url(alopez)).content.decode()
+    assert ti_client.get(delete_url).status_code == 403
+    assert ti_client.post(delete_url, {"post": "yes"}).status_code == 403
+    ana.refresh_from_db()
+    assert ana.user == alopez
+
+
+def test_accounts_cannot_be_deleted_in_bulk(ti_client, alopez):
+    before = account_state(alopez)
+    assert "delete_selected" not in ti_client.get(LIST_URL).content.decode()
+
+    ti_client.post(
+        LIST_URL,
+        {"action": "delete_selected", "_selected_action": [alopez.pk], "post": "yes"},
+    )
+
+    assert account_state(alopez) == before
+
+
+def test_groups_are_not_in_the_console(ti_client):
+    """FR-005."""
+    group = Group.objects.create(name="Admins")
+    html = ti_client.get("/admin/").content.decode()
+
+    assert "/admin/auth/" not in html
+    assert "Grupos" not in html
+    for url in ("", "add/", f"{group.pk}/change/"):
+        assert ti_client.get(f"/admin/auth/group/{url}").status_code == 404, url

@@ -1,5 +1,6 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseRedirect
 from django.views.decorators.debug import sensitive_variables
@@ -8,12 +9,23 @@ from . import services
 from .forms import UserAddForm, UserChangeForm
 from .models import User
 
+# El acceso se da solo con roles (004 FR-005). Lo registra `django.contrib.auth.admin`.
+admin.site.unregister(Group)
+
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
     ordering = ("username",)
-    list_display = ("username", "full_name", "employee_label", "login_email", "is_ti", "is_active")
+    list_display = (
+        "username",
+        "full_name",
+        "employee_label",
+        "login_email",
+        "role_names",
+        "is_active",
+    )
     list_select_related = ("employee",)
+    list_filter = ("user_roles__role", "is_active")
     search_fields = ("username", "first_name", "last_name", "employee__email", "legacy_email")
     form = UserChangeForm
     readonly_fields = ("legacy_email",)
@@ -44,9 +56,17 @@ class UserAdmin(DjangoUserAdmin):
     def login_email(self, user):
         return user.login_email or "—"
 
-    @admin.display(description="TI", boolean=True, ordering="is_staff")
-    def is_ti(self, user):
-        return user.is_staff
+    @admin.display(description="Roles")
+    def role_names(self, user):
+        # Recorre lo precargado, sin una consulta por fila; mismo orden que en la auditoría.
+        return ", ".join(sorted(link.role.name for link in user.user_roles.all())) or "—"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("user_roles__role")
+
+    def has_delete_permission(self, request, obj=None):
+        """Las cuentas no se borran, solo se desactivan (004 FR-034)."""
+        return False
 
     def get_form(self, request, obj=None, **kwargs):
         form = super().get_form(request, obj, **kwargs)
