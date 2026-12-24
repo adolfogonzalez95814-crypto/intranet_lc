@@ -1,9 +1,38 @@
 """Escrituras de permisos y roles."""
 
+import logging
+
 from django.db import transaction
+
+from apps.audit.services import log_event
 
 from .models import Permission, Role, RolePermission, UserRole
 from .permissions import PERMISSIONS, SCOPE_RANK
+
+logger = logging.getLogger(__name__)
+
+
+def log_denied(request, denied):
+    """Deja en la auditoría una escritura denegada (FR-028), sin nada de lo que se envió.
+
+    Si no se puede escribir, queda el error técnico: la petición sigue denegada.
+    """
+    if denied.resource is None:
+        entity, entity_id = "endpoint", request.resolver_match.view_name
+    else:
+        entity, entity_id = denied.resource._meta.model_name, denied.resource.pk
+    try:
+        log_event(
+            request.user,
+            denied.perm,
+            entity,
+            str(entity_id)[:64],  # una ruta puede pasar del largo de la columna
+            result="DENY",
+            # `path` no lleva la cadena de consulta.
+            data={"permission": denied.perm, "method": request.method, "path": request.path},
+        )
+    except Exception:
+        logger.exception("No se pudo auditar la denegación de %s", denied.perm)
 
 
 @transaction.atomic
