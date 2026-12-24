@@ -8,7 +8,7 @@ from django.template import engines
 from django.urls import path
 from django.utils.decorators import method_decorator
 from django.views import View
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.authz.authorize import require
 from apps.authz.decorators import require_perm
@@ -25,6 +25,13 @@ PANEL = """{% load authz %}
 {% if_can "users.view" %}[cuentas]{% endif_can %}
 {% if_can "employees.view" record %}[ver]{% else %}[no ver]{% endif_can %}
 {% if_can "employees.manage" record %}<button>Cambiar</button>{% endif_can %}"""
+
+
+# Un módulo que aún no existe: la página usa el layout y muestra su entrada solo con el permiso.
+MODULE = """{% extends "base.html" %}{% load authz %}
+{% block content %}
+{% if_can "module.rh.access" %}<a data-ui="test-module">Módulo de prueba</a>{% endif_can %}
+{% endblock %}"""
 
 
 def render_source(request, source, **context):
@@ -61,7 +68,7 @@ def record_detail(request, pk):
 
 @require_POST
 @require_perm("employees.manage")
-def write(request, pk):
+def write(request, pk=None, extra=None):
     Employee.objects.filter(pk=pk).update(phone=request.POST["phone"])
     return HttpResponse("guardado")
 
@@ -77,6 +84,10 @@ def write_record(request, pk):
     return HttpResponse("guardado")
 
 
+# Escritura sin sesión posible: la denegación no tiene a quién atribuirse (FR-029).
+public_write = login_not_required(require_perm("employees.manage")(plain))
+
+
 @method_decorator(require_perm("module.rh.access"), name="dispatch")
 class ClassView(View):
     def get(self, request):
@@ -86,6 +97,11 @@ class ClassView(View):
 def panel(request, pk=None):
     record = Employee.objects.filter(pk=pk).first()
     return render_source(request, PANEL, record=record)
+
+
+@require_GET
+def module_page(request):
+    return render_source(request, MODULE)
 
 
 urlpatterns = [
@@ -98,6 +114,10 @@ urlpatterns = [
     path("escritura/<int:pk>/", write),
     path("escritura-registro/<int:pk>/", write_record),
     path("clase/", ClassView.as_view()),
+    path("modulo/", module_page),
+    path("escritura-nombrada/<int:pk>/", write, name="test-write"),
+    path("escritura-larga/<str:extra>/", write, name="ruta-" + "x" * 80),
+    path("escritura-publica/", public_write),
     path("panel/", panel),
     path("panel/<int:pk>/", panel),
 ]

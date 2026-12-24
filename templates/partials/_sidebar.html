@@ -3,16 +3,14 @@
     <div class="sidebar__avatar" data-ui="avatar"><span class="material-symbols-outlined" aria-hidden="true">person</span></div>
     <div>
       <div class="sidebar__name" data-ui="user-name">{{ request.user.get_full_name|default:request.user.username }}</div>
-      <div class="sidebar__role" data-ui="user-role">Rol del usuario</div>
+      <div class="sidebar__role" data-ui="user-role">{{ request.user.role_label }}</div>
     </div>
   </div>
   <nav class="sidebar__nav" data-ui="nav" aria-label="Módulos">
-    <a class="sidebar__item" data-ui="nav-item" href="{% url 'core:home' %}" aria-current="page">
+    {# Cada módulo agrega aquí su entrada dentro de if_can con su permiso (FR-026). #}
+    <a class="sidebar__item" data-ui="nav-item" href="{% url 'core:home' %}"{% if request.resolver_match.view_name == "core:home" %} aria-current="page"{% endif %}>
       <span class="material-symbols-outlined" aria-hidden="true">home</span><span>Home</span>
     </a>
-    <span class="sidebar__item" data-ui="nav-item">
-      <span class="material-symbols-outlined" aria-hidden="true">group</span><span>Empleados/Usuarios</span>
-    </span>
   </nav>
   <div class="sidebar__footer">
     <a class="sidebar__item" data-ui="password-change-link" href="{% url 'accounts:password_change' %}">
