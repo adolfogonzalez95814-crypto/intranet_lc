@@ -128,3 +128,26 @@ def test_if_logging_fails_an_edit_is_rolled_back(actor, monkeypatch):
     with pytest.raises(RuntimeError):
         services.save_employee(actor, employee)
     assert Employee.objects.get(pk=employee.pk).position == "Analista"
+
+
+@pytest.mark.parametrize("linked_before", [True, False], ids=["retirado", "puesto"])
+def test_an_old_form_does_not_change_the_account_link(actor, linked_before):
+    """004 T418: el vínculo decide lo que ve una persona y solo lo cambia la cuenta."""
+    account = get_user_model().objects.create_user("ana")
+    employee = services.save_employee(actor, new_employee())
+    Employee.objects.filter(pk=employee.pk).update(user=account if linked_before else None)
+    stale = Employee.objects.get(pk=employee.pk)
+    current = None if linked_before else account
+    Employee.objects.filter(pk=employee.pk).update(user=current)
+    stale.position = "Directora"
+
+    services.save_employee(actor, stale)
+
+    stored = Employee.objects.get(pk=employee.pk)
+    assert (stored.user, stored.position) == (current, "Directora")
+
+
+def test_editing_saves_every_field_of_the_model_except_the_account_link():
+    """La edición guarda una lista fija: un campo nuevo que falte en ella se perdería sin aviso."""
+    names = {field.name for field in Employee._meta.concrete_fields}
+    assert set(services.AUDITED_FIELDS) == names - {"id", "user"}

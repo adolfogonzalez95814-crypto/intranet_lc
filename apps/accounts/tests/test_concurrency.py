@@ -6,6 +6,7 @@ En el cruce de dos personas de TI, la primera se detiene antes de escribir nada:
 frenan las lecturas bloqueantes, no los bloqueos que dejan después sus escrituras.
 """
 
+import datetime
 import threading
 import time
 from contextlib import contextmanager
@@ -19,6 +20,8 @@ from apps.accounts import services
 from apps.audit.models import AuditLog
 from apps.authz.models import Role, UserRole
 from apps.authz.services import set_user_roles
+from apps.employees.models import Employee
+from apps.employees.services import save_employee
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -111,13 +114,21 @@ def wait_until_blocked(thread):
     pytest.fail("no se vio a la segunda transacción esperando un bloqueo")
 
 
+def is_write(sql):
+    return sql.startswith(("INSERT", "UPDATE", "DELETE"))
+
+
+def is_employee_lock(sql):
+    return "FROM `employees`" in sql and "FOR UPDATE" in sql
+
+
 @contextmanager
-def paused_before_first_write(second):
-    """Antes de la primera escritura de esta conexión, lanza `second` y espera a verlo parado."""
+def paused_before(second, matches=is_write):
+    """Antes de la primera consulta que cumple `matches`, lanza `second` y la ve parada."""
     paused = []
 
     def wrapper(execute, sql, params, many, context):
-        if not paused and sql.startswith(("INSERT", "UPDATE", "DELETE")):
+        if not paused and matches(sql):
             paused.append(sql)
             second.start()
             wait_until_blocked(second)
@@ -125,7 +136,7 @@ def paused_before_first_write(second):
 
     with connection.execute_wrapper(wrapper):
         yield
-    assert paused, "la primera transacción no escribió nada"
+    assert paused, "la primera transacción no llegó a esa consulta"
 
 
 def remove_it_role(actor_pk, target_pk):
@@ -153,7 +164,7 @@ def test_two_it_people_acting_on_each_other_apply_only_one_change(ti_pair, chang
     one, other = ti_pair[winner], ti_pair[1 - winner]
 
     with worker(lambda: change(other.pk, one.pk)) as second:
-        with transaction.atomic(), paused_before_first_write(second):
+        with transaction.atomic(), paused_before(second):
             change(one.pk, other.pk)
 
     assert isinstance(second.error, PermissionDenied), repr(second.error)
@@ -197,3 +208,64 @@ def test_the_actor_role_is_read_as_committed_even_under_repeatable_read(ti_pair)
 
     assert active_it_accounts() == [target.pk]
     assert not AuditLog.objects.exists()
+
+
+def reset(actor_pk, target_pk):
+    services.reset_password(User.objects.get(pk=actor_pk), User.objects.get(pk=target_pk))
+
+
+def set_manual(actor_pk, target_pk):
+    actor, target = User.objects.get(pk=actor_pk), User.objects.get(pk=target_pk)
+    services.set_password(actor, target, "clave-Nueva-456-xyz")
+
+
+@pytest.mark.parametrize("change", [reset, set_manual])
+def test_two_it_people_resetting_each_other_wait_without_deadlock(ti_pair, change):
+    one, other = ti_pair
+
+    with worker(lambda: change(other.pk, one.pk)) as second:
+        with transaction.atomic(), paused_before(second):
+            change(one.pk, other.pk)
+
+    assert second.error is None, repr(second.error)
+    assert AuditLog.objects.filter(action="users.reset_password").count() == 2
+
+
+def make_employee(user):
+    return Employee.objects.create(
+        user=user,
+        employee_number="E-0001",
+        first_name="Ana",
+        last_name="López",
+        position="Analista",
+        email="ana@lopezcastro.com",
+        phone="5551234567",
+        birth_date=datetime.date(1990, 5, 17),
+        hire_date=datetime.date(2020, 1, 6),
+    )
+
+
+def test_editing_the_own_employee_while_the_account_is_edited_does_not_deadlock(ti_pair):
+    """A edita su ficha de empleado y B edita la cuenta de A: ambos toman primero las cuentas."""
+    edited, editor = ti_pair
+    employee = make_employee(edited)
+
+    def edit_own_record():
+        mine = Employee.objects.get(pk=employee.pk)
+        mine.position = "Directora"
+        save_employee(User.objects.get(pk=edited.pk), mine)
+
+    def edit_account():
+        actor, target = User.objects.get(pk=editor.pk), User.objects.get(pk=edited.pk)
+        target.first_name = "Ana"
+        services.update_user(
+            actor, target, Employee.objects.get(pk=employee.pk), [Role.objects.get(system_key="it")]
+        )
+
+    with worker(edit_own_record) as second:
+        with transaction.atomic(), paused_before(second, is_employee_lock):
+            edit_account()
+
+    assert second.error is None, repr(second.error)
+    assert Employee.objects.get(pk=employee.pk).position == "Directora"
+    assert User.objects.get(pk=edited.pk).first_name == "Ana"
