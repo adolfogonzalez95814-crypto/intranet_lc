@@ -2,7 +2,7 @@
 
 from django.db import transaction
 
-from .models import Permission, Role, RolePermission
+from .models import Permission, Role, RolePermission, UserRole
 from .permissions import PERMISSIONS, SCOPE_RANK
 
 
@@ -28,3 +28,19 @@ def sync_catalog():
             defaults={"scope": max(perm.scopes, key=SCOPE_RANK.get)},
         )
     return retired_codes
+
+
+@transaction.atomic
+def set_user_roles(user, roles):
+    """Reemplaza los roles de la cuenta y deriva de ellos el acceso a la consola (FR-022).
+
+    El rol base va siempre. Es la única escritura de `UserRole` fuera de las migraciones, para que
+    el rol TI y las marcas `is_staff` e `is_superuser` no puedan separarse.
+    """
+    wanted = {Role.objects.get(system_key=Role.BASE), *roles}
+    UserRole.objects.filter(user=user).delete()
+    UserRole.objects.bulk_create(UserRole(user=user, role=role) for role in wanted)
+
+    is_it = any(role.system_key == Role.IT for role in wanted)
+    type(user).objects.filter(pk=user.pk).update(is_staff=is_it, is_superuser=is_it)
+    user.is_staff = user.is_superuser = is_it
