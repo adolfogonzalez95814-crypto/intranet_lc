@@ -78,6 +78,7 @@ class User(AbstractUser):
 
     # Deciden quién entra y a la consola; solo se escriben si se nombran en `update_fields`.
     ACCESS_FIELDS = ("is_active", "is_staff", "is_superuser")
+    _stored_access = {}  # sus valores en la BD al leer o guardar esta instancia
 
     class Meta:
         db_table = "users"
@@ -88,6 +89,24 @@ class User(AbstractUser):
         self.username = (self.username or "").strip().lower()
         AbstractBaseUser.clean(self)
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        user = super().from_db(db, field_names, values)
+        user._remember_access(cls.ACCESS_FIELDS)
+        return user
+
+    def refresh_from_db(self, using=None, fields=None, **kwargs):
+        super().refresh_from_db(using=using, fields=fields, **kwargs)
+        self._remember_access(self.ACCESS_FIELDS if fields is None else fields)
+
+    def _remember_access(self, names):
+        stored = {
+            name: self.__dict__[name]
+            for name in names
+            if name in self.ACCESS_FIELDS and name in self.__dict__
+        }
+        self._stored_access = {**self._stored_access, **stored}
+
     def save(self, **kwargs):
         """Un guardado completo de una cuenta que ya existe no escribe `ACCESS_FIELDS`.
 
@@ -95,6 +114,9 @@ class User(AbstractUser):
         guardan entera: devolverían la consola a quien acaba de perder el rol TI, o reactivarían
         una cuenta recién desactivada. Las marcas solo las escribe `set_user_roles` (research R2).
         Los campos sin cargar siguen fuera, como en Django.
+
+        Si alguien cambió uno de esos campos y no lo nombra, falla: callarlo haría creer que una
+        cuenta quedó bloqueada.
         """
         self.username = (self.username or "").strip().lower()
         if (
@@ -104,6 +126,13 @@ class User(AbstractUser):
             and self.pk is not None
             and kwargs.get("using") in (None, self._state.db)
         ):
+            changed = [
+                name
+                for name, value in self._stored_access.items()
+                if self.__dict__.get(name, value) != value
+            ]
+            if changed:
+                raise ValueError(f"Nombre en update_fields lo que cambia: {', '.join(changed)}.")
             kwargs["update_fields"] = [
                 field.attname
                 for field in self._meta.concrete_fields
@@ -112,6 +141,8 @@ class User(AbstractUser):
                 and field.attname not in self.ACCESS_FIELDS
             ]
         super().save(**kwargs)
+        written = kwargs.get("update_fields")
+        self._remember_access(self.ACCESS_FIELDS if written is None else written)
 
     @property
     def login_email(self):

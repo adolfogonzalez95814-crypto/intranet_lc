@@ -126,11 +126,12 @@ class UserChangeForm(EmployeeLinkForm, DjangoUserChangeForm):
         super().__init__(*args, **kwargs)
         self.fields["roles"].queryset = assignable_roles()
         if self.instance.pk:
-            chosen = assignable_roles().filter(user_roles__user=self.instance)
-            self.fields["roles"].initial = list(chosen.values_list("pk", flat=True))
-            self.fields["access_state"].initial = access_state(
-                self.instance.is_active, roles_of(self.instance)
-            )
+            # Una sola lectura: las casillas y el estado que las acompaña no pueden diferir.
+            current = list(roles_of(self.instance))
+            self.fields["roles"].initial = [
+                role.pk for role in current if role.system_key != Role.BASE
+            ]
+            self.fields["access_state"].initial = access_state(self.instance.is_active, current)
         if self.own_account:
             # Django ignora lo que se envíe en un campo deshabilitado.
             for name in ("roles", "is_active"):

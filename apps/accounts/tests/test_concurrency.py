@@ -13,7 +13,7 @@ from contextlib import contextmanager
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 
 from apps.accounts import services
@@ -120,6 +120,10 @@ def is_write(sql):
 
 def is_employee_lock(sql):
     return "FROM `employees`" in sql and "FOR UPDATE" in sql
+
+
+def is_audit_insert(sql):
+    return sql.startswith(f"INSERT INTO `{AuditLog._meta.db_table}`")
 
 
 @contextmanager
@@ -269,3 +273,44 @@ def test_editing_the_own_employee_while_the_account_is_edited_does_not_deadlock(
     assert second.error is None, repr(second.error)
     assert Employee.objects.get(pk=employee.pk).position == "Directora"
     assert User.objects.get(pk=edited.pk).first_name == "Ana"
+
+
+def test_creating_an_account_while_its_employee_is_edited_does_not_deadlock(ti_pair):
+    """La misma persona de TI da de alta la cuenta de E y edita a E en otra pestaña."""
+    actor, _ = ti_pair
+    employee = make_employee(None)
+
+    def edit_employee():
+        record = Employee.objects.get(pk=employee.pk)
+        record.position = "Directora"
+        save_employee(User.objects.get(pk=actor.pk), record)
+
+    with worker(edit_employee) as second:
+        with transaction.atomic(), paused_before(second, is_audit_insert):
+            services.create_user(actor, User(username="mruiz"), employee)
+
+    assert second.error is None, repr(second.error)
+    employee.refresh_from_db()
+    assert (employee.user.username, employee.position) == ("mruiz", "Directora")
+
+
+def test_two_forms_opened_together_apply_only_the_first(ti_pair):
+    """El estado visto se compara ya con la cuenta bloqueada, no antes."""
+    first, other = ti_pair
+    target = User.objects.create_user("mruiz")
+    set_user_roles(target, [])
+    seen = services.access_state(True, [])
+    it_role = Role.objects.get(system_key=Role.IT)
+
+    def save(actor, active, roles):
+        user = User.objects.get(pk=target.pk)
+        user.is_active = active
+        services.update_user(User.objects.get(pk=actor.pk), user, None, roles, seen_state=seen)
+
+    with worker(lambda: save(other, True, [it_role])) as second:
+        with transaction.atomic(), paused_before(second):
+            save(first, False, [])
+
+    assert isinstance(second.error, ValidationError), repr(second.error)
+    stored = User.objects.get(pk=target.pk)
+    assert (stored.is_active, stored.is_staff) == (False, False)

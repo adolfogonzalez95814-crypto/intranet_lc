@@ -54,7 +54,8 @@ en el catálogo; si no, "El permiso employees.manage solo admite: Todos." junto 
   rol con `system_key = "it"` y `False` los dos si no. Solo los escribe `set_user_roles` (R2).
 - `User.save()` no escribe `is_active`, `is_staff` ni `is_superuser` de una cuenta que ya existe,
   salvo que se pidan con `update_fields`: los formularios de contraseña de Django guardan la cuenta
-  entera, con datos leídos antes, y devolverían un acceso recién retirado (T418).
+  entera, con datos leídos antes, y devolverían un acceso recién retirado (T418). Si alguien cambió
+  uno de esos campos y no lo nombra, da error en lugar de callarlo.
 - `groups` y `user_permissions` siguen existiendo por herencia de Django, pero no se muestran ni se
   usan (FR-005).
 - Atributos de la petición, no guardados (R4): `perms` (`{código: alcance}`), `role_label`,

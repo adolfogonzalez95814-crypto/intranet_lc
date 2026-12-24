@@ -78,8 +78,11 @@ def create_user(actor, user, employee=None):
     004 FR-017, FR-030).
     """
     password = generate_password()
+    user.set_password(password)
     with transaction.atomic():
-        user.set_password(password)
+        # Primero quien actúa, como en `save_employee`: la auditoría bloquea su fila y con el
+        # empleado ya tomado habría interbloqueo.
+        User.objects.select_for_update().get(pk=actor.pk)
         user.save()
         set_user_roles(user, [])  # añade el base y quita cualquier marca de consola
         _move_link(user, None, employee)

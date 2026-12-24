@@ -493,3 +493,12 @@ def test_update_user_does_not_write_back_an_old_password(actor, mruiz):
 
     stored = User.objects.get(pk=mruiz.pk)
     assert stored.first_name == "María" and stored.check_password(new)
+
+
+def test_editing_saves_every_model_field_the_console_lets_change():
+    """La edición guarda una lista fija: un campo que falte en ella se perdería sin aviso."""
+    from apps.accounts.forms import UserChangeForm
+
+    model_fields = {field.name for field in User._meta.concrete_fields}
+    editable = model_fields & set(UserChangeForm.base_fields)
+    assert set(services.EDITED_FIELDS) == editable - {"password"}  # la clave tiene su pantalla

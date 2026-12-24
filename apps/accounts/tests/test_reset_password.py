@@ -7,6 +7,7 @@ import pytest
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
+from django.views.debug import ExceptionReporter
 
 from apps.accounts import services
 from apps.audit.models import AuditLog
@@ -248,3 +249,21 @@ def test_password_services_reject_an_actor_without_it_role_or_inactive(ti, ana, 
 
     assert User.objects.get(pk=ana.pk).check_password("clave-Ana-123")
     assert not AuditLog.objects.exists()
+
+
+def test_an_error_report_does_not_show_the_written_password(client, ti, ana):
+    password = "clave-Nueva-456-xyz"
+    client.force_login(ti)
+    client.raise_request_exception = False
+
+    with mock.patch("apps.accounts.services.log_event", side_effect=RuntimeError("fallo")):
+        response = client.post(
+            password_url(ana),
+            {"password1": password, "password2": password, "usable_password": "true"},
+        )
+
+    assert response.status_code == 500
+    # El reporte que Django arma fuera de desarrollo, con las variables de cada función.
+    html = ExceptionReporter(response.wsgi_request, *response.exc_info).get_traceback_html()
+    assert "RuntimeError" in html and "set_password" in html
+    assert password not in html

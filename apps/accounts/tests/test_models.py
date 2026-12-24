@@ -95,16 +95,50 @@ def access_of(user):
 
 
 def test_full_save_of_an_existing_account_does_not_write_state_or_flags():
-    user = User.objects.create_user("x", "clave-Segura-123")
-    user.is_active, user.is_staff, user.is_superuser = False, True, True
+    """El objeto se cargó antes de que otra persona retirara el acceso."""
+    pk = User.objects.create_superuser("x", "clave-Segura-123").pk
+    user = User.objects.get(pk=pk)
+    User.objects.filter(pk=pk).update(is_active=False, is_staff=False, is_superuser=False)
     user.first_name = "Ana"
     user.set_password("otra-Clave-456")
 
     user.save()
 
-    assert access_of(user) == (True, False, False)
+    assert access_of(user) == (False, False, False)
     stored = User.objects.get(pk=user.pk)
     assert stored.first_name == "Ana" and stored.check_password("otra-Clave-456")
+
+
+@pytest.mark.parametrize("name", ACCESS)
+@pytest.mark.parametrize("origin", ["creada", "leida", "refrescada"])
+def test_changing_state_or_flags_without_naming_them_is_an_error(name, origin):
+    """Bloquear una cuenta desde un script no puede perderse sin aviso."""
+    user = User.objects.create_user("x")
+    if origin == "leida":
+        user = User.objects.get(pk=user.pk)
+    elif origin == "refrescada":
+        user.refresh_from_db()
+    before = access_of(user)
+    setattr(user, name, not getattr(user, name))
+    user.refresh_from_db(fields=["first_name"])  # releer otro campo no olvida el cambio
+    user.first_name = "Ana"
+
+    with pytest.raises(ValueError, match=name):
+        user.save()
+
+    assert access_of(user) == before
+    assert User.objects.get(pk=user.pk).first_name == ""
+
+
+def test_full_save_works_after_naming_the_state():
+    user = User.objects.create_user("x")
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    user.first_name = "Ana"
+
+    user.save()
+
+    assert access_of(user) == (False, False, False)
 
 
 def test_state_and_flags_are_written_when_named():
