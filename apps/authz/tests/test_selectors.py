@@ -53,3 +53,11 @@ def test_has_it_role_can_read_with_a_lock(django_assert_num_queries):
         assert selectors.has_it_role(user, for_update=True)
 
     assert captured.captured_queries[0]["sql"].endswith("FOR UPDATE OF `user_roles`")
+
+
+def test_permissions_of_maps_each_code_to_its_scope():
+    assert selectors.permissions_of(Role.objects.get(name="Empleado")) == {
+        "documents.view": "own",
+        "employees.view": "own",
+    }
+    assert selectors.permissions_of(Role.objects.create(name="Auditor")) == {}

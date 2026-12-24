@@ -1,6 +1,6 @@
 """Lecturas de roles para la consola."""
 
-from .models import Role, UserRole
+from .models import Role, RolePermission, UserRole
 
 
 def assignable_roles():
@@ -10,6 +10,11 @@ def assignable_roles():
 
 def roles_of(user):
     return Role.objects.filter(user_roles__user=user).order_by("name")
+
+
+def permissions_of(role):
+    """Los permisos del rol como `{código: alcance}`, la forma que se guarda y se audita."""
+    return dict(RolePermission.objects.filter(role=role).values_list("permission__code", "scope"))
 
 
 def has_it_role(user, *, for_update=False):
