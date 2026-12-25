@@ -137,6 +137,7 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 - RH y TI tienen un filtro más, "Estado" (Activos / Dados de baja; empieza en "Activos", ícono `how_to_reg`), después del de departamento: los campos de la franja se reparten el ancho entre cuatro, así que los anchos y posiciones de campo del boceto (399 px) no se comparan. A 1920 px los cuatro y los dos botones caben en una fila. "Limpiar filtros" vuelve a "Activos".
 - Con "Dados de baja" el título es "Colaboradores Dados de Baja". El contador de la pestaña sigue contando a los activos.
 - Las tarjetas de los dados de baja llevan la etiqueta "Dado de baja" al pie, junto al número, en `--color-danger-soft` con `--color-danger`, y su menú ⋮ ofrece "Editar" y "Reactivar" (ícono `person_check`).
+- El pie de la tarjeta no parte sus textos: con un número largo, o con la etiqueta en una tarjeta angosta (cerca de 330 px de ancho o menos), "Ver expediente" baja a una segunda fila, a la derecha, y la tarjeta crece unos 26 px.
 - "Ordenar por: Nombre (A-Z)" es solo texto: el orden no se puede cambiar.
 - La búsqueda dice "Buscar por nombre, puesto o correo…" (el boceto dice "cargo").
 - Todas las tarjetas llevan la silueta: la foto entra en la 007.

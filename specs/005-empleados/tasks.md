@@ -191,7 +191,17 @@ puede activar o vincular la cuenta de alguien dado de baja en `/admin`.
   - **Por decidir (usuario)**: si alguien dado de baja regresa y TI activa su cuenta, una sesión abierta antes de
     la baja y aún vigente vuelve a servir sin pedir la contraseña. Cumple FR-019 y es como funciona la
     desactivación desde la 004.
-- [ ] T529 [US5] Verificación visual con `ui-verifier`: filtro de estado en la misma franja y tarjetas completas con `rh` y `ti` (criterio 5), lista de dados de baja con su etiqueta y ventana de reactivación (criterio 9). Capturas en `specs/005-empleados/capturas/`
+- [X] T529 [US5] Verificación visual con `ui-verifier`: filtro de estado en la misma franja y tarjetas completas con `rh` y `ti` (criterio 5), lista de dados de baja con su etiqueta y ventana de reactivación (criterio 9). Capturas en `specs/005-empleados/capturas/`
+  - **Resultado (2026-12-25)**: criterios 5 y 9 cumplidos. Con `rh` y con `ti`, los cuatro filtros y los dos botones
+    van en una fila de 44 de alto; las tarjetas de los dados de baja miden 378×315, como las activas; la ventana
+    de reactivación mide lo mismo que la de alta en ancho, encabezado, pie y botones. En el navegador: reactivar
+    con búsqueda y filtro los conserva y actualiza la lista y el contador; Escape, la X y "Cancelar" no cambian
+    nada y el foco vuelve al ⋮; atrás y adelante conservan el filtro; con `empleado` no hay filtro ni con
+    `?estado=bajas` escrito a mano; de 1920 a 390 px no hay desborde ni errores en la consola del navegador.
+  - **Corregido**: con un número largo o en una tarjeta angosta (1366, 768 y 390 px), los textos del pie se
+    partían en dos líneas. Ahora el botón baja a otra fila; se volvió a medir y está bien.
+  - **Queda, gravedad baja (viene de T515)**: si se confirma antes de unos 300 ms de abierta la ventana, la
+    operación se guarda pero la ventana no se cierra sola, porque Bootstrap ignora el cierre durante la animación.
 
 **Checkpoint**: las cinco historias completas; la baja y FR-025 se pueden desplegar juntas.
 

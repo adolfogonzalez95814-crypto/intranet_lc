@@ -971,15 +971,18 @@ button.sidebar__item--logout:hover {
   color: var(--color-text);
   font-weight: 500;
 }
+/* Con un número largo o una tarjeta angosta, el botón baja a otra fila en vez de partir los textos. */
 .employee-card__footer {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
   margin-top: var(--space-md);
   padding-top: var(--space-md);
   border-top: 1px solid var(--color-border);
+  white-space: nowrap;
 }
 .employee-card__number {
   color: var(--color-text-muted);
@@ -1002,6 +1005,7 @@ button.sidebar__item--logout:hover {
   letter-spacing: 0.02em;
 }
 .employee-card__record {
+  margin-left: auto;
   cursor: not-allowed;
 }
 .employee-card__record-button {
