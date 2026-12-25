@@ -176,6 +176,14 @@
       "sessions": 7,
       "memories": 3,
       "prompts": 0
+    },
+    {
+      "id": "30b175bd",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T23:05:54.7417571Z",
+      "sessions": 7,
+      "memories": 3,
+      "prompts": 0
     }
   ]
 }
