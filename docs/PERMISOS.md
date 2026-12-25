@@ -2,7 +2,7 @@
 
 > Documento de referencia para todo el desarrollo. Si el código y esta guía no coinciden, **se corrige uno de los dos en el mismo commit**. Ningún módulo inventa su propio esquema de permisos.
 >
-> **Versión 2.3 (2026-12-24).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1 (2026-11-30): sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas. v2.2 (2026-12-17): «empleado» es el registro de la persona y «expediente» sus documentos (spec 007); specs renumeradas por orden de desarrollo. Spec 003 (2026-12-17): la cuenta tiene nombre de usuario y no tiene correo propio; TI la vincula a su empleado en la consola y se entra con el nombre de usuario o el correo del empleado vinculado. v2.3 (2026-12-24, spec 004): cada permiso, rol y regla entra en el código con la spec de su módulo (columna "Desde"); el rol `TI` da y quita el acceso a la consola; las cuentas no se borran; los cambios de roles y de estado de una cuenta van a `audit_log`.
+> **Versión 2.4 (2026-12-24).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1 (2026-11-30): sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas. v2.2 (2026-12-17): «empleado» es el registro de la persona y «expediente» sus documentos (spec 007); specs renumeradas por orden de desarrollo. Spec 003 (2026-12-17): la cuenta tiene nombre de usuario y no tiene correo propio; TI la vincula a su empleado en la consola y se entra con el nombre de usuario o el correo del empleado vinculado. v2.3 (2026-12-24, spec 004): cada permiso, rol y regla entra en el código con la spec de su módulo (columna "Desde"); el rol `TI` da y quita el acceso a la consola; las cuentas no se borran; los cambios de roles y de estado de una cuenta van a `audit_log`. v2.4 (2026-12-24, spec 005): el rol `Empleado` ve a todos los empleados y deja de tener `documents.view`.
 
 ---
 
@@ -230,7 +230,7 @@ Notas:
 - Los roles iniciales se cargan una sola vez; después `sync_permissions` no toca los ajustes de TI en ellos, salvo quitarles los permisos que salieron del catálogo.
 - Los permisos se **suman**: un jefe de RH tiene `Empleado + Jefe + RH`.
 - `Empleado` es el rol base (sección 2) y no se puede quitar.
-- **Desde la 005**, `Empleado` ve a todos los empleados y no tiene `documents.view`: nadie ve su propio expediente, se pide a RH. Los dados de baja se excluyen en `visible_employees`, no con el alcance: solo los ve quien tiene `employees.manage`.
+- **Desde la 005**, `Empleado` ve a todos los empleados y no tiene `documents.view`: nadie ve su propio expediente, se pide a RH. Los dados de baja se excluyen en `visible_employees` (historia 1 de la 005), no con el alcance: solo los ve quien tiene `employees.manage`.
 - `TI` tiene todos los permisos, pero las reglas de bloqueo B1–B3 también le aplican.
 
 ---
@@ -418,7 +418,7 @@ Tabla de decisión (`apps/authz/tests/test_decision_table.py`). Cada fila es un 
 | 29 | Alcance *propio* | employees.view | su propio registro | ALLOW | paso 10 | 005 |
 | 30 | Empleado | documents.view | su propio registro | DENY | paso 6 | 005 |
 
-Las filas 11 y 27 a 29 se prueban con el rol base devuelto a los alcances de la 004 (fixture `base_role_004`), porque los roles iniciales ya no recorren esas ramas.
+Las filas 11, 24 y 27 a 29 se prueban con el rol base devuelto a los alcances de la 004 (fixture `base_role_004`), porque los roles iniciales ya no recorren esas ramas.
 
 Además:
 - **Test de equivalencia**: para un conjunto de datos de prueba, `scope_filter(user, perm)` devuelve exactamente los registros donde `authorize(user, perm, r)` es verdadero.

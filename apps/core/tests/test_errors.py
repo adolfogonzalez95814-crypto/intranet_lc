@@ -31,10 +31,13 @@ def test_403_permission_denied(client):
     assert "Ir al inicio" in html
 
 
-def test_403_csrf_failure():
-    response = Client(enforce_csrf_checks=True).post("/")
+@pytest.mark.parametrize("headers", [{}, {"HX-Request": "true"}])
+def test_403_csrf_failure(headers):
+    """Con HTMX pasa al entrar de nuevo en otra pestaña: el formulario abierto queda sin token."""
+    response = Client(enforce_csrf_checks=True).post("/", headers=headers)
     html = response.content.decode()
     assert response.status_code == 403
+    assert html.count('<section class="error-card">') == 1
     assert "Acceso denegado" in html
     assert "base_public.html" in [t.name for t in response.templates]
 

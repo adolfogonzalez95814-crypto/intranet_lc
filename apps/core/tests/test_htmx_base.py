@@ -84,6 +84,18 @@ def test_messages_box_is_there_even_without_messages(client, ana):
     assert content.strip() == ""
 
 
+def test_messages_box_goes_first_in_the_content_and_is_the_only_status(client, ana):
+    html = client.get(reverse("core:home")).content.decode()
+    tag, _ = messages_box(html)
+    both = [Message(constants.SUCCESS, "Uno"), Message(constants.ERROR, "Dos")]
+    filled = render_to_string("partials/_messages.html", {"messages": both})
+
+    assert 'class="messages"' in tag  # la regla que lo deja a la vista al desplazarse
+    assert html.index("content__inner") < html.index('id="messages"') < html.index("card-lc")
+    assert filled.count('role="status"') == 1
+    assert "Uno" in filled and "Dos" in filled
+
+
 def test_message_after_saving_keeps_its_text_and_style(client, ana):
     new = "Otra-clave-Segura-456"
     response = client.post(

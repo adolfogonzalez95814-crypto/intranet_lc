@@ -52,7 +52,17 @@ las dos en el mismo despliegue.
 **Purpose**: el alcance con el que todos ven el directorio, sin pisar los ajustes de TI.
 
 - [X] T503 Tests RED en `apps/authz/tests/test_migrations.py` (con `MigrationExecutor`, como en la 004) y migración `apps/authz/migrations/0004_directory_for_everyone.py`, con literales y sin importar el catálogo: los cuatro casos de [quickstart § 2](quickstart.md#2-migración-del-rol-empleado-fr-028-a-fr-030-sc-009), la descripción del rol solo si sigue siendo la original, los demás roles y permisos iguales, ningún registro de auditoría, e ida, vuelta e ida (la reversa, según data-model.md). En la misma tarea: matriz de `apps/authz/tests/test_initial_roles.py`; filas 20 a 23 y las nuevas 27 a 30 en `apps/authz/tests/test_decision_table.py`, con una fixture en `apps/authz/tests/conftest.py` que devuelve el rol base a los valores de la 004 para seguir cubriendo los alcances propio y departamento (también la fila 11 y la equivalencia de `scope_filter`); `test_selectors.py`, `test_admin.py` y `test_sync_permissions.py` de `apps/authz/tests/`; y `docs/PERMISOS.md` §7 (matriz, y nota de que los dados de baja se excluyen en `visible_employees`) y §12. `apps/authz` sigue al 100 % (FR-027 a FR-031, SC-009, research R1 y R14)
-- [ ] T504 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T501 a T503 contra FR-027 a FR-031 de `specs/005-empleados/spec.md` y `docs/PERMISOS.md` §5, §7 y §12, y de que las pantallas actuales y la consola no cambian; correcciones en su propio commit y resultado anotado bajo esta tarea
+- [X] T504 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T501 a T503 contra FR-027 a FR-031 de `specs/005-empleados/spec.md` y `docs/PERMISOS.md` §5, §7 y §12, y de que las pantallas actuales y la consola no cambian; correcciones en su propio commit y resultado anotado bajo esta tarea
+  - **Resultado (2026-12-24)**: sin hallazgos graves ni medios. Las 16 combinaciones de los dos permisos,
+    ida y vuelta, cambian solo lo que seguía en *propio*; ninguna ruta privada responde sin sesión, con
+    ningún método; ningún valor de `HX-Current-URL` saca de la intranet; hoy ninguna pantalla muestra datos de
+    más por el alcance *todos*. 71 mutaciones, 53 detectadas antes de las correcciones. Las revisiones
+    nativas de T501 y T502 y de T503 quedaron aprobadas.
+  - Corregido: tests para todos los métodos y para el acceso de la consola, para un fallo a mitad de la
+    migración, para la posición y el papel del contenedor de mensajes y para la 403 por token CSRF; la fila
+    24 vuelve a probar la regla del jefe directo; `docs/PERMISOS.md`, `CONTEXTO_PROYECTO.md` y quickstart § 2.
+  - Se deja como está: con alcance *todos*, `authorize()` concede sin mirar el tipo del registro (paso 8 de
+    `docs/PERMISOS.md` §5; ya pasaba con RH y TI, y nadie llama con otro tipo).
 
 **Checkpoint**: toda cuenta tiene `employees.view` con alcance *todos* y ninguna sin rol RH ni TI tiene `documents.view`; todavía no hay pantalla que lo use.
 

@@ -29,7 +29,8 @@ Esperado: verde; `apps/authz` al 100 % y el resto ≥ 80 %. Las pruebas de concu
 | TI quitó los dos permisos | siguen sin estar |
 
 En los cuatro casos, `RH`, `Jefe`, `TI` y los roles creados por TI quedan igual. `migrate authz 0003`
-devuelve los valores de la 004 en el rol `Empleado`; no recupera los ajustes de TI (research R1).
+devuelve los valores de la 004 en el rol `Empleado`; no recupera los ajustes de TI (research R1). Si se usa,
+TI revisa después los permisos de ese rol en la consola: `documents.view` vuelve aunque TI lo hubiera quitado.
 
 **Despliegue en el NAS** (cuando el usuario lo decida): respaldo de MySQL (lo hace el usuario) → `migrate` →
 `collectstatic` → entrar con una cuenta sin rol RH ni TI y ver el directorio.

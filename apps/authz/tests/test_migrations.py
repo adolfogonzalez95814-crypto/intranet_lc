@@ -1,6 +1,8 @@
 """Roles de las cuentas que ya existían (spec 004, US3; FR-018, SC-003; research R7)."""
 
 import datetime
+from importlib import import_module
+from unittest.mock import Mock
 
 import pytest
 from django.contrib.auth import authenticate
@@ -355,6 +357,20 @@ def test_a_description_changed_by_hand_is_kept(before_directory):
 
     for target in (DIRECTORY, AFTER, DIRECTORY):
         assert _description(_migrate(target)) == "Texto de TI"
+
+
+def test_a_failure_halfway_leaves_the_directory_migration_unapplied(before_directory, monkeypatch):
+    """MySQL no deshace cambios de tablas, pero sí estos datos: todo o nada, y se puede repetir."""
+    module = import_module("apps.authz.migrations.0004_directory_for_everyone")
+    initial = _base(before_directory)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "_describe", Mock(side_effect=RuntimeError("a la mitad")))
+        with pytest.raises(RuntimeError, match="a la mitad"):
+            _migrate(DIRECTORY)
+
+    assert _base(before_directory) == initial
+    assert _base(_migrate(DIRECTORY)) == {"employees.view": "all"}
 
 
 def test_the_directory_migration_tolerates_an_emptied_database(before_directory):

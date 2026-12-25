@@ -82,7 +82,7 @@ def test_row_23_employee_views_someone_else(org):
     assert can(org, "luis", record="eva")
 
 
-def test_row_24_direct_manager_views_a_report_of_another_department(org):
+def test_row_24_direct_manager_views_a_report_of_another_department(base_role_004, org):
     assert can(org, "ana", record="luis")
 
 
@@ -201,6 +201,7 @@ def test_the_loaded_attributes_describe_the_person(org):
 
 
 def test_a_record_of_an_undeclared_type_fails_loudly(base_role_004, org):
+    """Solo con alcance propio o departamento: *todos* concede en el paso 8, sin ver el registro."""
     with pytest.raises(TypeError, match="Department"):
         authorize(org.users["luis"], VIEW, org.finance)
 

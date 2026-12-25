@@ -46,6 +46,16 @@ def test_htmx_without_a_usable_current_url_returns_to_the_requested_path(client,
     assert_opens_login(response, "/?x=1")
 
 
+@pytest.mark.parametrize("method", ["get", "head", "post", "put", "patch", "delete", "options"])
+@pytest.mark.parametrize(("path", "login"), [("/", "/cuenta/login/"), ("/admin/", "/admin/login/")])
+def test_no_method_gets_past_the_login_with_htmx(client, method, path, login):
+    """Cada superficie conserva su propia pantalla de acceso, como sin HTMX."""
+    response = getattr(client, method)(path, headers=HTMX)
+
+    assert response.status_code == 204
+    assert response["HX-Redirect"] == f"{login}?next={path}"
+
+
 @pytest.mark.parametrize("headers", [{}, {"HX-Current-URL": f"http://testserver{SCREEN}"}])
 def test_without_htmx_the_redirect_is_the_same_as_always(client, headers):
     response = client.get("/?x=1", headers=headers)
