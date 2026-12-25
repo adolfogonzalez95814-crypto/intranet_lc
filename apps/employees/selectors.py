@@ -1,6 +1,43 @@
 from django.db.models import Q
 
+from apps.authz.authorize import authorize
+from apps.authz.scope_filter import scope_filter
+
 from .models import Employee
+
+SEARCH_FIELDS = ("first_name", "last_name", "position", "email")
+
+
+def visible_employees(user):
+    """Empleados que `user` puede ver. Es la única puerta de lectura del directorio.
+
+    Con los roles iniciales, `authorize("employees.view", dado_de_baja)` responde que sí a
+    cualquiera: que los dados de baja no se vean sin `employees.manage` depende solo de aquí.
+    """
+    employees = Employee.objects.filter(scope_filter(user, "employees.view", "employee"))
+    if not authorize(user, "employees.manage"):
+        employees = employees.filter(is_active=True)
+    return employees
+
+
+def directory(user, *, q="", branch=None, department=None):
+    """Empleados activos del directorio, con la búsqueda y los filtros (todos se cumplen)."""
+    employees = visible_employees(user).filter(is_active=True)
+    # Por palabras, para que "Ana López" encuentre a "Ana María López Pérez". Mayúsculas y
+    # acentos los ignora la intercalación de MySQL.
+    for word in q.split():
+        matches = Q()
+        for field in SEARCH_FIELDS:
+            matches |= Q(**{f"{field}__icontains": word})
+        employees = employees.filter(matches)
+    if branch is not None:
+        employees = employees.filter(branch=branch)
+    if department is not None:
+        employees = employees.filter(department=department)
+    # `pk` evita que dos homónimos se repitan o falten entre páginas.
+    return employees.select_related("department", "branch").order_by(
+        "first_name", "last_name", "pk"
+    )
 
 
 def manager_chain_ids(employee):

@@ -1,6 +1,16 @@
 from django.db.models import Q
 
-from .models import Branch
+from .models import Branch, Department
+
+
+def all_departments():
+    """Departamentos para los filtros del directorio."""
+    return Department.objects.order_by("name")
+
+
+def all_branches():
+    """Sucursales para los filtros, inactivas incluidas: todavía pueden tener empleados."""
+    return Branch.objects.order_by("name")
 
 
 def assignable_branches(current=None):
