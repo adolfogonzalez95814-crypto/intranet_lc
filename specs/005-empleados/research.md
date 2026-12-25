@@ -162,6 +162,9 @@ marcado **Comprobado** se ejecutó contra Django 5.2.20, o en el navegador (Chro
   `hx-select-oob="#directory-count"`. "Limpiar filtros": lo mismo con `#directory`, que lo contiene todo.
   **Comprobado**: la caja de búsqueda no pierde el foco al escribir. La búsqueda espera 300 ms y cancela
   la petición anterior (`hx-sync`), para que una respuesta lenta no pise a la última.
+- **Cambio de página**: los enlaces de página usan `hx-swap="outerHTML show:#employee-list:top"`, que lleva la
+  vista al inicio de la lista (decisión del usuario, 2026-12-25). Con `show:top` a secas, htmx va al primer
+  elemento que cambia, que es el contador. Buscar, filtrar y "Mostrar" no mueven la pantalla.
 - **Dirección e historial**: `hx-push-url` guarda el estado en la dirección. En la configuración de htmx,
   `historyCacheSize: 0` y `refreshOnHistoryMiss: true`: al volver atrás se pide la página otra vez.
   Con el valor por defecto, htmx guarda copias de las páginas en el `sessionStorage` del navegador, con

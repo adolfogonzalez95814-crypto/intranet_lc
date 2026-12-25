@@ -725,6 +725,10 @@ button.sidebar__item--logout:hover {
   background-color: var(--color-primary-soft);
   color: var(--color-text);
 }
+/* Al cambiar de página, la lista queda justo debajo de la barra superior fija. */
+.employee-list {
+  scroll-margin-top: calc(var(--topbar-height) + var(--space-lg));
+}
 .employee-list__header {
   display: flex;
   flex-wrap: wrap;

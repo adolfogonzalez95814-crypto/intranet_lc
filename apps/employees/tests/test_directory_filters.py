@@ -452,3 +452,19 @@ def test_page_links_have_the_same_id_on_every_page(client, reader):
     expected = ["page-previous", "page-1", "page-2", "page-3", "page-4", "page-next"]
     for page in pages:
         assert [a.attrs.get("id") for a in pagination_links(page)] == expected
+
+
+def test_changing_page_goes_back_to_the_start_of_the_list(client, reader):
+    """Solo al cambiar de página: buscar, filtrar o elegir "Mostrar" no mueven la pantalla."""
+    many(14)
+
+    page = page_of(get_directory(client, reader, "?mostrar=6"))
+
+    (pages,) = [
+        n for n in page.walk() if n.attrs.get("hx-swap") == "outerHTML show:#employee-list:top"
+    ]
+    assert pages.by_tag("a") == pagination_links(page)
+    assert pages.all("page-size") == []
+    assert [n.attrs["id"] for n in page.walk() if n.attrs.get("hx-swap") == "outerHTML"] == [
+        "directory"
+    ]

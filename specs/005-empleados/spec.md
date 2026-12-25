@@ -294,6 +294,7 @@ que vuelve al directorio para todos, y que su cuenta sigue sin entrar hasta que 
   lista y los contadores sin recargar la pantalla, y DEBEN conservarse al cambiar de página, al
   recargar y al volver atrás en el navegador. "Limpiar filtros" quita la búsqueda y los filtros, no el
   tamaño de página. *Inferido:* al entrar de nuevo desde el menú, todo vuelve a su valor inicial.
+  Al cambiar de página, la vista DEBE volver al inicio de la lista (decidido el 2026-12-25).
 - **FR-008**: La pantalla DEBE indicar el total de empleados activos y cuántos se muestran de los que
   cumplen los filtros ("Mostrando 12 de 142"). Sin resultados, DEBE mostrar "No se encontraron
   empleados con esos filtros."

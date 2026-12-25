@@ -9,8 +9,8 @@
     </select>
     <span class="material-symbols-outlined pagination-bar__arrow" aria-hidden="true">expand_more</span>
   </div>
-  {# Los `id` permiten a htmx devolver el foco al mismo control tras cambiar la lista. #}
-  <ul class="pagination-bar__pages">
+  {# Los `id` permiten a htmx devolver el foco al mismo control tras cambiar la lista. `show` lleva la vista al inicio de la lista; sin nombrarla, htmx iría al contador, que llega aparte. #}
+  <ul class="pagination-bar__pages" hx-swap="outerHTML show:#employee-list:top">
     <li>
       {% if page.has_previous %}
         {% querystring link_params pagina=page.previous_page_number as query %}
