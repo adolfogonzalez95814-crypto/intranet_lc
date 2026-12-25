@@ -252,7 +252,8 @@ Una pantalla sin boceto se construye solo con tokens, el layout base y patrones 
 
 ### 9.5 Fechas
 
-- **Toda fecha se captura con tres listas: día, mes con su nombre y año** (`SelectDateWidget` de Django), con la lista de años limitada a los posibles. Se elige o se teclea.
+- **Toda fecha se captura con tres listas: día, mes con su nombre y año**, con la lista de años limitada a los posibles. Se elige o se teclea.
+- **Se usa `DateListsWidget`** (`apps/core/widgets.py`; lo crea la spec 005, T513), **no el `SelectDateWidget` de Django directamente**: ese pone primero el mes si el idioma activo es inglés y deja vacío un año guardado que no esté en su lista. Ninguno de los dos valida los límites: eso va en el modelo.
 - **No se usa `<input type="date">`**: su orden depende del idioma del navegador (en inglés, mes/día) y hay equipos en inglés, Mac y iPhone.
 - **No se usa una librería de calendario**: Flatpickr 4.6.13, al teclear, convierte 31/02/1990 en 03/03/1990 sin avisar. Si una spec necesita un calendario (p. ej., rangos de vacaciones), se justifica en su `plan.md`.
 - `/admin` conserva el campo de fecha de Django.

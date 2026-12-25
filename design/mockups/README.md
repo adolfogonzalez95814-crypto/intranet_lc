@@ -164,8 +164,11 @@ Referencia: `005-empleados/empleados-modal.html`. Selectores comprobados con ego
 | Teléfono empresarial | `#input-telefono` | `[data-ui="phone-input"]` |
 | Departamento | `#input-departamento` | `[data-ui="department-input"]` |
 | Sucursal | `#input-sucursal` | `[data-ui="branch-input"]` |
+| Número de empleado | no existe | `[data-ui="employee-number-input"]` |
+| Puesto | no existe | `[data-ui="position-input"]` |
 | Fecha de nacimiento (tres listas) | no existe | `[data-ui="birth-date-input"]` |
 | Fecha de ingreso (tres listas) | no existe | `[data-ui="hire-date-input"]` |
+| Jefe directo | no existe | `[data-ui="manager-input"]` |
 | Error de un campo | `#error-correo` | `[data-ui="field-error"]` |
 | Pie | `F > div:last-child` | `[data-ui="modal-footer"]` |
 | "Cancelar" | `F > div:last-child > button:nth-child(1)` | `[data-ui="modal-cancel"]` |
@@ -176,6 +179,9 @@ Medidas del boceto a 1920×1080: ventana de 576 de ancho (radio 16), encabezado 
 **Diferencias intencionales**
 - Sin el bloque "Foto de perfil" (`F > div:nth-child(1)`): entra en la 007 (P23).
 - La ventana es más alta que la del boceto por los cinco campos que se agregan; el alto no se compara. Los campos nuevos repiten el tamaño y el estilo de los del boceto.
+- Orden de los campos, por filas: número de empleado y puesto; nombre y apellidos; correo y teléfono; nacimiento e ingreso; departamento y sucursal; jefe directo. La posición de los campos del boceto cambia; su tamaño, no.
+- Jefe directo ocupa toda la fila (las dos columnas y su separación). Cada opción se lee "Ana López (E-0001)" y la primera es "Sin jefe directo".
+- Íconos y textos de ejemplo de los campos nuevos: número de empleado, `tag` y "1024"; puesto, `work` y "Puesto del empleado"; jefe directo, `supervisor_account`.
 - La etiqueta dice "Apellidos" (el boceto, "Apellido").
 - Cada fecha son tres listas (día, mes con nombre, año) dentro del ancho de una columna (251 px), con el alto, el borde y el radio de los demás campos; sin ícono dentro.
 - Las ventanas de baja y reactivación no tienen boceto: usan el encabezado y el pie de esta.

@@ -34,6 +34,7 @@
 - Q: ¿Se puede registrar a alguien antes de su primer día? → A: Sí, y aparece en el directorio desde que se registra.
 - Q: P11 — ¿Cuánto tiempo se guardan los datos de las bajas? → A: Por ahora no se borran. El plazo se decide en la 007, junto con los documentos del expediente.
 - Q: ¿Cómo se capturan las fechas, si hay navegadores en inglés, Mac y iPhone, y confundir día y mes es crítico? → A: Con tres listas: día, mes con su nombre y año. Se elige o se teclea. Se descartaron el calendario del navegador (en inglés muestra mes/día) y una librería de calendario (al teclear 31/02/1990 guardaba 03/03/1990 sin avisar). Vale para todas las fechas de la intranet.
+- Q: ¿Cómo se acomodan en la ventana los campos que no están en el boceto? → A: Por filas: número de empleado y puesto; nombre y apellidos; correo y teléfono; nacimiento e ingreso; departamento y sucursal; jefe directo, a todo el ancho. Al elegir al jefe se lee "Ana López (E-0001)". Los números reales son solo dígitos (p. ej., 1024): el campo lo muestra como ejemplo, pero no valida el formato.
 - Q: ¿Qué límites tienen las fechas? → A: Nacimiento, no más de 100 años atrás; ingreso, con 18 años cumplidos ese día y no más de un año en el futuro.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -450,8 +451,9 @@ empleados-modal` de `design/mockups/README.md`.
    esquina superior derecha de cada tarjeta, "Ver expediente" atenuado al pie y el filtro de estado en
    la misma franja que los demás.
 6. Ventana de alta: centrada sobre el directorio oscurecido, con ícono, título "Nuevo Empleado",
-   descripción y X; campos en dos columnas con ícono y asterisco en los obligatorios, sin bloque de
-   foto; cada fecha es una fila de tres listas (día, mes, año) que ocupa el ancho de una columna;
+   descripción y X; campos en dos columnas, en el orden anotado en `design/mockups/README.md` y con
+   jefe directo a todo el ancho, con ícono y asterisco en los obligatorios, sin bloque de foto; cada fecha
+   es una fila de tres listas (día, mes, año) que ocupa el ancho de una columna;
    "Cancelar" y "Registrar Empleado" al pie, a la derecha. Si no cabe en la pantalla, se desplaza su
    contenido y los botones siguen a la vista.
 7. Ventana de edición: idéntica a la de alta en medidas y campos; solo cambian los textos y los datos
