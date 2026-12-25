@@ -293,6 +293,12 @@ button.sidebar__item--logout:hover {
   margin: 0 auto;
   padding: var(--space-lg) 0;
 }
+/* Sigue a la vista al desplazarse, debajo de la barra superior */
+.messages {
+  position: sticky;
+  top: calc(var(--topbar-height) + var(--space-sm));
+  z-index: 1020;
+}
 .card-lc {
   padding: var(--space-lg);
   background-color: var(--color-surface);

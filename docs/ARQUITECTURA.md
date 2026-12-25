@@ -211,6 +211,11 @@ Todo el detalle está en **`docs/PERMISOS.md`** (vinculante). En resumen:
 - **Un parcial por componente** (`_fila.html`, `_formulario.html`) en `apps/<modulo>/templates/<modulo>/`. Todos son `.html`.
 - **La página completa incluye sus parciales** con `{% include %}`: el HTML de un componente existe en un solo lugar.
 - **Una vista, dos respuestas:** si la petición trae `HX-Request`, devuelve el parcial; si no, la página completa. La cabecera se lee directamente (sin `django-htmx`).
+- **Un parcial por pantalla, y el navegador elige** (spec 005): la vista devuelve siempre el mismo parcial y cada control toma su parte con `hx-select` (y `hx-select-oob` para lo que queda fuera de su destino). No se crea un parcial ni una rama en la vista por cada control.
+- **Configuración** (`<meta name="htmx-config">` en `templates/partials/_head.html`): `historyCacheSize: 0` y `refreshOnHistoryMiss: true`. htmx no guarda copias de las páginas en el navegador, porque llevan datos personales; al volver atrás se piden de nuevo.
+- **Errores:** `responseHandling` reemplaza la lista completa de htmx. Con 403, 404 o 500 toma la `.error-card` de la página de error y la pone al inicio del destino, sin borrar lo que la persona estaba usando. El servidor responde lo mismo con y sin HTMX, así que toda página de error debe conservar una `.error-card`.
+- **Mensajes:** `templates/partials/_messages.html` (`#messages`) está siempre en la página, aunque vaya vacío: HTMX lo actualiza y el lector de pantalla lo anuncia. Queda a la vista al desplazarse.
+- `htmx.min.js` se carga en `base.html`; las páginas públicas (`base_public.html`) no lo cargan.
 - `{% if_can "perm" %}` solo oculta o muestra botones; la protección real está en el backend.
 - **Si una pantalla necesita más interactividad** (en orden, justificado en `plan.md`): Alpine.js → componente JS aislado → Django REST Framework.
 
