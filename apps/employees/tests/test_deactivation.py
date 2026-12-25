@@ -1,4 +1,5 @@
-"""Baja de un empleado y corte de su acceso (spec 005, US4; FR-018 a FR-022, research R2 y R3)."""
+"""Baja de un empleado y corte de su acceso (spec 005, US4; FR-018 a FR-022, research R2 y R3), y
+su reactivación, que no devuelve el acceso (US5; FR-023, FR-024)."""
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -9,7 +10,11 @@ from apps.authz.authorize import AccessDenied, authorize
 from apps.authz.models import Role, UserRole
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
-from apps.employees.services import deactivate_employee, deactivation_block
+from apps.employees.services import (
+    deactivate_employee,
+    deactivation_block,
+    reactivate_employee,
+)
 from apps.employees.tests.helpers import account, employee
 
 pytestmark = pytest.mark.django_db
@@ -17,6 +22,7 @@ pytestmark = pytest.mark.django_db
 SELF = "No puedes darte de baja a ti mismo."
 IT_ONLY = "Solo una persona de TI puede dar de baja a otra persona de TI."
 OFF = {"changes": {"is_active": {"old": True, "new": False}}}
+ON = {"changes": {"is_active": {"old": False, "new": True}}}
 
 
 @pytest.fixture
@@ -51,10 +57,10 @@ def records():
     ]
 
 
-def assert_denied(actor, person):
+def assert_denied(actor, person, change=deactivate_employee):
     before = snapshot()
     with pytest.raises(AccessDenied) as denied:
-        deactivate_employee(actor, person)
+        change(actor, person)
     assert (denied.value.perm, denied.value.resource) == ("employees.manage", person)
     assert snapshot() == before
 
@@ -225,5 +231,85 @@ def test_if_any_record_fails_nothing_changes(rh, ana, monkeypatch, failing):
 
     with pytest.raises(RuntimeError):
         deactivate_employee(rh, ana)
+
+    assert snapshot() == before
+
+
+# --- la reactivación (T526) ---
+
+
+@pytest.fixture
+def gone(ana):
+    """Ana como queda tras una baja: ella y su cuenta."""
+    Employee.objects.filter(pk=ana.pk).update(is_active=False)
+    User.objects.filter(pk=ana.user_id).update(is_active=False)
+    return fresh(ana)
+
+
+@pytest.mark.parametrize("role", ["RH", "TI"])
+def test_reactivates_the_employee_and_nothing_else(gone, role):
+    actor = account("gestor", role)
+    employee("0101", first_name="Luis", manager=gone, user=account("lperez"))
+    employees, accounts, roles, _ = snapshot()
+    # La ventana pudo abrirse antes de otra edición: lo que trae no se guarda.
+    gone.phone = "000"
+
+    assert reactivate_employee(actor, gone) is True
+
+    employees[gone.pk]["is_active"] = True
+    assert accounts[gone.user_id]["is_active"] is False  # la activa TI en /admin (FR-024)
+    assert snapshot()[:3] == (employees, accounts, roles)
+    assert records() == [
+        (actor.pk, "employees.reactivate", "employee", str(gone.pk), "ALLOW", ON),
+    ]
+
+
+def test_reactivates_somebody_without_account(rh):
+    luis = employee("0101", first_name="Luis", is_active=False)
+
+    assert reactivate_employee(rh, luis) is True
+
+    assert fresh(luis).is_active is True
+    assert records() == [
+        (rh.pk, "employees.reactivate", "employee", str(luis.pk), "ALLOW", ON),
+    ]
+
+
+def test_repeating_the_reactivation_writes_nothing(rh, gone):
+    stale = fresh(gone)
+    reactivate_employee(rh, fresh(gone))
+    before = snapshot()
+
+    assert reactivate_employee(rh, fresh(gone)) is False
+    assert reactivate_employee(rh, stale) is False  # la ventana se abrió antes de la primera
+
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize("role", ["Empleado", "Jefe"])
+def test_reactivating_without_employees_manage_is_denied(gone, role):
+    assert_denied(account("lector", role), gone, reactivate_employee)
+
+
+@pytest.mark.parametrize("lost", ["rol", "cuenta"])
+def test_reactivating_after_losing_the_permission_is_denied(rh, gone, lost):
+    assert authorize(rh, "employees.manage")  # deja los permisos cargados en la instancia
+    if lost == "rol":
+        set_user_roles(fresh(rh), [])
+    else:
+        User.objects.filter(pk=rh.pk).update(is_active=False)
+
+    assert_denied(rh, gone, reactivate_employee)
+
+
+def test_if_the_record_fails_the_employee_stays_out(rh, gone, monkeypatch):
+    def boom(self, *args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    monkeypatch.setattr(AuditLog, "save", boom)
+    before = snapshot()
+
+    with pytest.raises(RuntimeError):
+        reactivate_employee(rh, gone)
 
     assert snapshot() == before

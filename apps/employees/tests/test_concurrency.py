@@ -1,8 +1,9 @@
-"""Alta, edición y baja de empleados a la vez, con dos conexiones reales a MySQL (005).
+"""Alta, edición, baja y reactivación de empleados a la vez, con dos conexiones reales a MySQL.
 
-Cubre el doble envío del alta (research R4) y de la baja, la baja cruzada con una edición y dos
-personas de TI que se dan de baja mutuamente (research R2; FR-020, FR-032, SC-008). La primera
-transacción queda abierta hasta ver a la segunda detenida: sin bloqueo, la prueba falla.
+Cubre el doble envío del alta (005 research R4), de la baja y de la reactivación, la baja cruzada
+con una edición y dos personas de TI que se dan de baja mutuamente (research R2; FR-020, FR-032,
+SC-008). La primera transacción queda abierta hasta ver a la segunda detenida: sin bloqueo, la
+prueba falla.
 """
 
 import datetime
@@ -23,7 +24,7 @@ from apps.core.tests.concurrency import (
     worker,
 )
 from apps.employees.models import Employee
-from apps.employees.services import deactivate_employee, save_employee
+from apps.employees.services import deactivate_employee, reactivate_employee, save_employee
 from apps.employees.tests.helpers import employee
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -206,3 +207,25 @@ def test_the_deactivation_locks_accounts_in_id_order_before_the_employee(it_staf
 
     assert second.error is None, repr(second.error)
     assert not Employee.objects.get(pk=removed.pk).is_active
+
+
+# --- la reactivación (T526) ---
+
+
+@pytest.mark.parametrize("second_actor", [1, 0], ids=["doble-clic", "dos-personas"])
+def test_a_double_submit_reactivates_once(people, ana, second_actor):
+    Employee.objects.filter(pk=ana.pk).update(is_active=False)
+    first, late = people[1], people[second_actor]
+    results = []
+
+    def reactivate(actor):
+        person = Employee.objects.get(pk=ana.pk)
+        results.append(reactivate_employee(User.objects.get(pk=actor.pk), person))
+
+    with worker(lambda: reactivate(late)) as second:
+        with transaction.atomic(), paused_before(second):
+            reactivate(first)
+
+    assert second.error is None, repr(second.error)
+    assert results == [True, False]
+    assert audit_trail() == [(first.pk, "employees.reactivate", str(ana.pk))]

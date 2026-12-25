@@ -95,6 +95,15 @@ def deactivation_block(actor, employee):
     return None
 
 
+def _save_state(actor, employee, active):
+    """Guarda el estado, ya decidido y con la fila bloqueada, y su registro."""
+    employee.is_active = active
+    employee.save(update_fields=["is_active"])
+    action = "employees.reactivate" if active else "employees.deactivate"
+    changes = {"is_active": {"old": not active, "new": active}}
+    log_event(actor, action, "employee", employee.pk, "ALLOW", {"changes": changes})
+
+
 def deactivate_employee(actor, employee):
     """Da de baja al empleado y desactiva su cuenta, con sus registros: todo o nada (005 FR-019).
 
@@ -122,13 +131,25 @@ def deactivate_employee(actor, employee):
         if not stored.is_active:
             return False
 
-        stored.is_active = False
-        stored.save(update_fields=["is_active"])
-        changes = {"is_active": {"old": True, "new": False}}
-        log_event(
-            actor, "employees.deactivate", "employee", stored.pk, "ALLOW", {"changes": changes}
-        )
+        _save_state(actor, stored, active=False)
         target = locked.get(stored.user_id)
         if target is not None and target.is_active:
             deactivate_account(actor, target)
+        return True
+
+
+def reactivate_employee(actor, employee):
+    """Devuelve al empleado al directorio, con su registro: ambos o ninguno (005 FR-024).
+
+    No toca su cuenta: la activa TI en `/admin`. Devuelve `False`, sin escribir, si ya estaba
+    activo. `AccessDenied` sin `employees.manage`.
+    """
+    with transaction.atomic():
+        # Quien actúa y después el empleado, y se decide con lo recién leído, como en la baja.
+        account = lock_accounts([actor.pk])[actor.pk]
+        stored = Employee.objects.select_for_update().get(pk=employee.pk)
+        require(account, "employees.manage", stored)
+        if stored.is_active:
+            return False
+        _save_state(actor, stored, active=True)
         return True
