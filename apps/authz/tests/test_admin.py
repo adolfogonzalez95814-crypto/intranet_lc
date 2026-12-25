@@ -8,6 +8,7 @@ from django.test import Client
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
+from apps.authz import services
 from apps.authz.models import Permission, Role, RolePermission
 from apps.authz.permissions import PERMISSIONS
 from apps.authz.scope_filter import scope_filter
@@ -459,3 +460,49 @@ def test_permissions_have_no_bulk_actions(ti_client):
     )
 
     assert catalog() == before
+
+
+def test_a_new_row_left_blank_is_ignored(ti_client):
+    auditor = make_role("Auditor", {"employees.view": "own"})
+    data = form_data(ti_client, auditor, change={"employees.view": "all"})
+    data[f"{PREFIX}-TOTAL_FORMS"] = "2"
+    data |= {f"{PREFIX}-1-id": "", f"{PREFIX}-1-permission": "", f"{PREFIX}-1-scope": ""}
+    assert_saved(ti_client.post(change_url(auditor), data))
+    assert permissions(auditor) == {"employees.view": "all"}
+
+
+def test_a_permission_can_be_removed_and_added_again_in_one_save(ti_client):
+    auditor = make_role("Auditor", {"employees.view": "own"})
+    data = form_data(ti_client, auditor, remove=["employees.view"], add=[("employees.view", "all")])
+    assert_saved(ti_client.post(change_url(auditor), data))
+    assert permissions(auditor) == {"employees.view": "all"}
+
+
+def test_a_role_assigned_while_it_is_being_deleted_shows_a_notice(ti_client, monkeypatch):
+    """Django ya comprobó que nadie lo tenía; el servicio lo vuelve a mirar y avisa."""
+    auditor = make_role("Auditor", {"employees.view": "own"})
+    original = services.delete_role
+
+    def late(actor, role):
+        set_user_roles(User.objects.create_user("mruiz"), [auditor])
+        original(actor, role)
+
+    monkeypatch.setattr(services, "delete_role", late)
+    response = ti_client.post(delete_url(auditor), {"post": "yes"}, follow=True)
+    assert response.status_code == 200
+    assert "está en uso" in response.content.decode()
+    assert Role.objects.filter(pk=auditor.pk).exists()
+
+
+def test_a_replaced_permission_is_not_reported_as_repeated_because_of_another_error(ti_client):
+    auditor = make_role("Auditor", {"employees.view": "own"})
+    data = form_data(
+        ti_client,
+        auditor,
+        remove=["employees.view"],
+        add=[("employees.view", "all"), ("employees.manage", "own")],
+    )
+    html = ti_client.post(change_url(auditor), data).content.decode()
+    assert "El permiso employees.manage solo admite: Todos." in html
+    assert "Cada permiso aparece una sola vez por rol." not in html
+    assert permissions(auditor) == {"employees.view": "own"}

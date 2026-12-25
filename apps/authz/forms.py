@@ -30,7 +30,8 @@ class RolePermissionFormSet(BaseInlineFormSet):
         seen = set()
         for form in self.forms:
             permission = form.cleaned_data.get("permission")
-            if permission is None or form in self.deleted_forms:
+            # `deleted_forms` queda vacía si otra fila tiene un error: se pregunta fila por fila.
+            if permission is None or self._should_delete_form(form):
                 continue
             if permission in seen:
                 form.add_error("permission", "Cada permiso aparece una sola vez por rol.")

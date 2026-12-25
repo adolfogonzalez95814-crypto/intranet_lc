@@ -3,11 +3,13 @@
 import logging
 
 import pytest
-from django.test import Client
+from django.db import OperationalError
+from django.test import Client, RequestFactory
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.authz import services
+from apps.authz.authorize import AccessDenied
 from apps.employees.models import Employee
 
 pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.urls_authz")]
@@ -164,3 +166,23 @@ def test_unnamed_and_long_routes_are_logged(client, org, path, entity_id):
     assert response.status_code == 403
     (event,) = events()
     assert (event.entity, event.entity_id, event.data["path"]) == ("endpoint", entity_id, path)
+
+
+def test_a_session_denied_by_a_public_view_is_logged(client, org):
+    assert login(client, org, "luis").post("/escritura-publica/", SENT).status_code == 403
+    assert [event.user.username for event in events()] == ["luis"]
+
+
+def test_a_database_error_while_logging_keeps_the_403(client, org, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OperationalError(2006, "sin conexión")
+
+    monkeypatch.setattr(services, "log_event", fail)
+    assert login(client, org, "luis").post("/consulta/", SENT).status_code == 403
+
+
+def test_an_unsaved_record_is_logged_without_an_id(client, org):
+    request = RequestFactory().post("/x/")
+    request.user = org.users["luis"]
+    services.log_denied(request, AccessDenied("employees.manage", Employee()))
+    assert only_event()[2:4] == ("employee", "")

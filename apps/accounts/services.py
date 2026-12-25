@@ -49,15 +49,18 @@ def access_state(is_active, roles):
 def _lock_accounts_as_it_actor(actor, user):
     """Bloquea las cuentas de quien actúa y la editada, y devuelve la editada como está en la BD.
 
+    En un alta `user` aún no existe: solo se bloquea a quien actúa y devuelve `None`.
+
     Siempre en orden de id: dos personas de TI que se editan una a la otra piden las mismas filas
     en el mismo orden, así que la segunda espera sin interbloqueo y ve lo que confirmó la primera
     (research R9). `PermissionDenied` si quien actúa ya no está activo o perdió el rol TI.
     """
-    rows = User.objects.select_for_update().filter(pk__in={actor.pk, user.pk}).order_by("pk")
+    pks = {pk for pk in (actor.pk, user.pk) if pk is not None}
+    rows = User.objects.select_for_update().filter(pk__in=pks).order_by("pk")
     locked = {row.pk: row for row in rows}
     if not (locked[actor.pk].is_active and has_it_role(actor, for_update=True)):
         raise PermissionDenied("Solo una persona de TI activa puede cambiar cuentas.")
-    return locked[user.pk]
+    return locked.get(user.pk)
 
 
 def _forget_console_flags(user):
@@ -82,7 +85,7 @@ def create_user(actor, user, employee=None):
     with transaction.atomic():
         # Primero quien actúa, como en `save_employee`: la auditoría bloquea su fila y con el
         # empleado ya tomado habría interbloqueo.
-        User.objects.select_for_update().get(pk=actor.pk)
+        _lock_accounts_as_it_actor(actor, user)
         user.save()
         set_user_roles(user, [])  # añade el base y quita cualquier marca de consola
         _move_link(user, None, employee)

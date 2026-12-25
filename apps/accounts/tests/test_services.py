@@ -502,3 +502,18 @@ def test_editing_saves_every_model_field_the_console_lets_change():
     model_fields = {field.name for field in User._meta.concrete_fields}
     editable = model_fields & set(UserChangeForm.base_fields)
     assert set(services.EDITED_FIELDS) == editable - {"password"}  # la clave tiene su pantalla
+
+
+@pytest.mark.parametrize("lost", ["rol", "estado"])
+def test_create_user_rejects_an_actor_without_it_role_or_inactive(actor, lost):
+    """Le retiraron el acceso con el formulario de alta ya enviado."""
+    if lost == "rol":
+        set_user_roles(actor, [])
+    else:
+        User.objects.filter(pk=actor.pk).update(is_active=False)
+
+    with pytest.raises(PermissionDenied):
+        services.create_user(actor, User(username="lperez"))
+
+    assert not User.objects.filter(username="lperez").exists()
+    assert not AuditLog.objects.exists()

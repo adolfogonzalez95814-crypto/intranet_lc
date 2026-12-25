@@ -1,6 +1,7 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseRedirect
+from django.urls import reverse
 
 from . import services
 from .forms import RoleForm, RolePermissionFormSet
@@ -16,16 +17,6 @@ class RolePermissionInline(admin.TabularInline):
     formset = RolePermissionFormSet
     fields = ("permission", "scope")
     extra = 0
-
-    # Sin esto las filas de TI seguirían siendo editables aunque el rol no lo sea.
-    def has_add_permission(self, request, obj):
-        return not _is_it(obj) and super().has_add_permission(request, obj)
-
-    def has_change_permission(self, request, obj=None):
-        return not _is_it(obj) and super().has_change_permission(request, obj)
-
-    def has_delete_permission(self, request, obj=None):
-        return not _is_it(obj) and super().has_delete_permission(request, obj)
 
 
 @admin.register(Role)
@@ -67,6 +58,15 @@ class RoleAdmin(admin.ModelAdmin):
             for message in error.messages:
                 messages.error(request, message)
             return HttpResponseRedirect(request.get_full_path())
+
+    def delete_view(self, request, *args, **kwargs):
+        """Igual al borrar: otra persona pudo asignar o borrar el rol en ese momento."""
+        try:
+            return super().delete_view(request, *args, **kwargs)
+        except ValidationError as error:
+            for message in error.messages:
+                messages.error(request, message)
+            return HttpResponseRedirect(reverse("admin:authz_role_changelist"))
 
     def save_model(self, request, obj, form, change):
         """No guarda: el rol y sus permisos van juntos en `save_related`."""

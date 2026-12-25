@@ -291,9 +291,9 @@ Implementado; la fuente es el código:
 
 Implementado; los archivos y su uso están en `docs/PERMISOS.md` §9. Lo que afecta a otras apps:
 
-- [`sync_permissions`](../apps/authz/management/commands/sync_permissions.py): se ejecuta en cada despliegue, después de `migrate`. Iguala los permisos de la BD al catálogo y da al rol `TI` todos, con su alcance más amplio.
-- [`apps/accounts/models.py`](../apps/accounts/models.py): `User.save()` no escribe `is_active`, `is_staff` ni `is_superuser` de una cuenta que ya existe, salvo que se nombren en `update_fields`; si cambiaron y no se nombran, da error. Así ningún guardado con datos viejos devuelve un acceso retirado.
-- [`apps/accounts/services.py`](../apps/accounts/services.py): los cambios de cuentas bloquean primero las cuentas, en orden de id, y después el resto; comprueban con las filas bloqueadas que quien actúa sigue siendo de TI.
+- [`sync_permissions`](../apps/authz/management/commands/sync_permissions.py): se ejecuta en cada despliegue, después de `migrate`. Iguala los permisos de la BD al catálogo y da al rol `TI` todos, con su alcance más amplio. Si falla porque alguien crea un rol en ese momento (interbloqueo), se vuelve a ejecutar.
+- [`apps/accounts/models.py`](../apps/accounts/models.py): `User.save()` no escribe `is_active`, `is_staff` ni `is_superuser` de una cuenta que ya existe, salvo que se nombren en `update_fields`; un guardado completo de una cuenta con alguno de ellos cambiado da error. Así ningún guardado con datos viejos devuelve un acceso retirado.
+- [`apps/accounts/services.py`](../apps/accounts/services.py): el alta, la edición y las contraseñas bloquean primero las cuentas, en orden de id, y después el resto; comprueban con las filas bloqueadas que quien actúa sigue siendo de TI.
 
 ### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 008)
 

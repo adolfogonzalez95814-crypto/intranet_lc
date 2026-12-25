@@ -12,9 +12,15 @@ def roles_of(user):
     return Role.objects.filter(user_roles__user=user).order_by("name")
 
 
-def permissions_of(role):
-    """Los permisos del rol como `{código: alcance}`, la forma que se guarda y se audita."""
-    return dict(RolePermission.objects.filter(role=role).values_list("permission__code", "scope"))
+def permissions_of(role, *, for_update=False):
+    """Los permisos del rol como `{código: alcance}`, la forma que se guarda y se audita.
+
+    Con `for_update` (dentro de una transacción) lee lo último confirmado, no una foto anterior.
+    """
+    rows = RolePermission.objects.filter(role=role)
+    if for_update:
+        rows = rows.select_for_update(of=("self",))
+    return dict(rows.values_list("permission__code", "scope"))
 
 
 def has_it_role(user, *, for_update=False):

@@ -2,6 +2,7 @@
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
@@ -313,3 +314,47 @@ def test_current_state_is_accepted(ti):
     services.save_role(ti, target, {"employees.view": "all"}, seen_state=seen)
 
     assert permissions(target) == {"employees.view": "all"}
+
+
+def test_empleado_is_recognized_by_its_stored_key(ti):
+    target = role("Empleado")
+    target.system_key, target.name = None, "Personal"
+    assert_rejected(
+        ValidationError,
+        lambda: services.save_role(ti, target, permissions(target)),
+        "solo se editan los permisos",
+    )
+
+
+# Lo mismo con dos conexiones reales está en apps/accounts/tests/test_concurrency.py.
+
+
+@pytest.mark.parametrize("change", ["editar", "borrar"])
+def test_a_role_deleted_meanwhile_is_rejected_with_a_notice(ti, change):
+    target = Role.objects.create(name="Auditor")
+    stale = Role.objects.get(pk=target.pk)
+    target.delete()
+    changes = {
+        "editar": lambda: services.save_role(ti, stale, {}),
+        "borrar": lambda: services.delete_role(ti, stale),
+    }
+    assert_rejected(ValidationError, changes[change], "ya no existe")
+
+
+def test_a_name_taken_after_validating_is_rejected_with_a_notice(ti, monkeypatch):
+    Role.objects.create(name="Auditor")
+    monkeypatch.setattr(Role, "clean", lambda self: None)  # como si aún no existiera al validar
+    assert_rejected(
+        ValidationError,
+        lambda: services.save_role(ti, Role(name="AUDITOR"), {}),
+        "Ya existe un rol con ese nombre.",
+    )
+
+
+def test_assigning_a_role_deleted_meanwhile_keeps_the_previous_ones(ti):
+    stale = Role.objects.create(name="Auditor")
+    Role.objects.filter(pk=stale.pk).delete()
+    with pytest.raises(ValidationError, match="ya no existe"), transaction.atomic():
+        services.set_user_roles(ti, [stale])
+    keys = ti.user_roles.values_list("role__system_key", flat=True)
+    assert set(keys) == {Role.BASE, Role.IT}

@@ -4,7 +4,7 @@ import logging
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from apps.audit.services import audit_changes, audit_values, log_event
 
@@ -25,7 +25,8 @@ def log_denied(request, denied):
     if denied.resource is None:
         entity, entity_id = "endpoint", request.resolver_match.view_name
     else:
-        entity, entity_id = denied.resource._meta.model_name, denied.resource.pk
+        # Al dar de alta, el registro todavía no tiene clave.
+        entity, entity_id = denied.resource._meta.model_name, denied.resource.pk or ""
     try:
         log_event(
             request.user,
@@ -73,7 +74,11 @@ def set_user_roles(user, roles):
     """
     wanted = {Role.objects.get(system_key=Role.BASE), *roles}
     UserRole.objects.filter(user=user).delete()
-    UserRole.objects.bulk_create(UserRole(user=user, role=role) for role in wanted)
+    try:
+        UserRole.objects.bulk_create(UserRole(user=user, role=role) for role in wanted)
+    except IntegrityError as error:
+        # Otra persona borró el rol después de abrir el formulario.
+        raise ValidationError("Uno de los roles elegidos ya no existe.") from error
 
     is_it = any(role.system_key == Role.IT for role in wanted)
     user._meta.model.objects.filter(pk=user.pk).update(is_staff=is_it, is_superuser=is_it)
@@ -101,7 +106,7 @@ def save_role(actor, role, permissions, *, seen_state=None):
         role.system_key = None  # los roles de sistema solo los crea la migración
         before = None
     else:
-        stored = Role.objects.select_for_update().get(pk=role.pk)
+        stored = _lock_role(role)
         before = _role_values(stored)
         if seen_state is not None and seen_state != permissions_state(before["permissions"]):
             raise ValidationError(
@@ -120,10 +125,11 @@ def save_role(actor, role, permissions, *, seen_state=None):
         raise ValidationError(f"En el rol {stored.name} solo se editan los permisos.")
     grants = _checked_grants(role, permissions)
 
-    if creating:
-        role.save()
-    else:
-        role.save(update_fields=ROLE_FIELDS)
+    try:
+        role.save(update_fields=None if creating else ROLE_FIELDS)
+    except IntegrityError as error:
+        # `clean()` ya lo miró, pero otra persona pudo guardar ese nombre al mismo tiempo.
+        raise ValidationError("Ya existe un rol con ese nombre.") from error
     RolePermission.objects.filter(role=role).exclude(permission__code__in=permissions).delete()
     for grant in grants:
         RolePermission.objects.update_or_create(
@@ -143,7 +149,7 @@ def delete_role(actor, role):
     """Borra un rol que no sea de sistema ni esté en uso, y audita lo que tenía (FR-023, FR-030)."""
     _lock_it_actor(actor)
     # Con la fila bloqueada nadie puede asignar el rol hasta que termine el borrado.
-    stored = Role.objects.select_for_update().get(pk=role.pk)
+    stored = _lock_role(role)
     if stored.is_system:
         raise ValidationError("Un rol de sistema no se borra.")
     if UserRole.objects.filter(role=stored).exists():
@@ -165,8 +171,16 @@ def _lock_it_actor(actor):
         raise PermissionDenied("Solo una persona de TI activa puede cambiar roles.")
 
 
+def _lock_role(role):
+    stored = Role.objects.select_for_update().filter(pk=role.pk).first()
+    if stored is None:
+        raise ValidationError("Ese rol ya no existe: otra persona lo borró.")
+    return stored
+
+
 def _role_values(role):
-    return {**audit_values(role, ROLE_FIELDS), "permissions": permissions_of(role)}
+    permissions = permissions_of(role, for_update=True)
+    return {**audit_values(role, ROLE_FIELDS), "permissions": permissions}
 
 
 def _checked_grants(role, permissions):

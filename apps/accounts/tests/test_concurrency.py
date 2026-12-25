@@ -18,8 +18,8 @@ from django.db import connection, transaction
 
 from apps.accounts import services
 from apps.audit.models import AuditLog
-from apps.authz.models import Role, UserRole
-from apps.authz.services import set_user_roles
+from apps.authz.models import Permission, Role, RolePermission, UserRole
+from apps.authz.services import delete_role, save_role, set_user_roles, sync_catalog
 from apps.employees.models import Employee
 from apps.employees.services import save_employee
 
@@ -314,3 +314,123 @@ def test_two_forms_opened_together_apply_only_the_first(ti_pair):
     assert isinstance(second.error, ValidationError), repr(second.error)
     stored = User.objects.get(pk=target.pk)
     assert (stored.is_active, stored.is_staff) == (False, False)
+
+
+# --- T425: roles editados, borrados o asignados a la vez (004 FR-023, research R8 y R9) ---
+
+
+@pytest.fixture
+def auditor(ti_pair):
+    sync_catalog()
+    role = Role.objects.create(name="Auditor")
+    permission = Permission.objects.get(code="employees.view")
+    RolePermission.objects.create(role=role, permission=permission, scope="own")
+    return role
+
+
+def scope_of(role):
+    return RolePermission.objects.get(role=role).scope
+
+
+def edit_role(actor, role, scope):
+    save_role(
+        User.objects.get(pk=actor.pk),
+        Role.objects.get(pk=role.pk),
+        {"employees.view": scope},
+        seen_state="employees.view:own",
+    )
+
+
+def assert_rejected(thread, text):
+    assert isinstance(thread.error, ValidationError), repr(thread.error)
+    assert text in thread.error.messages[0]
+
+
+def test_two_edits_of_a_role_apply_only_the_first(ti_pair, auditor):
+    one, other = ti_pair
+    with worker(lambda: edit_role(other, auditor, "department")) as second:
+        with transaction.atomic(), paused_before(second):
+            edit_role(one, auditor, "all")
+    assert_rejected(second, "cambiaron mientras lo editaba")
+    assert scope_of(auditor) == "all"
+
+
+@pytest.mark.parametrize("late", ["editar", "borrar"])
+def test_a_deleted_role_cannot_be_edited_nor_deleted_again(ti_pair, auditor, late):
+    """La segunda persona tenía abierta la página del rol, o hizo doble clic en borrar."""
+    one, other = ti_pair
+    stale = Role.objects.get(pk=auditor.pk)
+    second_change = {
+        "editar": lambda: save_role(other, stale, {"employees.view": "all"}),
+        "borrar": lambda: delete_role(other, stale),
+    }[late]
+    with worker(second_change) as second:
+        with transaction.atomic(), paused_before(second):
+            delete_role(one, auditor)
+    assert_rejected(second, "ya no existe")
+    assert AuditLog.objects.filter(action__startswith="roles.").count() == 1
+
+
+def test_a_role_being_deleted_cannot_be_assigned(ti_pair, auditor):
+    one, other = ti_pair
+    person = User.objects.create_user("mruiz")
+    set_user_roles(person, [])
+    with worker(lambda: services.update_user(other, person, None, [auditor])) as second:
+        with transaction.atomic(), paused_before(second):
+            delete_role(one, auditor)
+    assert_rejected(second, "ya no existe")
+    assert not Role.objects.filter(pk=auditor.pk).exists()
+    assert [link.role.system_key for link in UserRole.objects.filter(user=person)] == [Role.BASE]
+
+
+def test_two_roles_with_the_same_name_create_only_the_first(ti_pair):
+    one, other = ti_pair
+    sync_catalog()
+    with worker(lambda: save_role(other, Role(name="AUDITOR"), {})) as second:
+        with transaction.atomic(), paused_before(second, is_audit_insert):
+            save_role(one, Role(name="Auditor"), {})
+    assert_rejected(second, "Ya existe un rol con ese nombre.")
+    assert list(Role.objects.filter(system_key=None).values_list("name", flat=True)) == ["Auditor"]
+
+
+def test_deactivating_the_actor_waits_for_its_role_edit(ti_pair, auditor):
+    one, other = ti_pair
+    with worker(lambda: deactivate(other.pk, one.pk)) as second:
+        with transaction.atomic(), paused_before(second):
+            edit_role(one, auditor, "all")
+    assert second.error is None, repr(second.error)
+    assert scope_of(auditor) == "all"
+    assert not User.objects.get(pk=one.pk).is_active
+
+
+def test_who_edits_a_role_is_read_as_committed_even_under_repeatable_read(ti_pair, auditor):
+    actor, _ = ti_pair
+    with connection.cursor() as cursor:
+        cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+    with worker(lambda: set_user_roles(User.objects.get(pk=actor.pk), [])) as other:
+        with transaction.atomic():
+            assert UserRole.objects.filter(user=actor, role__system_key=Role.IT).exists()
+            other.start()
+            other.join(TIMEOUT)
+            assert other.error is None, repr(other.error)
+            with pytest.raises(PermissionDenied):
+                edit_role(actor, auditor, "all")
+    assert scope_of(auditor) == "own"
+
+
+def test_the_seen_permissions_are_compared_with_the_committed_ones(ti_pair, auditor):
+    """La consola ya leyó en la misma transacción: con REPEATABLE READ esa foto queda vieja."""
+    one, other = ti_pair
+
+    def late_edit():
+        with connection.cursor() as cursor:
+            cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        with transaction.atomic():
+            assert scope_of(auditor) == "own"
+            edit_role(other, auditor, "department")
+
+    with worker(late_edit) as second:
+        with transaction.atomic(), paused_before(second):
+            edit_role(one, auditor, "all")
+    assert_rejected(second, "cambiaron mientras lo editaba")
+    assert scope_of(auditor) == "all"
