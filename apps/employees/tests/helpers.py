@@ -165,3 +165,30 @@ def denials():
 
 def refreshers(page):
     return [n for n in page.walk() if "employees-changed" in n.attrs.get("hx-trigger", "")]
+
+
+def filled(page):
+    """Lo que enviaría el navegador al guardar la ventana tal como se abrió."""
+    data = {}
+    form = page.one("employee-form")
+    for node in form.by_tag("input"):
+        if node.attrs["name"] != "csrfmiddlewaretoken":
+            data[node.attrs["name"]] = node.attrs.get("value", "")
+    for node in form.by_tag("select"):
+        data[node.attrs["name"]] = "".join(chosen(form, node.attrs["id"]))
+    return data
+
+
+def stored(person):
+    return Employee.objects.values().get(pk=person.pk)
+
+
+def assert_saved(response, text, level="success"):
+    """La ventana guardó: aviso, lista que se vuelve a pedir y ventana cerrada."""
+    assert response.status_code == 200
+    assert response["HX-Reswap"] == "none"
+    assert response["HX-Trigger-After-Swap"] == "employees-changed, modal-close"
+    assert " ".join(response.content.decode().split()) == (
+        '<div id="messages" class="messages" data-ui="messages" role="status"'
+        f' hx-swap-oob="innerHTML"> <div class="alert alert-{level}">{text}</div> </div>'
+    )

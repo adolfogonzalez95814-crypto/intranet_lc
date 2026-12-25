@@ -1,0 +1,38 @@
+{# Contenido de la ventana de baja. Con `block_reason` solo explica y deja cerrar. El foco empieza en "Cancelar" o "Cerrar": la acción destructiva nunca es la de por omisión. #}
+<div class="window" data-ui="deactivate-modal">
+  {% include "employees/_encabezado.html" %}
+  {% if block_reason %}
+    <div class="window__body">
+      <p class="window__lead">{{ employee.first_name }} {{ employee.last_name }}</p>
+      <p class="window__reason" data-ui="block-reason">{{ block_reason }}</p>
+    </div>
+    <div class="window__footer" data-ui="modal-footer">
+      <button type="button" class="window__cancel" data-bs-dismiss="modal" data-ui="modal-cancel" autofocus>Cerrar</button>
+    </div>
+  {% else %}
+    <form class="window__form" method="post" hx-post="{% url 'employees:deactivate' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="find [data-ui='modal-submit']">
+      {% csrf_token %}
+      <div class="window__body">
+        {% if error %}
+          <div class="form-field form-field--invalid" role="alert">
+            <p class="form-field__error" data-ui="field-error"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ error }}</span></p>
+          </div>
+        {% endif %}
+        <p class="window__lead" data-ui="confirm-question">¿Dar de baja a {{ employee.first_name }} {{ employee.last_name }} ({{ employee.employee_number }})?</p>
+        <ul class="window__consequences" data-ui="consequences">
+          <li>Dejará de aparecer en el directorio general.</li>
+          {% if has_active_account %}<li>Su cuenta se desactivará y ya no podrá entrar a la intranet.</li>{% endif %}
+          {% if subordinates == 1 %}<li>1 persona tiene a este empleado como jefe directo. Conservará el vínculo hasta que se le asigne otro jefe.</li>{% elif subordinates %}<li>{{ subordinates }} personas tienen a este empleado como jefe directo. Conservarán el vínculo hasta que se les asigne otro jefe.</li>{% endif %}
+          <li>Sus datos no se borran.</li>
+        </ul>
+      </div>
+      <div class="window__footer" data-ui="modal-footer">
+        <button type="button" class="window__cancel" data-bs-dismiss="modal" data-ui="modal-cancel" autofocus>Cancelar</button>
+        <button type="submit" class="window__submit window__submit--danger" data-ui="modal-submit">
+          <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+          <span>Dar de baja</span>
+        </button>
+      </div>
+    </form>
+  {% endif %}
+</div>

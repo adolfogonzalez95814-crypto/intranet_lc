@@ -5,7 +5,7 @@
   <h3 class="employee-card__name" data-ui="card-name" title="{{ employee.first_name }} {{ employee.last_name }}">{{ employee.first_name }} {{ employee.last_name }}</h3>
   <span class="employee-card__position" data-ui="card-position" title="{{ employee.position }}">{{ employee.position }}</span>
   {% if_can "employees.manage" employee %}
-    {# El `id` del botón nombra al menú y es adonde vuelve el foco al cerrar la ventana (`app.js`). "Editar" pide para la ventana común: no hereda nada de lo que `#directory` usa en la lista. #}
+    {# El `id` del botón nombra al menú y es adonde vuelve el foco al cerrar la ventana (`app.js`). Cada opción pide para la ventana común: no hereda nada de lo que `#directory` usa en la lista. #}
     <div class="employee-card__menu dropdown">
       <button type="button" class="employee-card__menu-button" id="employee-{{ employee.pk }}-menu" data-ui="card-menu" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Opciones de {{ employee.first_name }} {{ employee.last_name }}">
         <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
@@ -15,6 +15,12 @@
           <button type="button" class="dropdown-item" data-ui="card-edit" hx-get="{% url 'employees:update' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
             <span class="material-symbols-outlined" aria-hidden="true">edit</span>
             <span>Editar</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="dropdown-item" data-ui="card-deactivate" hx-get="{% url 'employees:deactivate' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+            <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+            <span>Dar de baja</span>
           </button>
         </li>
       </ul>

@@ -112,6 +112,7 @@ Referencia: `005-empleados/empleados.html`. Selectores comprobados con ego-brows
 | Tarjeta | `T` | `[data-ui="employee-card"]` |
 | Menú ⋮ | `T button:has(> span:only-child)` | `[data-ui="card-menu"]` |
 | "Editar" (menú ⋮ abierto) | no existe | `[data-ui="card-edit"]` |
+| "Dar de baja" (menú ⋮ abierto, después de "Editar") | no existe | `[data-ui="card-deactivate"]` |
 | Silueta | `T .w-14.h-14` | `[data-ui="card-avatar"]` |
 | Nombre | `T h3` | `[data-ui="card-name"]` |
 | Puesto | `T h3 + span` | `[data-ui="card-position"]` |
@@ -192,7 +193,23 @@ Medidas del boceto a 1920×1080: ventana de 576 de ancho (radio 16), encabezado 
 - Bajo el correo hay un texto de ayuda ("Es el correo con el que la persona entra a la intranet.", FR-017 de la 005). Con error, el mensaje va pegado al campo y la ayuda queda debajo.
 - Cada lista de fecha lleva la misma flecha que las demás listas (`expand_more`), más pequeña.
 - Si el contenido no cabe en la pantalla, la barra de desplazamiento resta unos 7 px a cada columna.
-- Las ventanas de baja y reactivación no tienen boceto: usan el encabezado y el pie de esta.
+
+**Ventana de baja** (T523; sin boceto): encabezado, pie, rellenos y ancho de la ventana de alta, que es la referencia con la que se miden.
+
+| Elemento | En la intranet |
+|---|---|
+| Ventana | `[data-ui="deactivate-modal"]` |
+| Encabezado, título, descripción y X | `[data-ui="modal-header"]`, `modal-title`, `modal-description`, `modal-close` |
+| Pregunta de confirmación | `[data-ui="confirm-question"]` |
+| Consecuencias (lista) | `[data-ui="consequences"]` |
+| Motivo del bloqueo | `[data-ui="block-reason"]` |
+| Pie, "Cancelar"/"Cerrar" y "Dar de baja" | `[data-ui="modal-footer"]`, `modal-cancel`, `modal-submit` |
+
+- Título "Dar de Baja Empleado", ícono `person_off`, descripción "Revise las consecuencias antes de confirmar.".
+- Pregunta: "¿Dar de baja a Ana López (E-0100)?". Consecuencias: "Dejará de aparecer en el directorio general."; solo con cuenta activa, "Su cuenta se desactivará y ya no podrá entrar a la intranet."; solo si es jefe directo de personas activas, "3 personas tienen a este empleado como jefe directo. Conservarán el vínculo hasta que se les asigne otro jefe." (o "1 persona tiene a este empleado como jefe directo. Conservará el vínculo hasta que se le asigne otro jefe."); y "Sus datos no se borran.".
+- Pie: "Cancelar" (secundario, con el foco inicial) y "Dar de baja" en `--color-danger` con el ícono `person_off`.
+- **Variante bloqueada** (uno mismo, una persona de TI cuando quien actúa no lo es, o alguien ya dado de baja): descripción "No se puede dar de baja a este empleado.", el nombre y el motivo ("No puedes darte de baja a ti mismo.", "Solo una persona de TI puede dar de baja a otra persona de TI." o "Este empleado ya está dado de baja."); sin consecuencias y solo "Cerrar" al pie (y la X).
+- La ventana de reactivación no tiene boceto: usará el encabezado y el pie de la de alta (pendiente, T527/T529).
 
 ## 006-catalogo-usuarios / `usuarios`
 

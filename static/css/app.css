@@ -1263,6 +1263,27 @@ a.pagination-bar__step:hover {
 .window__submit:disabled {
   opacity: 0.6;
 }
+.window__submit--danger {
+  background-color: var(--color-danger);
+}
+.window__submit--danger:hover {
+  background-color: color-mix(in srgb, var(--color-danger) 85%, var(--color-text));
+}
+
+/* Texto de las ventanas de confirmación (baja). */
+.window__lead {
+  margin-bottom: var(--space-sm);
+  font-weight: 600;
+}
+.window__reason {
+  margin: 0;
+}
+.window__consequences {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding-left: var(--space-lg);
+}
 
 /* Campos de formulario en dos columnas (spec 005) */
 .form-grid {

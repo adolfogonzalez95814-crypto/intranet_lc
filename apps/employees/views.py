@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
-from apps.authz.authorize import require
+from apps.authz.authorize import AccessDenied, require
 from apps.authz.decorators import require_perm
 
 from . import selectors, services
@@ -47,10 +47,10 @@ def directory(request):
     return render(request, template, context)
 
 
-def _saved(request, text):
+def _saved(request, text, level=messages.SUCCESS):
     """Respuesta de una ventana que guardó: el aviso va a `#messages`, la lista se vuelve a pedir
     y la ventana se cierra (ARQUITECTURA.md §9.1)."""
-    messages.success(request, text)
+    messages.add_message(request, level, text)
     response = render(request, "partials/_messages.html", {"oob": True})
     response["HX-Reswap"] = "none"
     # En este orden y con esta cabecera: cerrar vacía la ventana, y con ella el formulario que
@@ -108,3 +108,54 @@ def update(request, pk):
         "submit_label": "Guardar Cambios",
     }
     return _employee_window(request, texts, "Cambios guardados.", employee)
+
+
+def _deactivation_window(request, employee, error=None):
+    """La ventana de baja: confirma, o explica por qué no se puede y solo deja cerrar."""
+    reason = services.deactivation_block(request.user, employee)
+    if reason is None and not employee.is_active:
+        reason = "Este empleado ya está dado de baja."
+    context = {
+        "employee": employee,
+        "block_reason": reason,
+        "error": error,
+        "title": "Dar de Baja Empleado",
+        "icon": "person_off",
+        "description": (
+            "No se puede dar de baja a este empleado."
+            if reason
+            else "Revise las consecuencias antes de confirmar."
+        ),
+    }
+    if reason is None:
+        # Una cuenta que ya está desactivada no es una consecuencia: no se menciona.
+        context["has_active_account"] = employee.user is not None and employee.user.is_active
+        context["subordinates"] = selectors.active_subordinates_count(employee)
+    return render(request, "employees/_baja.html", context)
+
+
+@require_perm("employees.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def deactivate(request, pk):
+    """Baja de un empleado desde el menú de su tarjeta (spec 005, US4)."""
+    visible = selectors.visible_employees(request.user)
+    employee = get_object_or_404(visible, pk=pk)
+    require(request.user, "employees.manage", employee)
+    # Antes de mirar `HX-Request`: un envío directo bloqueado también se niega y se audita.
+    if request.method == "POST" and services.deactivation_block(request.user, employee):
+        raise AccessDenied("employees.manage", employee)
+    # La ventana no tiene página propia.
+    if not request.headers.get("HX-Request"):
+        return redirect("employees:directory")
+    if request.method != "POST":
+        return _deactivation_window(request, employee)
+    try:
+        deactivated = services.deactivate_employee(request.user, employee)
+    except ValidationError as error:
+        # La cuenta cambió mientras tanto: la ventana se vuelve a armar con lo que hay ahora.
+        employee = get_object_or_404(visible, pk=pk)
+        return _deactivation_window(request, employee, error=" ".join(error.messages))
+    if not deactivated:
+        return _saved(request, "Este empleado ya estaba dado de baja.", level=messages.WARNING)
+    return _saved(request, "Empleado dado de baja.")

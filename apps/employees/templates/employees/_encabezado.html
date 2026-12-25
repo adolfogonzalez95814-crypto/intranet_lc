@@ -1,0 +1,13 @@
+{# Encabezado de las ventanas: ícono, título, descripción y X. #}
+  <div class="window__header" data-ui="modal-header">
+    <div>
+      <div class="window__heading">
+        <span class="material-symbols-outlined window__icon" aria-hidden="true">{{ icon }}</span>
+        <h2 class="window__title" id="modal-title" data-ui="modal-title">{{ title }}</h2>
+      </div>
+      <p class="window__description" data-ui="modal-description">{{ description }}</p>
+    </div>
+    <button type="button" class="window__close" data-bs-dismiss="modal" aria-label="Cerrar ventana" data-ui="modal-close">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </div>

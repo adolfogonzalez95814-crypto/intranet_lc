@@ -1,17 +1,6 @@
 {# Contenido de la ventana de alta y de edición: la vista pone título, descripción, botón y dirección. #}
 <div class="window" data-ui="employee-modal">
-  <div class="window__header" data-ui="modal-header">
-    <div>
-      <div class="window__heading">
-        <span class="material-symbols-outlined window__icon" aria-hidden="true">{{ icon }}</span>
-        <h2 class="window__title" id="modal-title" data-ui="modal-title">{{ title }}</h2>
-      </div>
-      <p class="window__description" data-ui="modal-description">{{ description }}</p>
-    </div>
-    <button type="button" class="window__close" data-bs-dismiss="modal" aria-label="Cerrar ventana" data-ui="modal-close">
-      <span class="material-symbols-outlined" aria-hidden="true">close</span>
-    </button>
-  </div>
+  {% include "employees/_encabezado.html" %}
   {# `novalidate`: que salgan los mensajes del servidor y no los del navegador. #}
   <form class="window__form" id="employee-form" data-ui="employee-form" method="post" novalidate hx-post="{{ action }}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="find [data-ui='modal-submit']">
     {% csrf_token %}

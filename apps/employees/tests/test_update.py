@@ -15,6 +15,7 @@ from apps.employees.tests.helpers import (
     HX,
     PASSWORD,
     account,
+    assert_saved,
     by_id,
     card_names,
     chosen,
@@ -22,10 +23,12 @@ from apps.employees.tests.helpers import (
     denials,
     employee,
     errors_by_field,
+    filled,
     get_directory,
     icons,
     page_of,
     refreshers,
+    stored,
     value_of,
     window,
 )
@@ -73,18 +76,6 @@ def open_window(client, person):
     return client.get(url(person), headers=HX)
 
 
-def filled(page):
-    """Lo que enviaría el navegador al guardar la ventana tal como se abrió."""
-    data = {}
-    form = page.one("employee-form")
-    for node in form.by_tag("input"):
-        if node.attrs["name"] != "csrfmiddlewaretoken":
-            data[node.attrs["name"]] = node.attrs.get("value", "")
-    for node in form.by_tag("select"):
-        data[node.attrs["name"]] = "".join(chosen(form, node.attrs["id"]))
-    return data
-
-
 def send(client, person, **changes):
     """Abre la ventana de `person`, cambia lo indicado y la envía."""
     data = filled(window(open_window(client, person)))
@@ -92,23 +83,8 @@ def send(client, person, **changes):
     return client.post(url(person), {**data, **changes}, headers=HX)
 
 
-def stored(person):
-    return Employee.objects.values().get(pk=person.pk)
-
-
 def updates():
     return AuditLog.objects.filter(action="employees.update")
-
-
-def assert_saved(response):
-    assert response.status_code == 200
-    assert response["HX-Reswap"] == "none"
-    assert response["HX-Trigger-After-Swap"] == "employees-changed, modal-close"
-    assert " ".join(response.content.decode().split()) == (
-        '<div id="messages" class="messages" data-ui="messages" role="status"'
-        ' hx-swap-oob="innerHTML"> <div class="alert alert-success">Cambios guardados.</div>'
-        " </div>"
-    )
 
 
 def assert_rejected(response, person, before):
@@ -254,7 +230,7 @@ def test_department_and_manager_change_in_a_single_record(client, rh, ana):
 
     response = send(client, ana, department=str(finance.pk), manager=str(rosa.pk))
 
-    assert_saved(response)
+    assert_saved(response, "Cambios guardados.")
     assert stored(ana) == {**before, "department_id": finance.pk, "manager_id": rosa.pk}
     (row,) = AuditLog.objects.filter(action__startswith="employees.")
     assert (row.action, row.user, row.entity, row.entity_id, row.result) == (
@@ -290,7 +266,7 @@ def test_list_keeps_search_filters_and_page_after_saving(client, rh):
     assert card_names(page) == ["Persona7 Prueba", "Persona8 Prueba"]
     (refresher,) = refreshers(page)
 
-    assert_saved(send(client, people[7], position="Gerente", phone="777"))
+    assert_saved(send(client, people[7], position="Gerente", phone="777"), "Cambios guardados.")
 
     page = page_of(client.get(refresher.attrs["hx-get"], headers=HX))
     assert card_names(page) == ["Persona7 Prueba", "Persona8 Prueba"]
@@ -311,7 +287,7 @@ def test_the_new_email_logs_in_and_the_old_one_does_not(client, rh, ana):
     assert client.login(username="ana@lopezcastro.com", password=PASSWORD)
     client.force_login(rh)
 
-    assert_saved(send(client, ana, email=" Ana.Lopez@LopezCastro.com "))
+    assert_saved(send(client, ana, email=" Ana.Lopez@LopezCastro.com "), "Cambios guardados.")
 
     client.logout()
     assert not client.login(username="ana@lopezcastro.com", password=PASSWORD)
@@ -322,7 +298,7 @@ def test_the_new_email_logs_in_and_the_old_one_does_not(client, rh, ana):
 def test_saving_without_changes_closes_and_logs_nothing(client, rh, ana):
     before = stored(ana)
 
-    assert_saved(send(client, ana))
+    assert_saved(send(client, ana), "Cambios guardados.")
 
     assert stored(ana) == before
     assert not updates().exists()
@@ -338,7 +314,7 @@ def test_inactive_branch_and_deactivated_manager_are_kept(client, rh, ana):
     assert chosen(page, "id_branch") == [str(ana.branch_id)]
     (boss,) = [o for o in by_id(page, "id_manager").by_tag("option") if "selected" in o.attrs]
     assert boss.text == "Tomás Ruiz (E-0001) · Dado de baja"
-    assert_saved(send(client, ana, phone="999"))
+    assert_saved(send(client, ana, phone="999"), "Cambios guardados.")
     assert stored(ana) == {**before, "phone": "999"}
     assert updates().get().data == {"changes": {"phone": {"old": "555 100", "new": "999"}}}
 
@@ -397,7 +373,7 @@ def test_stored_date_out_of_range_is_shown_and_must_be_corrected(client, rh, ana
         "birth_date": ["La fecha de nacimiento no puede ser de hace más de 100 años."]
     }
 
-    assert_saved(send(client, ana, birth_date_year="1970"))
+    assert_saved(send(client, ana, birth_date_year="1970"), "Cambios guardados.")
     assert stored(ana) == {**before, "birth_date": date(1970, 4, 2)}
 
 

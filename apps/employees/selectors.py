@@ -54,6 +54,11 @@ def manager_chain_ids(employee):
     return chain
 
 
+def active_subordinates_count(employee):
+    """Cuántas personas activas tienen a `employee` como jefe directo (005 FR-018)."""
+    return Employee.objects.filter(manager=employee, is_active=True).count()
+
+
 def managers_with_subordinates():
     """Empleados que son jefe directo de al menos otro empleado."""
     return Employee.objects.filter(subordinates__isnull=False).distinct()

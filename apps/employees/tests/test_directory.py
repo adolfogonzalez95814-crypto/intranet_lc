@@ -73,16 +73,15 @@ def test_screen_and_menu_for_each_role(client, role):
     assert "aria-current" not in home.attrs
     assert second is entry
 
-    # El alta y la edición, solo para quien gestiona; nada de baja todavía, para nadie.
+    # El alta, la edición y la baja, solo para quien gestiona.
     manages = role in ("RH", "TI")
-    for ui in ("employee-new", "card-menu", "card-edit"):
+    for ui in ("employee-new", "card-menu", "card-edit", "card-deactivate"):
         assert len(page.all(ui)) == manages, ui
     assert page.all("filter-status") == []
     text = page.text
-    for action in ("Nuevo Empleado", "Editar"):
+    for action in ("Nuevo Empleado", "Editar", "Dar de baja"):
         assert (action in text) == manages, action
-    for absent in ("Dar de baja", "Cuentas de Usuarios de Sistema"):
-        assert absent not in text, absent
+    assert "Cuentas de Usuarios de Sistema" not in text
 
 
 @pytest.mark.parametrize("role", ["RH", "TI"])
