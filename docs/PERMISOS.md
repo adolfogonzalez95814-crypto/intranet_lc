@@ -2,7 +2,7 @@
 
 > Documento de referencia para todo el desarrollo. Si el código y esta guía no coinciden, **se corrige uno de los dos en el mismo commit**. Ningún módulo inventa su propio esquema de permisos.
 >
-> **Versión 2.4 (2026-12-24).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1 (2026-11-30): sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas. v2.2 (2026-12-17): «empleado» es el registro de la persona y «expediente» sus documentos (spec 007); specs renumeradas por orden de desarrollo. Spec 003 (2026-12-17): la cuenta tiene nombre de usuario y no tiene correo propio; TI la vincula a su empleado en la consola y se entra con el nombre de usuario o el correo del empleado vinculado. v2.3 (2026-12-24, spec 004): cada permiso, rol y regla entra en el código con la spec de su módulo (columna "Desde"); el rol `TI` da y quita el acceso a la consola; las cuentas no se borran; los cambios de roles y de estado de una cuenta van a `audit_log`. v2.4 (2026-12-24, spec 005): el rol `Empleado` ve a todos los empleados y deja de tener `documents.view`.
+> **Versión 2.4 (2026-12-24).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1 (2026-11-30): sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas. v2.2 (2026-12-17): «empleado» es el registro de la persona y «expediente» sus documentos (spec 007); specs renumeradas por orden de desarrollo. Spec 003 (2026-12-17): la cuenta tiene nombre de usuario y no tiene correo propio; TI la vincula a su empleado en la consola y se entra con el nombre de usuario o el correo del empleado vinculado. v2.3 (2026-12-24, spec 004): cada permiso, rol y regla entra en el código con la spec de su módulo (columna "Desde"); el rol `TI` da y quita el acceso a la consola; las cuentas no se borran; los cambios de roles y de estado de una cuenta van a `audit_log`. v2.4 (2026-12-24, spec 005): el rol `Empleado` ve a todos los empleados y deja de tener `documents.view`; la baja de un empleado desactiva su cuenta, con las reglas B4 y B5.
 
 ---
 
@@ -112,7 +112,7 @@ Convención: `<modulo>.<accion>`, en minúsculas y en inglés. La columna "Alcan
 | `module.<nombre>.access` | Acceso a un módulo especializado (`module.rh.access`, …) | all | 004 (`module.rh.access`) |
 | `users.view` | Ver el catálogo de cuentas de acceso en la intranet (solo lectura; crear y configurar se hace en `/admin`) | all | 004 |
 
-Fuera del catálogo (se hacen en la consola de TI, protegidas por `is_staff`): crear, editar y desactivar cuentas, contraseñas, roles y permisos de rol, departamentos, sucursales, temas, y consultar la bitácora.
+Fuera del catálogo (se hacen en la consola de TI, protegidas por `is_staff`): crear, editar y desactivar cuentas, contraseñas, roles y permisos de rol, departamentos, sucursales, temas, y consultar la bitácora. Única excepción: la baja de un empleado, con `employees.manage`, desactiva también su cuenta (spec 005).
 
 > **Pendiente (P5):** si el registro del empleado incluye datos sensibles (salario, NSS, CURP, cuenta bancaria, domicilio), se agrega `employees.view_sensitive` (all) solo para RH y TI.
 
@@ -189,6 +189,10 @@ Definición de **jefe directo**: `solicitante.employee.manager.user_id == actor.
 | B1 | Nadie aprueba ni rechaza **sus propias** vacaciones (`vacations.approve` cuando `request.user_id == user.id`). | Vacaciones |
 | B2 | Nadie modifica **sus propios** roles. Se aplica en la consola de TI: al editar la propia cuenta, los roles se ven pero no se pueden cambiar, y el servicio rechaza el cambio aunque se envíe a mano. | 004 |
 | B3 | Nadie cambia el estado de un ticket ya `closed` (solo se reabre creando uno nuevo o con un permiso futuro `tickets.reopen`). | Tickets |
+| B4 | Nadie se da de baja a **sí mismo**. | 005 |
+| B5 | A un empleado cuya cuenta tiene el rol `TI` solo lo da de baja otra persona con el rol `TI`. Se reconoce por la clave del rol, no por su nombre. | 005 |
+
+B4 y B5 no van en `BLOCK_RULES`, como la B2: la baja comparte `employees.manage` con la edición, y ahí impedirían también editar los datos propios o los de una persona de TI. Las aplica `deactivate_employee` (`apps/employees/services.py`) después de `require()`, y al negar lanza `AccessDenied`, así que el intento queda en la auditoría (§10).
 
 ### 6.2 Reglas de concesión
 
@@ -231,7 +235,7 @@ Notas:
 - Los permisos se **suman**: un jefe de RH tiene `Empleado + Jefe + RH`.
 - `Empleado` es el rol base (sección 2) y no se puede quitar.
 - **Desde la 005**, `Empleado` ve a todos los empleados y no tiene `documents.view`: nadie ve su propio expediente, se pide a RH. Los dados de baja se excluyen en `visible_employees` (historia 1 de la 005), no con el alcance: solo los ve quien tiene `employees.manage`.
-- `TI` tiene todos los permisos, pero las reglas de bloqueo B1–B3 también le aplican.
+- `TI` tiene todos los permisos, pero las reglas de bloqueo B1–B4 también le aplican. La B5 solo limita a quien no tiene el rol `TI`.
 
 ---
 
@@ -328,6 +332,7 @@ Se registra en `audit_log` (vía `log_event()` dentro de los `services`):
 - Altas y bajas de empleados, y cambios de departamento o de jefe.
 - Altas y ediciones de departamentos y sucursales hechas en la consola de TI (spec 003): `departments.create`, `departments.update`, `branches.create` y `branches.update`.
 - Altas y ediciones de empleados hechas en la consola de TI, con sus cambios de departamento, sucursal, jefe y correo (spec 003): `employees.create` y `employees.update`. Se guardan los valores anterior y nuevo; el cambio y su registro se guardan juntos o ninguno.
+- Bajas de empleados hechas en el directorio por RH o TI (spec 005): `employees.deactivate`, con el estado anterior y el nuevo. Si la baja desactivó su cuenta, queda además un `users.update` de esa cuenta con el mismo autor. La baja, la desactivación y sus registros se guardan juntos o ninguno.
 - Altas de cuentas con su nombre de usuario, cambios de nombre de usuario y el vínculo, cambio o retiro del empleado de una cuenta, hechos por TI en la consola (spec 003): `users.create` y `users.update`. Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno.
 - Cambios que dan o quitan acceso, hechos por TI en la consola (spec 004): roles de un usuario y desactivación o reactivación de su cuenta (`users.update`), y alta, edición, borrado y permisos de un rol (`roles.create`, `roles.update` y `roles.delete`). Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno. El registro del alta de una cuenta incluye sus roles iniciales.
 - Restablecimiento de contraseñas (`users.reset_password`): con la acción "Restablecer contraseña" o escribiéndola TI en la pantalla de la consola (spec 004). Nunca se guarda la contraseña.

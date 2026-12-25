@@ -517,3 +517,49 @@ def test_create_user_rejects_an_actor_without_it_role_or_inactive(actor, lost):
 
     assert not User.objects.filter(username="lperez").exists()
     assert not AuditLog.objects.exists()
+
+
+# --- desactivar la cuenta en la baja de su empleado (005 FR-019, research R2) ---
+
+
+def test_lock_accounts_returns_the_stored_accounts_by_id(actor, mruiz):
+    mruiz.is_active = False  # lo que traiga la instancia no cuenta
+
+    with transaction.atomic():
+        locked = services.lock_accounts([mruiz.pk, None, actor.pk])
+
+    assert list(locked) == sorted([actor.pk, mruiz.pk])
+    assert locked[mruiz.pk].is_active is True
+
+
+def test_deactivate_account_only_changes_the_state_and_logs_it(actor, mruiz):
+    before = User.objects.values().get(pk=mruiz.pk)
+    roles = account_state(mruiz)[5]
+    mruiz.username = "otro"
+    mruiz.is_staff = True
+
+    services.deactivate_account(actor, mruiz)
+
+    assert User.objects.values().get(pk=mruiz.pk) == {**before, "is_active": False}
+    assert account_state(mruiz)[5] == roles
+    [event] = AuditLog.objects.all()
+    assert (event.user, event.action, event.entity, event.entity_id, event.result, event.data) == (
+        actor,
+        "users.update",
+        "user",
+        str(mruiz.pk),
+        "ALLOW",
+        {"changes": {"is_active": {"old": True, "new": False}}},
+    )
+
+
+def test_if_logging_fails_the_account_stays_active(actor, mruiz, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    monkeypatch.setattr(services, "log_event", boom)
+
+    with pytest.raises(RuntimeError):
+        services.deactivate_account(actor, mruiz)
+
+    assert User.objects.get(pk=mruiz.pk).is_active is True

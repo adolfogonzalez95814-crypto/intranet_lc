@@ -46,18 +46,27 @@ def access_state(is_active, roles):
     return f"{int(is_active)}:{ids}"
 
 
+def lock_accounts(pks):
+    """Bloquea las cuentas indicadas y las devuelve como `{id: cuenta}`, leídas de la BD.
+
+    Siempre en orden de id: dos operaciones que cruzan las mismas cuentas piden las filas en el
+    mismo orden, así que la segunda espera sin interbloqueo y ve lo que confirmó la primera. Quien
+    necesite además un empleado lo bloquea después. Solo dentro de una transacción.
+    """
+    pks = {pk for pk in pks if pk is not None}
+    rows = User.objects.select_for_update().filter(pk__in=pks).order_by("pk")
+    return {row.pk: row for row in rows}
+
+
 def _lock_accounts_as_it_actor(actor, user):
     """Bloquea las cuentas de quien actúa y la editada, y devuelve la editada como está en la BD.
 
     En un alta `user` aún no existe: solo se bloquea a quien actúa y devuelve `None`.
 
-    Siempre en orden de id: dos personas de TI que se editan una a la otra piden las mismas filas
-    en el mismo orden, así que la segunda espera sin interbloqueo y ve lo que confirmó la primera
-    (research R9). `PermissionDenied` si quien actúa ya no está activo o perdió el rol TI.
+    Dos personas de TI que se editan una a la otra se esperan (`lock_accounts`, 004 research R9).
+    `PermissionDenied` si quien actúa ya no está activo o perdió el rol TI.
     """
-    pks = {pk for pk in (actor.pk, user.pk) if pk is not None}
-    rows = User.objects.select_for_update().filter(pk__in=pks).order_by("pk")
-    locked = {row.pk: row for row in rows}
+    locked = lock_accounts([actor.pk, user.pk])
     if not (locked[actor.pk].is_active and has_it_role(actor, for_update=True)):
         raise PermissionDenied("Solo una persona de TI activa puede cambiar cuentas.")
     return locked.get(user.pk)
@@ -145,6 +154,19 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
         if changes:
             log_event(actor, "users.update", "user", user.pk, "ALLOW", {"changes": changes})
     return user
+
+
+def deactivate_account(actor, account):
+    """Desactiva la cuenta de un empleado dado de baja y lo audita, juntos o ninguno.
+
+    Es lo único que RH puede hacer con una cuenta (005 FR-019). No comprueba permisos: solo la
+    llama `employees.services.deactivate_employee`, que ya decidió con la cuenta bloqueada y activa.
+    """
+    with transaction.atomic():
+        account.is_active = False
+        account.save(update_fields=["is_active"])
+        changes = {"is_active": {"old": True, "new": False}}
+        log_event(actor, "users.update", "user", account.pk, "ALLOW", {"changes": changes})
 
 
 def _save_password(actor, user, data=None):

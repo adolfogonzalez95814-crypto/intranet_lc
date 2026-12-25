@@ -1,8 +1,11 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from apps.accounts.services import deactivate_account, lock_accounts
 from apps.audit.services import audit_changes, audit_values, log_event
-from apps.authz.authorize import require
+from apps.authz.authorize import AccessDenied, require
+from apps.authz.selectors import has_it_role
 
 from .models import Employee
 
@@ -75,3 +78,57 @@ def save_employee(actor, employee):
         # campo. Si el choque es por otra causa, sigue siendo el error original.
         employee.validate_unique()
         raise
+
+
+def deactivation_block(actor, employee):
+    """Por qué `actor` no puede dar de baja a `employee`, o `None` si puede (005 FR-020).
+
+    Son las reglas B4 y B5 de `docs/PERMISOS.md` §6.1. Solo niegan: el permiso lo decide
+    `authorize()`. La ventana las usa para explicarlo y el servicio para negarlo.
+    """
+    if employee.user_id is None:
+        return None
+    if employee.user_id == actor.pk:
+        return "No puedes darte de baja a ti mismo."
+    if has_it_role(employee.user) and not has_it_role(actor):
+        return "Solo una persona de TI puede dar de baja a otra persona de TI."
+    return None
+
+
+def deactivate_employee(actor, employee):
+    """Da de baja al empleado y desactiva su cuenta, con sus registros: todo o nada (005 FR-019).
+
+    Devuelve `False`, sin escribir, si ya estaba dado de baja. `AccessDenied` sin
+    `employees.manage` o si lo impide `deactivation_block`. `ValidationError` si su cuenta cambió
+    después de leer `employee`: la que se bloqueó no es la que habría que desactivar.
+
+    Quitar a una persona de TI exige a otra de TI activa y bloqueada, así que nunca quedan sin
+    ninguna, tampoco si dos se dan de baja a la vez (FR-020, SC-008).
+    """
+    with transaction.atomic():
+        # Cuentas por id y después el empleado, como `save_employee` y `accounts.update_user`.
+        locked = lock_accounts([actor.pk, employee.user_id])
+        stored = Employee.objects.select_for_update().get(pk=employee.pk)
+        if stored.user_id != employee.user_id:
+            raise ValidationError(
+                "La cuenta de este empleado acaba de cambiar. No se guardó nada: vuelva a "
+                "intentarlo."
+            )
+        # Se decide con la cuenta recién leída: `actor` puede traer permisos de antes del bloqueo.
+        account = locked[actor.pk]
+        require(account, "employees.manage", stored)
+        if deactivation_block(account, stored) is not None:
+            raise AccessDenied("employees.manage", stored)
+        if not stored.is_active:
+            return False
+
+        stored.is_active = False
+        stored.save(update_fields=["is_active"])
+        changes = {"is_active": {"old": True, "new": False}}
+        log_event(
+            actor, "employees.deactivate", "employee", stored.pk, "ALLOW", {"changes": changes}
+        )
+        target = locked.get(stored.user_id)
+        if target is not None and target.is_active:
+            deactivate_account(actor, target)
+        return True
