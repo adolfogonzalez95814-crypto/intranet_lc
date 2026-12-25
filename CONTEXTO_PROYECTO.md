@@ -99,18 +99,17 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 | P6 | Documentos: tipos (CV, identificación, comprobante, contrato…), formatos, tamaño máximo, versiones, vencimientos | 007 |
 | P7 | ¿Documentos solo del expediente o también de la empresa (políticas, manuales)? | 007 / contenidos |
 | P8 | Número de usuarios y concurrencia | Workers de Gunicorn, `max_connections` |
-| P11 | Retención de datos y documentos de bajas (ley aplicable) | 005, 007 |
-| P14 | ¿Dar de baja a un empleado desactiva la cuenta en la misma operación? (propuesta: sí) | 005 |
+| P11 | Retención de datos y documentos de bajas (ley aplicable). En la 005 no se borra nada (decisión 31) | 007 |
 | P18 | Marca/modelo del NAS y si tiene proxy inverso con HTTPS | Despliegue |
 | P19 | Versión de Windows Server para MySQL | Despliegue |
 | P20 | ¿La agencia tiene licencia de Docker Desktop (> 250 empleados o > 10 M USD)? | Desarrollo local |
 | P21 | Conseguir el `compose.yml`/`Dockerfile` del proyecto que ya corre en el NAS | 001, despliegue |
-| P23 | Foto del empleado: ¿documento o campo propio? (se usaría como avatar) | 005, 007 |
+| P23 | Foto del empleado: ¿documento o campo propio? (se usaría como avatar). Entra en la 007, no en la 005 (decisión 31) | 007 |
 | P24 | Boceto de la pantalla "Ver expediente": el usuario ya lo tiene; agregarlo a `design/mockups/007-expedientes/` al especificar | 007 |
 | P25 | Fijar el perfil de modelos al repo: crear `.pi/gentle-ai/profile.json` con el nombre del perfil | Entorno |
 | P26 | Instalar ego lite + skill `ego-browser` como skill del proyecto (sin migrar datos de Chrome) y confirmar el formato de `.pi/agents/ui-verifier.md` en `/gentle:models` | Entorno |
 
-**Resueltas:** P1 gentle-shell (Pi) · P2 spec-kit para features, ODD para cambios pequeños · P3 NAS con Docker Compose + MySQL en Windows Server · P9 GitHub privado · P10 desarrolla solo · P13 merge normal · P15 `.engram/` en git · P16 cobertura `authz` 100 %, resto ≥ 80 % (constitución) · P17 sistema de diseño Enterprise Governance · P12 captura manual en /admin, sin importación en v1 · P22 TI vincula la cuenta a su empleado en /admin; se entra con nombre de usuario o con el correo del empleado vinculado (decisión 28).
+**Resueltas:** P1 gentle-shell (Pi) · P2 spec-kit para features, ODD para cambios pequeños · P3 NAS con Docker Compose + MySQL en Windows Server · P9 GitHub privado · P10 desarrolla solo · P13 merge normal · P15 `.engram/` en git · P16 cobertura `authz` 100 %, resto ≥ 80 % (constitución) · P17 sistema de diseño Enterprise Governance · P12 captura manual en /admin, sin importación en v1 · P22 TI vincula la cuenta a su empleado en /admin; se entra con nombre de usuario o con el correo del empleado vinculado (decisión 28) · P14 la baja del empleado desactiva su cuenta en la misma operación (decisión 31).
 
 ---
 
@@ -152,3 +151,7 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 29. **2026-12-24 — Roles y permisos (spec 004):** el catálogo entra por módulos: la 004 carga solo los seis permisos de la v1 y los roles `Empleado`, `Jefe`, `RH` y `TI` (`Soporte` y `Comunicación` llegan con tickets y contenidos). El rol `TI` es el único control de `/admin`; en la migración lo reciben solo las cuentas activas que eran personal y superusuario. Las cuentas no se borran, solo se desactivan, y nadie desactiva la suya. Los cambios de roles y de estado de una cuenta van a `audit_log`. El menú muestra solo módulos con pantalla: en la 004, solo "Home"; "Empleados/Usuarios" entra en la 005.
 
 30. **2026-12-24 — Directorio y expedientes (para las specs 005 y 007):** todos los empleados ven a todos en el directorio, con lo que muestra la tarjeta del boceto: nombre, puesto, fecha de nacimiento y edad, correo y teléfono **empresariales**, departamento, sucursal y número de empleado. Los datos y teléfonos personales van solo en el expediente. Las opciones de alta, edición y baja y el botón "Ver expediente" **no se muestran** a quien no puede usarlos: solo a RH y TI ("administradores de la intranet" son el rol `TI`; no hay rol nuevo). Los jefes directos no ven expedientes, y nadie ve el suyo: se pide a RH. Cambios que deja para la spec 005, con su migración y sus tests: en el rol `Empleado`, `employees.view` pasa de *propio* a *todos* y se retira `documents.view`; y se corrigen la matriz y las filas de decisión de `docs/PERMISOS.md` (§7 y §12). Hasta entonces rige lo implementado en la 004. RH captura solo el número empresarial asignado: no se agrega ninguna revisión ni validación de los números.
+
+31. **2026-12-24 — Bajas, reactivación y foto (spec 005):** dar de baja a un empleado desactiva su cuenta en la misma operación, aunque lo haga RH; es lo único que RH puede hacer con una cuenta. Nadie se da de baja a sí mismo, y a una persona con rol TI solo la da de baja otra persona de TI. Los dados de baja solo los ven RH y TI, con un filtro, y pueden reactivarlos; la cuenta sigue desactivada hasta que TI la active en `/admin`. El alta y la edición usan la misma ventana. Los subordinados conservan a su jefe dado de baja hasta que RH los reasigne; la baja no pide motivo ni fecha de salida. La foto del empleado (P23) no entra en la 005, sino en la 007. Los datos de las bajas no se borran por ahora: el plazo (P11) se decide en la 007.
+
+32. **2026-12-24 — Fechas en toda la intranet:** se capturan con tres listas (día, mes con nombre y año), elegidas o tecleadas, para que día y mes no se confundan en equipos con navegador en inglés, Mac o iPhone. Sin calendario del navegador ni librería (`docs/ARQUITECTURA.md` §9.5). Límites del empleado: nacimiento, no más de 100 años atrás; ingreso, con 18 años cumplidos ese día y no más de un año en el futuro.

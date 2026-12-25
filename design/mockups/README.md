@@ -84,10 +84,57 @@ Medidas del boceto a 1920×1080 (T212; la intranet coincide con ellas): barra su
 
 - La pestaña **"Cuentas de Usuarios de Sistema"** **no** se construye en la 005: se agrega en la spec 006 y solo se muestra con el permiso `users.view` (TI). Hasta entonces, y para quien no tenga ese permiso, la pantalla es solo "Directorio de Empleados".
 - La barra lateral y la barra superior **no** son de esta spec: son el `base.html` de la 001.
-- Filtros: búsqueda (nombre, puesto o correo), **sucursal** y departamento; "Limpiar filtros". Paginación de 12 por página. Todo con HTMX (la lista se actualiza sin recargar).
+- Filtros: búsqueda (nombre, puesto o correo), **sucursal** y departamento; "Limpiar filtros". Paginación de 12 por página; el selector "Mostrar" permite 6, 12, 24 o 48. Todo con HTMX (la lista se actualiza sin recargar).
 - Tarjeta: nombre, puesto, fecha de nacimiento y edad, correo y teléfono empresariales, departamento, sucursal, número de empleado: la ven todos (decisión 30). "Ver expediente" y el menú ⋮ (editar, dar de baja) solo aparecen para RH y TI; el resto no los ve.
 - "+ Nuevo Empleado" solo aparece con `employees.manage` (`{% if_can %}`).
 - **"Ver expediente" queda deshabilitado en la spec 005**, para quienes lo ven (RH y TI). La pantalla real (los documentos del empleado) es la spec 007; el usuario ya tiene su boceto, que se agrega al repositorio al especificarla. No inventarla.
+
+Referencia: `005-empleados/empleados.html`. Selectores comprobados con ego-browser a 1920×1080. `V` = `#view-employees`; `T` = `V > div:nth-child(2) > div:first-child` (la primera tarjeta).
+
+**Mapa de elementos**
+
+| Elemento | En el boceto (`empleados.html`) | En la intranet |
+|---|---|---|
+| Barra de pestañas | `div:has(> div > #tab-employees)` | `[data-ui="directory-tabs"]` |
+| Pestaña "Directorio de Empleados" | `#tab-employees` | `[data-ui="directory-tab"]` |
+| Contador de empleados | `#badge-employees-count` | `[data-ui="directory-count"]` |
+| Franja de filtros | `div:has(> div > div > div > #filter-search-input)` | `[data-ui="filters"]` |
+| Búsqueda | `#filter-search-input` | `[data-ui="filter-search"]` |
+| Filtro de sucursal | `#filter-branch` | `[data-ui="filter-branch"]` |
+| Filtro de departamento | `#filter-dept` | `[data-ui="filter-department"]` |
+| Filtro de estado (solo RH y TI) | no existe | `[data-ui="filter-status"]` |
+| Limpiar filtros | `#btn-reset-filters` | `[data-ui="filters-reset"]` |
+| "+ Nuevo Empleado" | `#btn-create-record` | `[data-ui="employee-new"]` |
+| Título de la lista | `V > div:nth-child(1) > div:nth-child(1) > span:nth-child(1)` | `[data-ui="list-title"]` |
+| "Mostrando X de Y" | `V > div:nth-child(1) > div:nth-child(1) > span:nth-child(2)` | `[data-ui="list-count"]` |
+| "Ordenar por" | `V > div:nth-child(1) > div:nth-child(2)` | `[data-ui="list-order"]` |
+| Rejilla | `V > div:nth-child(2)` | `[data-ui="employee-grid"]` |
+| Tarjeta | `T` | `[data-ui="employee-card"]` |
+| Menú ⋮ | `T button:has(> span:only-child)` | `[data-ui="card-menu"]` |
+| Silueta | `T .w-14.h-14` | `[data-ui="card-avatar"]` |
+| Nombre | `T h3` | `[data-ui="card-name"]` |
+| Puesto | `T h3 + span` | `[data-ui="card-position"]` |
+| Datos (cinco líneas) | `T .space-y-2\.5` | `[data-ui="card-data"]` |
+| Nacimiento y edad | `T .space-y-2\.5 > div:nth-child(1)` | `[data-ui="card-birth"]` |
+| Correo | `T .space-y-2\.5 > div:nth-child(2)` | `[data-ui="card-email"]` |
+| Teléfono | `T .space-y-2\.5 > div:nth-child(3)` | `[data-ui="card-phone"]` |
+| Departamento | `T .space-y-2\.5 > div:nth-child(4)` | `[data-ui="card-department"]` |
+| Sucursal | `T .space-y-2\.5 > div:nth-child(5)` | `[data-ui="card-branch"]` |
+| Número de empleado | `T > div:last-child > span` | `[data-ui="card-number"]` |
+| "Ver expediente" | `T > div:last-child > button` | `[data-ui="card-record"]` |
+| Paginación | `V > div:nth-child(3)` | `[data-ui="pagination"]` |
+| Selector "Mostrar" | `V > div:nth-child(3) select` | `[data-ui="page-size"]` |
+| Página actual | `V > div:nth-child(3) .bg-primary-container` | `[data-ui="page-item"][aria-current="page"]` |
+
+Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88 · 1600×64; franja de filtros 288,176 · 1600×76; campos 304/711/1118,192 · 399×44; "+ Nuevo Empleado" 1678,192 · 195×44; título de la lista 288,276; rejilla 288,316, tarjetas de 382×315 (radio 16) con 24 de separación; silueta 56×56; "Ver expediente" 137×28; paginación 1600×68.
+
+**Diferencias intencionales**
+- Con una sola pestaña, esta ocupa todo el ancho de la barra hasta la 006.
+- RH y TI tienen un filtro más, "Estado" (Activos / Dados de baja): los campos de la franja se reparten el ancho entre cuatro.
+- "Ordenar por: Nombre (A-Z)" es solo texto: el orden no se puede cambiar.
+- La búsqueda dice "Buscar por nombre, puesto o correo…" (el boceto dice "cargo").
+- Todas las tarjetas llevan la silueta: la foto entra en la 007.
+- Quien no es RH ni TI no ve "+ Nuevo Empleado", ⋮ ni "Ver expediente"; los filtros ocupan el espacio del botón.
 
 ## 005-empleados / `empleados-modal`
 
@@ -95,6 +142,43 @@ Medidas del boceto a 1920×1080 (T212; la intranet coincide con ellas): barra su
 - **Campos del boceto:** nombre, apellido, correo empresarial, teléfono empresarial, departamento, sucursal.
 - **Campos que faltan en el boceto y sí van:** número de empleado, puesto, fecha de nacimiento, fecha de ingreso y jefe directo.
 - El **correo empresarial es el mismo con el que el empleado entrará a la intranet** (debe ser único).
+- **La misma ventana sirve para editar**: cambian el título ("Editar Empleado"), la descripción, el botón ("Guardar Cambios") y que los datos ya están cargados.
+
+Referencia: `005-empleados/empleados-modal.html`. Selectores comprobados con ego-browser a 1920×1080. `M` = `div:has(> #new-employee-form)`; `F` = `#new-employee-form`.
+
+**Mapa de elementos**
+
+| Elemento | En el boceto (`empleados-modal.html`) | En la intranet |
+|---|---|---|
+| Ventana | `M` | `[data-ui="employee-modal"]` |
+| Encabezado | `M > div:first-child` | `[data-ui="modal-header"]` |
+| Título | `M h2` | `[data-ui="modal-title"]` |
+| Descripción | `M > div:first-child p` | `[data-ui="modal-description"]` |
+| Botón X | `M > div:first-child > button` | `[data-ui="modal-close"]` |
+| Formulario | `F` | `[data-ui="employee-form"]` |
+| Campos (dos columnas) | `F > div:nth-child(2)` | `[data-ui="form-fields"]` |
+| Etiqueta (nombre) | `F > div:nth-child(2) > div:nth-child(1) > label` | `[data-ui="first-name-label"]` |
+| Nombre | `#input-nombre` | `[data-ui="first-name-input"]` |
+| Apellidos | `#input-apellido` | `[data-ui="last-name-input"]` |
+| Correo empresarial | `#input-correo` | `[data-ui="email-input"]` |
+| Teléfono empresarial | `#input-telefono` | `[data-ui="phone-input"]` |
+| Departamento | `#input-departamento` | `[data-ui="department-input"]` |
+| Sucursal | `#input-sucursal` | `[data-ui="branch-input"]` |
+| Fecha de nacimiento (tres listas) | no existe | `[data-ui="birth-date-input"]` |
+| Fecha de ingreso (tres listas) | no existe | `[data-ui="hire-date-input"]` |
+| Error de un campo | `#error-correo` | `[data-ui="field-error"]` |
+| Pie | `F > div:last-child` | `[data-ui="modal-footer"]` |
+| "Cancelar" | `F > div:last-child > button:nth-child(1)` | `[data-ui="modal-cancel"]` |
+| "Registrar Empleado" | `F > div:last-child > button:nth-child(2)` | `[data-ui="modal-submit"]` |
+
+Medidas del boceto a 1920×1080: ventana de 576 de ancho (radio 16), encabezado de 93 de alto, campos de 251×40 (radio 12) en dos columnas con 16 de separación, "Cancelar" 94×40 y "Registrar Empleado" 176×40.
+
+**Diferencias intencionales**
+- Sin el bloque "Foto de perfil" (`F > div:nth-child(1)`): entra en la 007 (P23).
+- La ventana es más alta que la del boceto por los cinco campos que se agregan; el alto no se compara. Los campos nuevos repiten el tamaño y el estilo de los del boceto.
+- La etiqueta dice "Apellidos" (el boceto, "Apellido").
+- Cada fecha son tres listas (día, mes con nombre, año) dentro del ancho de una columna (251 px), con el alto, el borde y el radio de los demás campos; sin ícono dentro.
+- Las ventanas de baja y reactivación no tienen boceto: usan el encabezado y el pie de esta.
 
 ## 006-catalogo-usuarios / `usuarios`
 
@@ -113,6 +197,7 @@ No inventan estilo: usan `design/tokens.md`, el layout base y el patrón de una 
 |---|---|
 | Listado con filtros y paginación | Directorio de empleados (005) |
 | Alta o edición | Modal de empleado (005), con errores en línea |
+| Campo de fecha | Tres listas: día, mes con nombre y año (005; `docs/ARQUITECTURA.md` §9.5) |
 | Catálogo de solo lectura | Catálogo de usuarios (006) |
 | Detalle | El que defina la 007 ("Ver expediente") cuando exista |
 

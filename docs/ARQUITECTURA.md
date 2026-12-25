@@ -250,6 +250,13 @@ Una pantalla sin boceto se construye solo con tokens, el layout base y patrones 
 
 `seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios con contraseñas solo de desarrollo y datos de ejemplo (hoy `ti` y `empleado`); **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003: departamentos, sucursales y empleados vinculados, con TI como jefe directo; 004: roles).
 
+### 9.5 Fechas
+
+- **Toda fecha se captura con tres listas: día, mes con su nombre y año** (`SelectDateWidget` de Django), con la lista de años limitada a los posibles. Se elige o se teclea.
+- **No se usa `<input type="date">`**: su orden depende del idioma del navegador (en inglés, mes/día) y hay equipos en inglés, Mac y iPhone.
+- **No se usa una librería de calendario**: Flatpickr 4.6.13, al teclear, convierte 31/02/1990 en 03/03/1990 sin avisar. Si una spec necesita un calendario (p. ej., rangos de vacaciones), se justifica en su `plan.md`.
+- `/admin` conserva el campo de fecha de Django.
+
 ---
 
 ## 10. Despliegue
