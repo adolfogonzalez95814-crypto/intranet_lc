@@ -75,9 +75,8 @@ def test_screen_and_menu_for_each_role(client, role):
 
     # El alta, la edición y la baja, solo para quien gestiona.
     manages = role in ("RH", "TI")
-    for ui in ("employee-new", "card-menu", "card-edit", "card-deactivate"):
+    for ui in ("employee-new", "card-menu", "card-edit", "card-deactivate", "filter-status"):
         assert len(page.all(ui)) == manages, ui
-    assert page.all("filter-status") == []
     text = page.text
     for action in ("Nuevo Empleado", "Editar", "Dar de baja"):
         assert (action in text) == manages, action
@@ -231,9 +230,12 @@ def test_hire_date_manager_and_account_state_are_not_shown(client, role):
         assert absent not in text, absent
 
 
-@pytest.mark.parametrize("query", ["", "?estado=bajas"])
-@pytest.mark.parametrize("role", ROLES)
-def test_inactive_employees_are_absent_for_everybody(client, role, query):
+@pytest.mark.parametrize(
+    ("role", "query"),
+    [(role, "") for role in ROLES] + [(role, "?estado=bajas") for role in ("Empleado", "Jefe")],
+)
+def test_inactive_employees_are_absent_from_the_active_list(client, role, query):
+    """Quien gestiona los ve solo si los pide (US5); el resto, nunca."""
     employee("0001", first_name="Activa")
     employee("0002", first_name="Baja", is_active=False)
 

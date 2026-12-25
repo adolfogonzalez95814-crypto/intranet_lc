@@ -1,5 +1,5 @@
 {% load authz %}{# El formulario pide, y no cada campo: así van juntos sus valores y el "Mostrar" de la paginación. #}
-<form class="directory__filters" id="directory-filters" data-ui="filters" role="search" method="get" action="{% url 'employees:directory' %}" autocomplete="off" hx-get="{% url 'employees:directory' %}" hx-trigger="input changed delay:300ms from:#filter-search, change from:#filter-branch, change from:#filter-department, submit">
+<form class="directory__filters" id="directory-filters" data-ui="filters" role="search" method="get" action="{% url 'employees:directory' %}" autocomplete="off" hx-get="{% url 'employees:directory' %}" hx-trigger="input changed delay:300ms from:#filter-search, change from:#filter-branch, change from:#filter-department, {% if_can "employees.manage" %}change from:#filter-status, {% endif_can %}submit">
   <div class="directory__field directory__field--search">
     <label class="visually-hidden" for="filter-search">Buscar empleados</label>
     <span class="material-symbols-outlined directory__field-icon" aria-hidden="true">search</span>
@@ -27,6 +27,17 @@
     </select>
     <span class="material-symbols-outlined directory__field-arrow" aria-hidden="true">expand_more</span>
   </div>
+  {% if_can "employees.manage" %}
+    <div class="directory__field">
+      <label class="visually-hidden" for="filter-status">Estado</label>
+      <span class="material-symbols-outlined directory__field-icon" aria-hidden="true">how_to_reg</span>
+      <select class="directory__select" id="filter-status" name="estado" data-ui="filter-status">
+        <option value="activos">Activos</option>
+        <option value="bajas"{% if filters.deactivated %} selected{% endif %}>Dados de baja</option>
+      </select>
+      <span class="material-symbols-outlined directory__field-arrow" aria-hidden="true">expand_more</span>
+    </div>
+  {% endif_can %}
   {# Este formulario no se redibuja al filtrar: el tamaño de página se lee del control al pulsar. #}
   <button type="button" class="directory__reset" id="filters-reset" data-ui="filters-reset" hx-get="{% url 'employees:directory' %}" hx-target="#directory" hx-select="#directory" hx-select-oob="unset" hx-include="[name='mostrar']">
     <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>

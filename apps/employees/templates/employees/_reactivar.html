@@ -1,0 +1,31 @@
+{# Contenido de la ventana de reactivación. Con `block_reason` solo explica y deja cerrar. #}
+<div class="window" data-ui="reactivate-modal">
+  {% include "employees/_encabezado.html" %}
+  {% if block_reason %}
+    <div class="window__body">
+      <p class="window__lead">{{ employee.first_name }} {{ employee.last_name }}</p>
+      <p class="window__reason" data-ui="block-reason">{{ block_reason }}</p>
+    </div>
+    <div class="window__footer" data-ui="modal-footer">
+      <button type="button" class="window__cancel" data-bs-dismiss="modal" data-ui="modal-cancel" autofocus>Cerrar</button>
+    </div>
+  {% else %}
+    <form class="window__form" method="post" hx-post="{% url 'employees:reactivate' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="find [data-ui='modal-submit']">
+      {% csrf_token %}
+      <div class="window__body">
+        <p class="window__lead" data-ui="confirm-question">¿Reactivar a {{ employee.first_name }} {{ employee.last_name }} ({{ employee.employee_number }})?</p>
+        <ul class="window__consequences" data-ui="consequences">
+          <li>Volverá al directorio de todos con los datos que tenía.</li>
+          {% if employee.user %}<li>Su cuenta seguirá desactivada hasta que TI la active.</li>{% endif %}
+        </ul>
+      </div>
+      <div class="window__footer" data-ui="modal-footer">
+        <button type="button" class="window__cancel" data-bs-dismiss="modal" data-ui="modal-cancel" autofocus>Cancelar</button>
+        <button type="submit" class="window__submit" data-ui="modal-submit">
+          <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
+          <span>Reactivar</span>
+        </button>
+      </div>
+    </form>
+  {% endif %}
+</div>

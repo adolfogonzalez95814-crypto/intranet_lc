@@ -20,13 +20,14 @@ from .forms import PAGE_SIZES, DirectoryFilterForm, EmployeeForm
 @never_cache
 def directory(request):
     """Directorio de empleados (spec 005, US1)."""
-    form = DirectoryFilterForm(request.GET)
+    form = DirectoryFilterForm(request.GET, user=request.user)
     filters = form.effective()
     employees = selectors.directory(
         request.user,
         q=filters["q"],
         branch=filters["branch"],
         department=filters["department"],
+        active=not filters["deactivated"],
     )
     # `get_page` devuelve la última página si se pide una que no existe.
     page = Paginator(employees, filters["page_size"]).get_page(request.GET.get("pagina"))
@@ -159,3 +160,32 @@ def deactivate(request, pk):
     if not deactivated:
         return _saved(request, "Este empleado ya estaba dado de baja.", level=messages.WARNING)
     return _saved(request, "Empleado dado de baja.")
+
+
+@require_perm("employees.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def reactivate(request, pk):
+    """Reactivación de un empleado desde el menú de su tarjeta (spec 005, US5)."""
+    employee = get_object_or_404(selectors.visible_employees(request.user), pk=pk)
+    require(request.user, "employees.manage", employee)
+    # La ventana no tiene página propia.
+    if not request.headers.get("HX-Request"):
+        return redirect("employees:directory")
+    if request.method == "POST":
+        if not services.reactivate_employee(request.user, employee):
+            return _saved(request, "Este empleado ya estaba activo.", level=messages.WARNING)
+        return _saved(request, "Empleado reactivado.")
+    reason = "Este empleado ya está activo." if employee.is_active else None
+    context = {
+        "employee": employee,
+        "block_reason": reason,
+        "title": "Reactivar Empleado",
+        "icon": "person_check",
+        "description": (
+            "No se puede reactivar a este empleado."
+            if reason
+            else "Revise las consecuencias antes de confirmar."
+        ),
+    }
+    return render(request, "employees/_reactivar.html", context)

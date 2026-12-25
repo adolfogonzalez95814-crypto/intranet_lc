@@ -18,10 +18,17 @@
           </button>
         </li>
         <li>
+          {% if employee.is_active %}
           <button type="button" class="dropdown-item" data-ui="card-deactivate" hx-get="{% url 'employees:deactivate' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
             <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
             <span>Dar de baja</span>
           </button>
+          {% else %}
+          <button type="button" class="dropdown-item" data-ui="card-reactivate" hx-get="{% url 'employees:reactivate' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+            <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
+            <span>Reactivar</span>
+          </button>
+          {% endif %}
         </li>
       </ul>
     </div>
@@ -55,6 +62,7 @@
   </div>
   <div class="employee-card__footer">
     <span class="employee-card__number" data-ui="card-number">ID: {{ employee.employee_number }}</span>
+    {% if not employee.is_active %}<span class="employee-card__status" data-ui="card-status">Dado de baja</span>{% endif %}
     {% if_can "documents.view" employee %}
       {# Los documentos llegan con la spec 007. El botón deshabilitado no recibe el foco: el aviso va aparte. #}
       <span class="employee-card__record" title="Disponible próximamente">

@@ -20,9 +20,10 @@ def visible_employees(user):
     return employees
 
 
-def directory(user, *, q="", branch=None, department=None):
-    """Empleados activos del directorio, con la búsqueda y los filtros (todos se cumplen)."""
-    employees = visible_employees(user).filter(is_active=True)
+def directory(user, *, q="", branch=None, department=None, active=True):
+    """Empleados del directorio, activos o dados de baja, con la búsqueda y los filtros (todos se
+    cumplen). Sin `employees.manage`, `active=False` no devuelve a nadie."""
+    employees = visible_employees(user).filter(is_active=active)
     # Por palabras, para que "Ana López" encuentre a "Ana María López Pérez". Mayúsculas y
     # acentos los ignora la intercalación de MySQL.
     for word in q.split():

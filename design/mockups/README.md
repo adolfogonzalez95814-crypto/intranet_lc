@@ -85,7 +85,7 @@ Medidas del boceto a 1920×1080 (T212; la intranet coincide con ellas): barra su
 - La pestaña **"Cuentas de Usuarios de Sistema"** **no** se construye en la 005: se agrega en la spec 006 y solo se muestra con el permiso `users.view` (TI). Hasta entonces, y para quien no tenga ese permiso, la pantalla es solo "Directorio de Empleados".
 - La barra lateral y la barra superior **no** son de esta spec: son el `base.html` de la 001.
 - Filtros: búsqueda (nombre, puesto o correo), **sucursal** y departamento; "Limpiar filtros". Paginación de 12 por página; el selector "Mostrar" permite 6, 12, 24 o 48. Todo con HTMX (la lista se actualiza sin recargar).
-- Tarjeta: nombre, puesto, fecha de nacimiento y edad, correo y teléfono empresariales, departamento, sucursal, número de empleado: la ven todos (decisión 30). "Ver expediente" y el menú ⋮ (editar, dar de baja) solo aparecen para RH y TI; el resto no los ve.
+- Tarjeta: nombre, puesto, fecha de nacimiento y edad, correo y teléfono empresariales, departamento, sucursal, número de empleado: la ven todos (decisión 30). "Ver expediente" y el menú ⋮ (editar y dar de baja; en los dados de baja, editar y reactivar) solo aparecen para RH y TI; el resto no los ve.
 - "+ Nuevo Empleado" solo aparece con `employees.manage` (`{% if_can %}`).
 - **"Ver expediente" queda deshabilitado en la spec 005**, para quienes lo ven (RH y TI). La pantalla real (los documentos del empleado) es la spec 007; el usuario ya tiene su boceto, que se agrega al repositorio al especificarla. No inventarla.
 
@@ -113,6 +113,8 @@ Referencia: `005-empleados/empleados.html`. Selectores comprobados con ego-brows
 | Menú ⋮ | `T button:has(> span:only-child)` | `[data-ui="card-menu"]` |
 | "Editar" (menú ⋮ abierto) | no existe | `[data-ui="card-edit"]` |
 | "Dar de baja" (menú ⋮ abierto, después de "Editar") | no existe | `[data-ui="card-deactivate"]` |
+| "Reactivar" (en los dados de baja, en lugar de "Dar de baja") | no existe | `[data-ui="card-reactivate"]` |
+| Etiqueta "Dado de baja" (pie de la tarjeta) | no existe | `[data-ui="card-status"]` |
 | Silueta | `T .w-14.h-14` | `[data-ui="card-avatar"]` |
 | Nombre | `T h3` | `[data-ui="card-name"]` |
 | Puesto | `T h3 + span` | `[data-ui="card-position"]` |
@@ -132,7 +134,9 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 
 **Diferencias intencionales**
 - Con una sola pestaña, esta ocupa todo el ancho de la barra hasta la 006.
-- RH y TI tienen un filtro más, "Estado" (Activos / Dados de baja): los campos de la franja se reparten el ancho entre cuatro.
+- RH y TI tienen un filtro más, "Estado" (Activos / Dados de baja; empieza en "Activos", ícono `how_to_reg`), después del de departamento: los campos de la franja se reparten el ancho entre cuatro, así que los anchos y posiciones de campo del boceto (399 px) no se comparan. A 1920 px los cuatro y los dos botones caben en una fila. "Limpiar filtros" vuelve a "Activos".
+- Con "Dados de baja" el título es "Colaboradores Dados de Baja". El contador de la pestaña sigue contando a los activos.
+- Las tarjetas de los dados de baja llevan la etiqueta "Dado de baja" al pie, junto al número, en `--color-danger-soft` con `--color-danger`, y su menú ⋮ ofrece "Editar" y "Reactivar" (ícono `person_check`).
 - "Ordenar por: Nombre (A-Z)" es solo texto: el orden no se puede cambiar.
 - La búsqueda dice "Buscar por nombre, puesto o correo…" (el boceto dice "cargo").
 - Todas las tarjetas llevan la silueta: la foto entra en la 007.
@@ -209,7 +213,22 @@ Medidas del boceto a 1920×1080: ventana de 576 de ancho (radio 16), encabezado 
 - Pregunta: "¿Dar de baja a Ana López (E-0100)?". Consecuencias: "Dejará de aparecer en el directorio general."; solo con cuenta activa, "Su cuenta se desactivará y ya no podrá entrar a la intranet."; solo si es jefe directo de personas activas, "3 personas tienen a este empleado como jefe directo. Conservarán el vínculo hasta que se les asigne otro jefe." (o "1 persona tiene a este empleado como jefe directo. Conservará el vínculo hasta que se le asigne otro jefe."); y "Sus datos no se borran.".
 - Pie: "Cancelar" (secundario, con el foco inicial) y "Dar de baja" en `--color-danger` con el ícono `person_off`.
 - **Variante bloqueada** (uno mismo, una persona de TI cuando quien actúa no lo es, o alguien ya dado de baja): descripción "No se puede dar de baja a este empleado.", el nombre y el motivo ("No puedes darte de baja a ti mismo.", "Solo una persona de TI puede dar de baja a otra persona de TI." o "Este empleado ya está dado de baja."); sin consecuencias y solo "Cerrar" al pie (y la X).
-- La ventana de reactivación no tiene boceto: usará el encabezado y el pie de la de alta (pendiente, T527/T529).
+
+**Ventana de reactivación** (T527; sin boceto): encabezado, pie, rellenos y ancho de la ventana de alta.
+
+| Elemento | En la intranet |
+|---|---|
+| Ventana | `[data-ui="reactivate-modal"]` |
+| Encabezado, título, descripción y X | `[data-ui="modal-header"]`, `modal-title`, `modal-description`, `modal-close` |
+| Pregunta de confirmación | `[data-ui="confirm-question"]` |
+| Consecuencias (lista) | `[data-ui="consequences"]` |
+| Motivo del bloqueo | `[data-ui="block-reason"]` |
+| Pie, "Cancelar"/"Cerrar" y "Reactivar" | `[data-ui="modal-footer"]`, `modal-cancel`, `modal-submit` |
+
+- Título "Reactivar Empleado", ícono `person_check`, descripción "Revise las consecuencias antes de confirmar.".
+- Pregunta: "¿Reactivar a Ana López (E-0100)?". Consecuencias: "Volverá al directorio de todos con los datos que tenía."; solo si tiene cuenta, "Su cuenta seguirá desactivada hasta que TI la active.".
+- Pie: "Cancelar" (secundario, con el foco inicial) y "Reactivar" en el estilo principal (`--color-primary`, como el del alta) con el ícono `person_check`.
+- **Variante bloqueada** (alguien que ya está activo): descripción "No se puede reactivar a este empleado.", el nombre y "Este empleado ya está activo."; solo "Cerrar" al pie (y la X).
 
 ## 006-catalogo-usuarios / `usuarios`
 

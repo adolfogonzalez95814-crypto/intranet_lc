@@ -2,6 +2,7 @@ from django import forms
 from django.http import QueryDict
 from django.utils import timezone
 
+from apps.authz.authorize import authorize
 from apps.core.widgets import DateListsWidget
 from apps.org.selectors import all_branches, all_departments, assignable_branches
 
@@ -10,6 +11,8 @@ from .selectors import assignable_managers
 
 PAGE_SIZES = (6, 12, 24, 48)
 DEFAULT_PAGE_SIZE = 12
+# El primero es el inicial.
+STATUS_CHOICES = (("activos", "Activos"), ("bajas", "Dados de baja"))
 
 
 class ListedChoiceField(forms.ModelChoiceField):
@@ -44,6 +47,12 @@ class DirectoryFilterForm(forms.Form):
         required=False,
     )
 
+    def __init__(self, data, *, user):
+        super().__init__(data)
+        # Sin `employees.manage` el campo no existe: un `?estado=` escrito a mano no hace nada.
+        if authorize(user, "employees.manage"):
+            self.fields["estado"] = forms.ChoiceField(choices=STATUS_CHOICES, required=False)
+
     def effective(self):
         """Los valores que valen: un campo inválido se descarta solo, sin arrastrar a los demás."""
         self.is_valid()
@@ -53,6 +62,7 @@ class DirectoryFilterForm(forms.Form):
             "branch": data.get("sucursal"),
             "department": data.get("departamento"),
             "page_size": data.get("mostrar", DEFAULT_PAGE_SIZE),
+            "deactivated": data.get("estado") == "bajas",
         }
 
     def link_params(self):
@@ -65,6 +75,8 @@ class DirectoryFilterForm(forms.Form):
             params["sucursal"] = values["branch"].pk
         if values["department"]:
             params["departamento"] = values["department"].pk
+        if values["deactivated"]:
+            params["estado"] = "bajas"
         params["mostrar"] = values["page_size"]
         return params
 

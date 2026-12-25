@@ -7,7 +7,14 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.employees.tests.helpers import account, card_names, employee, get_directory, page_of
+from apps.employees.tests.helpers import (
+    account,
+    card_names,
+    employee,
+    get_directory,
+    page_of,
+    refreshers,
+)
 from apps.org.models import Branch, Department
 
 pytestmark = pytest.mark.django_db
@@ -159,15 +166,125 @@ def test_search_text_is_redrawn_safely_in_the_field_and_the_links(client, reader
         assert link.attrs["hx-get"] == link.attrs["href"]
 
 
-@pytest.mark.parametrize("role", ["RH", "TI"])
-def test_status_parameter_has_no_effect_yet(client, role):
+# --- filtro de estado (US5) ---
+
+
+def two_states():
     employee("0001", first_name="Activa")
     employee("0002", first_name="Baja", is_active=False)
 
-    page = page_of(get_directory(client, account("gestor", role), "?estado=bajas&q=Prueba"))
+
+@pytest.mark.parametrize("role", ["RH", "TI"])
+def test_status_filter_starts_in_active(client, role):
+    two_states()
+
+    page = page_of(get_directory(client, account("gestor", role)))
+
+    control = page.one("filter-status")
+    assert control.attrs["name"] == "estado"
+    assert [(o.attrs["value"], o.text) for o in control.by_tag("option")] == [
+        ("activos", "Activos"),
+        ("bajas", "Dados de baja"),
+    ]
+    assert selected(page, "filter-status") == "Activos"
+    labels = {n.attrs["for"]: n.spoken for n in page.one("filters").by_tag("label")}
+    assert labels["filter-status"] == "Estado"
+    assert "change from:#filter-status" in page.one("filters").attrs["hx-trigger"]
+    assert card_names(page) == ["Activa Prueba"]
+    assert page.one("list-title").text == "Colaboradores Activos"
+    for link in pagination_links(page):
+        assert "estado" not in params(link)
+
+
+@pytest.mark.parametrize("role", ["RH", "TI"])
+def test_deactivated_have_their_title_and_do_not_count_in_the_total(client, role):
+    two_states()
+
+    page = page_of(get_directory(client, account("gestor", role), "?estado=bajas"))
+
+    assert card_names(page) == ["Baja Prueba"]
+    assert selected(page, "filter-status") == "Dados de baja"
+    assert page.one("list-title").text == "Colaboradores Dados de Baja"
+    assert page.one("list-count").text == "Mostrando 1 de 1"
+    assert page.one("directory-count").text == "1 empleado"
+    for link in pagination_links(page):
+        assert params(link)["estado"] == ["bajas"]
+
+
+def test_search_and_filters_work_among_the_deactivated(client):
+    branch = Branch.objects.create(name="Matriz")
+    department = Department.objects.create(name="Sistemas")
+    place = {"branch": branch, "department": department}
+    employee("0001", first_name="Ana", last_name="López", is_active=False, **place)
+    employee("0002", first_name="Beto", last_name="López", is_active=False)
+    employee("0003", first_name="Carla", is_active=False, **place)
+    employee("0004", first_name="Activa", last_name="López", **place)
+    query = f"?estado=bajas&q=lopez&sucursal={branch.pk}&departamento={department.pk}"
+
+    page = page_of(get_directory(client, account("gestor", "RH"), query))
+
+    assert card_names(page) == ["Ana López"]
+    assert page.one("list-count").text == "Mostrando 1 de 1"
+    assert page.one("directory-count").text == "1 empleado"
+
+
+def test_page_links_and_refresh_keep_the_status(client):
+    for index in range(1, 9):
+        employee(f"{index:04}", first_name=f"Persona{index:02}", is_active=False)
+
+    page = page_of(
+        get_directory(client, account("gestor", "RH"), "?estado=bajas&mostrar=6&pagina=2")
+    )
+
+    assert card_names(page) == names(7, 8)
+    for link in pagination_links(page):
+        assert params(link)["estado"] == ["bajas"]
+    (refresher,) = refreshers(page)
+    assert parse_qs(urlsplit(refresher.attrs["hx-get"]).query) == {
+        "estado": ["bajas"],
+        "mostrar": ["6"],
+        "pagina": ["2"],
+    }
+
+
+def test_no_deactivated_shows_the_empty_message(client):
+    employee("0001")
+
+    page = page_of(get_directory(client, account("gestor", "RH"), "?estado=bajas"))
+
+    assert page.one("list-empty").text == EMPTY
+    assert page.one("list-title").text == "Colaboradores Dados de Baja"
+    assert page.all("pagination") == []
+
+
+@pytest.mark.parametrize("value", ["", "todos", "BAJAS", "%00"])
+def test_invalid_status_is_dropped_alone(client, value):
+    two_states()
+    employee("0003", first_name="Otra")
+
+    page = page_of(
+        get_directory(client, account("gestor", "RH"), f"?estado={value}&q=Activa&mostrar=6")
+    )
+
+    assert card_names(page) == ["Activa Prueba"]
+    assert selected(page, "filter-status") == "Activos"
+    assert selected(page, "page-size") == "6"
+    for link in pagination_links(page):
+        assert "estado" not in params(link)
+        assert params(link)["q"] == ["Activa"]
+
+
+@pytest.mark.parametrize("role", ["Empleado", "Jefe"])
+def test_forged_status_is_ignored_without_manage(client, role):
+    two_states()
+
+    page = page_of(get_directory(client, account("lector", role), "?estado=bajas&q=Prueba"))
 
     assert card_names(page) == ["Activa Prueba"]
     assert page.all("filter-status") == []
+    assert "Dados de baja" not in page.spoken
+    assert "filter-status" not in page.one("filters").attrs["hx-trigger"]
+    assert page.one("list-title").text == "Colaboradores Activos"
     for link in pagination_links(page):
         assert "estado" not in params(link)
 
@@ -432,15 +549,16 @@ def test_queries_do_not_grow_with_the_cards(client, headers):
         ("?mostrar=6", 6),
         ("?mostrar=48", 48),
         (f"?mostrar=48{filtered}", 16),
+        (f"?mostrar=48&estado=bajas{filtered}", 0),
     ):
         with CaptureQueriesContext(connection) as captured:
             response = client.get(reverse("employees:directory") + query, headers=headers)
         assert len(page_of(response).all("card-record")) == cards
         counts[query] = len(captured)
 
-    six, all_cards, with_filters = counts.values()
+    six, all_cards, with_filters, deactivated = counts.values()
     assert six == all_cards
-    assert max(six, with_filters) <= 10, counts
+    assert max(six, with_filters, deactivated) <= 10, counts
 
 
 def test_page_links_have_the_same_id_on_every_page(client, reader):
