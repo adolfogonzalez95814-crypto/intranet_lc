@@ -185,7 +185,17 @@ Los escenarios 5, 7 y 8 (roles y estado de un usuario) se prueban en T415: el ca
 
 - [X] T423 [US7] Tests RED en `apps/authz/tests/test_admin.py` (escenarios 1 a 6 de la US7 por la consola, nombre repetido con otras mayúsculas o espacios, sin acción de borrado en lote, un rol con todos los permisos no abre `/admin` y el historial de la consola conserva cada edición) y `RoleAdmin` con inline de `RolePermission` en `apps/authz/admin.py`: `save_related` reúne `{permiso: alcance}` y llama a `save_role`; el borrado llama a `delete_role`; TI de solo lectura; en Empleado solo se editan sus permisos (FR-002, FR-023, research R8)
 - [X] T424 [US7] Tests RED en `apps/authz/tests/test_admin.py` y `PermissionAdmin` de solo consulta en `apps/authz/admin.py`: se listan los seis permisos con su descripción; agregar, editar y borrar se rechazan también por dirección directa (FR-024)
-- [ ] T425 [US7] Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T419 y T421 a T424 contra FR-023 a FR-025 y FR-028 a FR-030 de `specs/004-autorizacion/spec.md`; correcciones en su propio commit y resultado anotado bajo esta tarea
+- [X] T425 [US7] Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T419 y T421 a T424 contra FR-023 a FR-025 y FR-028 a FR-030 de `specs/004-autorizacion/spec.md`; correcciones en su propio commit y resultado anotado bajo esta tarea
+  - **Resultado (2026-12-24)**: sin hallazgos graves; ningún envío manipulado da acceso ni cambia el
+    rol TI, y ninguna edición simultánea se pierde.
+  - Corregido: dos personas que tocaban el mismo rol a la vez recibían un error 500 y ahora ven un
+    aviso; pruebas de los bloqueos de `save_role` y `delete_role`; una denegación al dar de alta un
+    registro ya no guarda la clave "None".
+  - Revisión nativa de T419 a T427 aprobada, con cinco hallazgos menores ya corregidos: el alta de una
+    cuenta comprueba con bloqueo que quien actúa sigue siendo de TI, el control de formulario viejo de
+    un rol compara lo último confirmado y un permiso reemplazado no se marca como repetido.
+  - Queda anotado: `sync_permissions` puede fallar por interbloqueo si alguien crea un rol en ese
+    momento, y se repite; `seed_dev` busca RH y Jefe por nombre.
 
 **Checkpoint**: todo `apps/authz` con revisión independiente (constitución, art. IV).
 
@@ -206,8 +216,20 @@ Los escenarios 5, 7 y 8 (roles y estado de un usuario) se prueban en T415: el ca
 ## Phase 11: Polish & cierre
 
 - [X] T427 [P] Documentación: en `docs/PERMISOS.md` §9 y `docs/ARQUITECTURA.md` §11.3, sustituir los fragmentos de código por la ruta de los archivos reales; en `docs/PERMISOS.md` §11.2 y `docs/ARQUITECTURA.md` §6, indicar que los servicios niegan con `require()` y no con `authorize()` más `PermissionDenied`, para que la denegación quede registrada (research R6); confirmar que `docs/PERMISOS.md` §2, §3, §6, §7, §10 y §12 y `docs/ARQUITECTURA.md` §5 y §7 describen lo implementado (FR-033; el texto ya se corrigió con la spec); fila 004 en `CONTEXTO_PROYECTO.md` §4 y cuentas de `seed_dev` en `README.md`
-- [ ] T428 Definición de terminado: `uv run pytest -q --cov=apps/authz --cov-fail-under=100 apps/authz tests`, suite completa con cobertura ≥ 80 % y `makemigrations --check`; rendimiento SC-009 con 2,000 empleados y 2,000 cuentas con roles en una base local descartable (quickstart §7), con el resultado anotado en `specs/004-autorizacion/tasks.md` bajo esta tarea
-- [ ] T429 `specs/004-autorizacion/quickstart.md` de punta a punta con ego-browser sobre una copia local de la BD: §2 con una cuenta inactiva y una solo de personal creadas **antes** de migrar, consola (criterio visual 8), auditoría, barra lateral y tiempo de asignar un rol (SC-008); resultado anotado bajo esta tarea
+- [X] T428 Definición de terminado: `uv run pytest -q --cov=apps/authz --cov-fail-under=100 apps/authz tests`, suite completa con cobertura ≥ 80 % y `makemigrations --check`; rendimiento SC-009 con 2,000 empleados y 2,000 cuentas con roles en una base local descartable (quickstart §7), con el resultado anotado en `specs/004-autorizacion/tasks.md` bajo esta tarea
+  - **Resultado (2026-12-24)**: `apps/authz` al 100 %; suite completa con la configuración del proyecto,
+    809 pruebas y 99.77 % (818 y 99.85 % tras las últimas correcciones, con cifrado rápido). Para el 100 % hay que anular las opciones por defecto, que miden todo el
+    proyecto: `uv run pytest -q -o addopts= --cov=apps/authz --cov-fail-under=100 apps/authz tests`.
+  - Con 2,000 empleados, 2,000 cuentas y 2,233 asignaciones (MySQL local, cliente de pruebas, tres
+    cargas por cuenta): `/` entre 4 y 6 ms, 29 ms la primera; 4 consultas, dos más que en la 003.
+    Lista de usuarios, 39 a 54 ms y 10 consultas.
+- [X] T429 `specs/004-autorizacion/quickstart.md` de punta a punta con ego-browser sobre una copia local de la BD: §2 con una cuenta inactiva y una solo de personal creadas **antes** de migrar, consola (criterio visual 8), auditoría, barra lateral y tiempo de asignar un rol (SC-008); resultado anotado bajo esta tarea
+  - **Resultado (2026-12-24)**: recorrido completo sin fallos, sobre una base creada con el código de
+    la 003. La migración conservó cuentas, contraseñas, empleados, estado y auditoría; solo `ti`
+    mantuvo la consola y avisó de las dos cuentas que la perdieron. Asignar un rol llevó 3 s de forma
+    automatizada (SC-008); `/`, unos 100 ms en el navegador.
+  - Corregido: la auditoría y la sección de cuentas de la consola tenían textos en inglés
+    (`audit.0002`, sin cambios en las tablas). Quedan en inglés "Single Sign-On" y "LDAP", de Django.
 - [ ] T430 Cierre: casillas marcadas en `specs/004-autorizacion/tasks.md`, estado de `specs/004-autorizacion/spec.md`, `mem_session_summary`, `engram sync` y `.engram/` en el último commit; preparar el texto del PR con las capturas y el aviso de respaldar MySQL antes de `migrate` (el `git push` y el respaldo los hace el usuario)
 
 ---
