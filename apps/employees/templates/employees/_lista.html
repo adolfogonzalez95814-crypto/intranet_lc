@@ -4,7 +4,7 @@
       <h2 class="employee-list__title" data-ui="list-title">Colaboradores Activos</h2>
       <span class="employee-list__count" data-ui="list-count">Mostrando {{ page.object_list|length }} de {{ page.paginator.count }}</span>
     </div>
-    <div class="employee-list__order" data-ui="list-order">Ordenar por: Nombre (A-Z)</div>
+    <div class="employee-list__order" data-ui="list-order">Ordenar por: <strong>Nombre (A-Z)</strong></div>
   </div>
   {% if page.object_list %}
     <ul class="employee-list__grid" data-ui="employee-grid">

@@ -50,6 +50,9 @@ Los bocetos usan **Material Symbols Outlined**. Se sirve como fuente local en `s
 | `--space-xs/sm/md/lg/xl` | `0.25 / 0.5 / 1 / 1.5 / 2 rem` | Ritmo de 4 px |
 | `--sidebar-width` | `256px` | Barra lateral fija en escritorio |
 | `--content-max` | `1600px` | Ancho máximo del contenido |
+| `--shadow-sm` | `0 1px 2px rgb(0 0 0 / 5%)` | Campos y página actual (spec 005) |
+| `--shadow` | `0 2px 12px rgb(15 23 42 / 4%)` | Franjas: filtros, paginación, lista vacía (spec 005) |
+| `--shadow-md` | `0 4px 20px -2px rgb(0 0 0 / 5%)` | Tarjetas y pestaña activa (spec 005) |
 
 ## Imagen de marca (los temas las sobrescriben)
 

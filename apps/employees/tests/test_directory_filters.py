@@ -441,3 +441,14 @@ def test_queries_do_not_grow_with_the_cards(client, headers):
     six, all_cards, with_filters = counts.values()
     assert six == all_cards
     assert max(six, with_filters) <= 10, counts
+
+
+def test_page_links_have_the_same_id_on_every_page(client, reader):
+    """htmx devuelve el foco al elemento con el mismo `id`: sin él, el teclado vuelve al inicio."""
+    many(20)
+
+    pages = [page_of(get_directory(client, reader, f"?mostrar=6&pagina={n}")) for n in (2, 3)]
+
+    expected = ["page-previous", "page-1", "page-2", "page-3", "page-4", "page-next"]
+    for page in pages:
+        assert [a.attrs.get("id") for a in pagination_links(page)] == expected
