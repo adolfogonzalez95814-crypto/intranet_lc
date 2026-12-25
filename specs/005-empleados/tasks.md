@@ -156,7 +156,14 @@ las dos en el mismo despliegue.
     completa, también al paginar.
   - Tras una baja el foco no vuelve a ningún control, porque la tarjeta ya no existe (igual que en T520).
 
-**Checkpoint**: dar de baja corta el acceso en el momento. No se despliega sin T525.
+**Verificación independiente de T521 a T523 (2026-12-25)**: sin defectos. 88 envíos directos sin permiso o
+bloqueados (403, sin cambios y un `DENY` cada uno), un error forzado en cada consulta de la baja (nada a medias)
+y la baja intercalada con las demás escrituras de cuentas y empleados (sin interbloqueos y siempre con una
+persona de TI activa). Revisión nativa de T521 y T523 aprobada sin hallazgos. T528 repasa el conjunto cuando
+estén T525 a T527.
+
+**Checkpoint**: dar de baja corta el acceso en el momento. No se despliega sin T525: hasta entonces, TI todavía
+puede activar o vincular la cuenta de alguien dado de baja en `/admin`.
 
 ---
 

@@ -168,6 +168,14 @@
       "sessions": 3,
       "memories": 1,
       "prompts": 0
+    },
+    {
+      "id": "793440e4",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T21:47:13.6860506Z",
+      "sessions": 7,
+      "memories": 3,
+      "prompts": 0
     }
   ]
 }
