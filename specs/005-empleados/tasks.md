@@ -125,7 +125,14 @@ las dos en el mismo despliegue.
 **Independent Test**: con la cuenta `rh`, editar a una persona, cambiarle teléfono, departamento y jefe, y comprobar la tarjeta y el registro de auditoría con los valores anteriores y nuevos.
 
 - [X] T519 [US3] Tests RED en `apps/employees/tests/test_update.py` y vista `update` en `apps/employees/views.py` con la ruta `<id>/editar/`, que reutiliza `_formulario.html` ("Editar Empleado", "Guardar Cambios"), y menú ⋮ con "Editar" en `_tarjeta.html` dentro de `{% if_can "employees.manage" empleado %}`: mismos campos y orden que el alta; departamento y jefe cambiados con un solo registro y sus valores anterior y nuevo; el correo nuevo sirve para entrar y el anterior ya no; jefe de sí mismo o en ciclo rechazado bajo su campo; guardar sin cambios cierra y no registra; fecha guardada fuera de los límites, visible y por corregir; sucursal inactiva y jefe dado de baja conservados; id inexistente, 404. "Cambios guardados." y la lista conserva búsqueda, filtros y página. Sin permiso, también si se pierde con la ventana abierta: 403, sin cambios y con `DENY` (FR-010, FR-011, FR-013, FR-016, FR-032, FR-033, US3 escenarios 1 a 6)
-- [ ] T520 [US3] Verificación visual con `ui-verifier`: ventana de edición con las mismas medidas que la de alta (criterio 7) y menú ⋮ con `rh` y `ti` (criterio 5, salvo el filtro de estado); en el navegador, editar en la página 2 con un filtro puesto. Capturas en `specs/005-empleados/capturas/`
+- [X] T520 [US3] Verificación visual con `ui-verifier`: ventana de edición con las mismas medidas que la de alta (criterio 7) y menú ⋮ con `rh` y `ti` (criterio 5, salvo el filtro de estado); en el navegador, editar en la página 2 con un filtro puesto. Capturas en `specs/005-empleados/capturas/`
+  - **Resultado (2026-12-25)**: 52 medidas conformes; criterios 5 (salvo el filtro de estado) y 7 cumplidos. La
+    ventana de edición mide lo mismo que la de alta; solo cambia el ancho del botón, por su texto. En el
+    navegador: al editar en la página 2 con sucursal y "Mostrar: 6" se conserva todo y el historial no crece;
+    el foco vuelve al ⋮ de la misma tarjeta al cerrar, tras un error y al guardar; Escape, X, "Cancelar" y
+    guardar sin cambios no dejan registros; a 390 px no hay desborde.
+  - Si el cambio saca a la persona de la lista filtrada, su ⋮ ya no existe y el foco no vuelve a ningún
+    control.
 
 **Checkpoint**: alta y edición completas desde el directorio.
 

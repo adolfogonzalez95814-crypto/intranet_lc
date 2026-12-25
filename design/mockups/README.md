@@ -139,6 +139,7 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 - Medido en la 005, T511 (1920×1080, `specs/005-empleados/capturas/`): posiciones, tamaños, radios y fuentes dentro de ±2 px. El boceto oculta la barra de desplazamiento del navegador; con ella a la vista, el contenido mide 15 px menos y las tarjetas 378 px. Sin "Ver expediente", la tarjeta mide 301 px de alto, no 315.
 - Colores: la etiqueta "Mostrando X de Y" y "Ver expediente" usan `--color-primary-soft` con `--color-primary`; el fondo de los campos es `--color-bg`; los textos secundarios, `--color-text-muted`. La barra de la pestaña no lleva la sombra interior del boceto.
 - La rejilla cambia de columnas según el ancho que deja la barra lateral, no según el de la pantalla: a 1366 px son 3 con la lateral abierta y 4 sin ella.
+- Menú ⋮ (T520): el botón coincide con el boceto (32×32, a 16 px de las esquinas). El boceto no lo muestra abierto: es el desplegable de Bootstrap con los tokens, texto de 12 px e ícono de 18 px, alineado con la derecha del botón.
 
 ## 005-empleados / `empleados-modal`
 
@@ -146,7 +147,7 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 - **Campos del boceto:** nombre, apellido, correo empresarial, teléfono empresarial, departamento, sucursal.
 - **Campos que faltan en el boceto y sí van:** número de empleado, puesto, fecha de nacimiento, fecha de ingreso y jefe directo.
 - El **correo empresarial es el mismo con el que el empleado entrará a la intranet** (debe ser único).
-- **La misma ventana sirve para editar**: cambian el título ("Editar Empleado"), la descripción, el botón ("Guardar Cambios") y que los datos ya están cargados.
+- **La misma ventana sirve para editar**: cambian el título ("Editar Empleado"), su ícono (`edit`), la descripción ("Actualice la información del colaborador en el sistema."), el botón ("Guardar Cambios") y que los datos ya están cargados.
 
 Referencia: `005-empleados/empleados-modal.html`. Selectores comprobados con ego-browser a 1920×1080. `M` = `div:has(> #new-employee-form)`; `F` = `#new-employee-form`.
 
