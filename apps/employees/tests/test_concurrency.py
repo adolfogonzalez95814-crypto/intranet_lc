@@ -1,4 +1,9 @@
-"""Doble envío del alta de un empleado, con dos conexiones reales a MySQL (005, research R4)."""
+"""Alta, edición y baja de empleados a la vez, con dos conexiones reales a MySQL (005).
+
+Cubre el doble envío del alta (research R4) y de la baja, la baja cruzada con una edición y dos
+personas de TI que se dan de baja mutuamente (research R2; FR-020, FR-032, SC-008). La primera
+transacción queda abierta hasta ver a la segunda detenida: sin bloqueo, la prueba falla.
+"""
 
 import datetime
 
@@ -8,11 +13,18 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.audit.models import AuditLog
+from apps.authz.authorize import AccessDenied
 from apps.authz.models import Permission, Role, RolePermission
 from apps.authz.services import set_user_roles, sync_catalog
-from apps.core.tests.concurrency import is_audit_insert, paused_before, worker
+from apps.core.tests.concurrency import (
+    is_audit_insert,
+    paused_before,
+    wait_until_blocked,
+    worker,
+)
 from apps.employees.models import Employee
-from apps.employees.services import save_employee
+from apps.employees.services import deactivate_employee, save_employee
+from apps.employees.tests.helpers import employee
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -74,3 +86,123 @@ def test_a_double_submit_creates_one_employee_and_one_record(people, second_acto
     employee = Employee.objects.get()
     [event] = AuditLog.objects.filter(action="employees.create")
     assert (event.user_id, event.entity_id) == (first.pk, str(employee.pk))
+
+
+# --- la baja (T522) ---
+
+
+def deactivate(actor_pk, employee_pk):
+    """Un envío de la baja: cada petición lee su cuenta y su empleado."""
+    actor = User.objects.get(pk=actor_pk)
+    return deactivate_employee(actor, Employee.objects.get(pk=employee_pk))
+
+
+def audit_trail():
+    return list(AuditLog.objects.order_by("pk").values_list("user_id", "action", "entity_id"))
+
+
+def baja_records(actor, person):
+    """Los dos registros que deja una baja: el del empleado y el de su cuenta."""
+    return [
+        (actor.pk, "employees.deactivate", str(person.pk)),
+        (actor.pk, "users.update", str(person.user_id)),
+    ]
+
+
+@pytest.fixture
+def it_staff(people):
+    """Dos personas de TI, cada una con su empleado, en orden de id de cuenta."""
+    second = User.objects.create_user("ti.tres")
+    set_user_roles(second, [Role.objects.get(system_key=Role.IT)])
+    accounts = [people[0], second]
+    assert accounts[0].pk < accounts[1].pk
+    return [employee(f"000{n}", user=user) for n, user in enumerate(accounts, start=1)]
+
+
+@pytest.fixture
+def ana(people):
+    """Empleada con cuenta y sin rol TI: la pueden dar de baja TI y RH."""
+    user = User.objects.create_user("alopez")
+    set_user_roles(user, [])
+    return employee("0100", user=user)
+
+
+@pytest.mark.parametrize("winner", [0, 1], ids=["gana-id-menor", "gana-id-mayor"])
+def test_two_it_people_deactivating_each_other_leave_one_active(it_staff, winner):
+    one, other = it_staff[winner], it_staff[1 - winner]
+
+    with worker(lambda: deactivate(other.user_id, one.pk)) as second:
+        # Aún sin escribir nada: a la segunda solo la frenan las lecturas bloqueantes.
+        with transaction.atomic(), paused_before(second):
+            deactivate(one.user_id, other.pk)
+
+    assert isinstance(second.error, AccessDenied), repr(second.error)
+    active_it = User.objects.filter(is_active=True, user_roles__role__system_key=Role.IT)
+    assert [user.pk for user in active_it] == [one.user_id]
+    assert Employee.objects.get(pk=one.pk).is_active
+    assert not Employee.objects.get(pk=other.pk).is_active
+    assert audit_trail() == baja_records(one.user, other)
+
+
+@pytest.mark.parametrize("order", ["baja-primero", "edicion-primero"])
+def test_a_deactivation_and_an_edit_of_the_same_employee_both_stay(people, ana, order):
+    """Actúan personas distintas: solo la fila del empleado puede ponerlas en fila."""
+    editor, remover = people
+
+    def edit():
+        # Se lee antes de que la baja esté confirmada: la instancia sigue activa.
+        record = Employee.objects.get(pk=ana.pk)
+        assert record.is_active
+        record.position = "Directora"
+        save_employee(User.objects.get(pk=editor.pk), record)
+
+    def remove():
+        deactivate(remover.pk, ana.pk)
+
+    first, late = (remove, edit) if order == "baja-primero" else (edit, remove)
+    with worker(late) as second:
+        with transaction.atomic(), paused_before(second):
+            first()
+
+    assert second.error is None, repr(second.error)
+    stored = Employee.objects.get(pk=ana.pk)
+    assert (stored.is_active, stored.position) == (False, "Directora")
+    assert not User.objects.get(pk=ana.user_id).is_active
+    [update] = AuditLog.objects.filter(action="employees.update")
+    assert (update.user_id, update.entity_id) == (editor.pk, str(ana.pk))
+    assert update.data == {"changes": {"position": {"old": "Puesto", "new": "Directora"}}}
+    others = [row for row in audit_trail() if row[1] != "employees.update"]
+    assert others == baja_records(remover, ana)
+
+
+@pytest.mark.parametrize("second_actor", [1, 0], ids=["doble-clic", "dos-personas"])
+def test_a_double_submit_deactivates_once(people, ana, second_actor):
+    first, late = people[1], people[second_actor]
+    results = []
+
+    with worker(lambda: results.append(deactivate(late.pk, ana.pk))) as second:
+        with transaction.atomic(), paused_before(second):
+            results.append(deactivate(first.pk, ana.pk))
+
+    assert second.error is None, repr(second.error)
+    assert results == [True, False]
+    assert audit_trail() == baja_records(first, ana)
+
+
+@pytest.mark.parametrize("actor", [0, 1], ids=["actor-id-menor", "actor-id-mayor"])
+def test_the_deactivation_locks_accounts_in_id_order_before_the_employee(it_staff, actor):
+    """Con la cuenta de id menor ocupada, la mayor y el empleado siguen libres."""
+    low, high = (person.user_id for person in it_staff)
+    acting, removed = it_staff[actor], it_staff[1 - actor]
+
+    with worker(lambda: deactivate(acting.user_id, removed.pk)) as second:
+        with transaction.atomic():
+            User.objects.select_for_update().get(pk=low)
+            second.start()
+            wait_until_blocked(second)
+            # Fallan al instante si el hilo ya bloqueó alguna de las dos filas.
+            User.objects.select_for_update(nowait=True).get(pk=high)
+            Employee.objects.select_for_update(nowait=True).get(pk=removed.pk)
+
+    assert second.error is None, repr(second.error)
+    assert not Employee.objects.get(pk=removed.pk).is_active
