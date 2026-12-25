@@ -13,7 +13,14 @@
 {% block content %}{% endblock %}
   </div>
 </main>
+{# Ventana común: HTMX le pone el contenido y app.js la abre y la cierra (ARQUITECTURA.md §9.1). #}
+<div class="modal fade" id="modal" tabindex="-1" aria-labelledby="modal-title" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content" id="modal-content"></div>
+  </div>
+</div>
 <script src="{% static 'js/htmx.min.js' %}"></script>
+<script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/app.js' %}"></script>
 </body>
 </html>

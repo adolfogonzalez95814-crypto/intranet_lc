@@ -38,13 +38,13 @@ def messages_box(html):
     return box
 
 
-def test_private_pages_load_htmx_before_the_own_script(client, ana):
+def test_private_pages_load_the_libraries_before_the_own_script(client, ana):
     html = client.get(reverse("core:home")).content.decode()
 
-    assert scripts(html) == ["js/htmx.min.js", "js/app.js"]
+    assert scripts(html) == ["js/htmx.min.js", "js/bootstrap.bundle.min.js", "js/app.js"]
 
 
-def test_public_pages_do_not_load_htmx(client):
+def test_public_pages_load_neither_htmx_nor_bootstrap(client):
     login = client.get(reverse("accounts:login"))
     missing = client.get("/no-existe/")
 
@@ -134,6 +134,27 @@ def test_messages_stay_in_sight_when_scrolling():
     (rule,) = re.findall(r"^\.messages \{(.*?)\}", css, re.S | re.M)
     assert "position: sticky" in rule
     assert "var(--topbar-height)" in rule
+
+
+def test_private_pages_have_one_empty_window(client, ana):
+    html = client.get(reverse("core:home")).content.decode()
+
+    (window,) = re.findall(r'<div[^>]*\bid="modal"[^>]*>.*?(?=<script)', html, re.S)
+    tag = window[: window.index(">") + 1]
+    assert 'class="modal fade"' in tag
+    assert 'data-bs-backdrop="static"' in tag  # un clic fuera no pierde lo escrito
+    assert 'data-bs-keyboard="false"' not in tag  # Escape sí cierra
+    assert 'tabindex="-1"' in tag
+    assert 'aria-labelledby="modal-title"' in tag
+    assert 'class="modal-dialog modal-dialog-centered modal-dialog-scrollable"' in window
+    assert '<div class="modal-content" id="modal-content"></div>' in window
+    # Fuera del contenido: así no hereda los atributos `hx-` de la pantalla.
+    assert html.index("</main>") < html.index('id="modal"')
+
+
+def test_public_pages_have_no_window(client):
+    for path in (reverse("accounts:login"), "/no-existe/"):
+        assert 'id="modal"' not in client.get(path).content.decode()
 
 
 @pytest.mark.urls("apps.core.tests.urls_errors")

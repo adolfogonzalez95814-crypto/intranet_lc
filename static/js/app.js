@@ -1,5 +1,7 @@
-// Único JavaScript propio: el logo esconde o muestra la barra lateral y recuerda la elección,
-// salvo en el teléfono, donde va encima del contenido y cada página empieza con ella cerrada.
+// Único JavaScript propio: la barra lateral, el ojo de la contraseña y la ventana común.
+
+// El logo esconde o muestra la barra lateral y recuerda la elección, salvo en el teléfono, donde
+// va encima del contenido y cada página empieza con ella cerrada.
 (function () {
   var button = document.querySelector('[data-ui="logo"]');
   if (!button || !document.querySelector('[data-ui="sidebar"]')) return;
@@ -39,5 +41,38 @@
     toggle.setAttribute("aria-pressed", show ? "true" : "false");
     toggle.setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
     if (icon) icon.textContent = show ? "visibility_off" : "visibility";
+  });
+})();
+
+// Ventana común (#modal): se abre al llegar su contenido, se cierra con el evento `modal-close`
+// que manda el servidor al guardar, y devuelve el foco a quien la abrió.
+(function () {
+  var element = document.getElementById("modal");
+  if (!element) return;
+  var content = document.getElementById("modal-content");
+  var modal = bootstrap.Modal.getOrCreateInstance(element);
+  var opener = null;
+
+  function focusField() {
+    var field = content.querySelector('[aria-invalid="true"], .error-card a') ||
+      content.querySelector("[autofocus]");
+    if (field) field.focus();
+  }
+
+  content.addEventListener("htmx:afterSwap", function (event) {
+    if (event.detail.target !== content || !content.children.length) return;
+    var source = event.detail.requestConfig.elt;
+    if (!content.contains(source) && source.isConnected) opener = source;
+    if (element.classList.contains("show")) focusField();
+    else modal.show();
+  });
+  element.addEventListener("shown.bs.modal", focusField);
+  element.addEventListener("hidden.bs.modal", function () {
+    content.replaceChildren();
+    if (opener && opener.isConnected) opener.focus();
+    opener = null;
+  });
+  document.body.addEventListener("modal-close", function () {
+    modal.hide();
   });
 })();
