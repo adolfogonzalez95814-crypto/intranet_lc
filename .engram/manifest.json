@@ -88,6 +88,14 @@
       "sessions": 19,
       "memories": 4,
       "prompts": 0
+    },
+    {
+      "id": "e30657a5",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T01:56:15.4339024Z",
+      "sessions": 2,
+      "memories": 3,
+      "prompts": 0
     }
   ]
 }
