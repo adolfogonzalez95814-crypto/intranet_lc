@@ -44,8 +44,14 @@ marcado **Comprobado** se ejecutó contra Django 5.2.20, o en el navegador (Chro
   SC-008). No hace falta contar cuántas quedan: quitar a una persona de TI exige a otra de TI, activa y
   bloqueada.
 - **Pérdida inmediata del acceso** (FR-019). **Comprobado**: `ModelBackend.get_user` devuelve `None` para
-  una cuenta inactiva, así que la siguiente petición llega sin sesión y va a la pantalla de acceso. No
-  hay que borrar sesiones; se fija con un test, porque hoy ninguno lo cubre.
+  una cuenta inactiva, así que la siguiente petición llega sin sesión y va a la pantalla de acceso. Se fija
+  con un test, porque hoy ninguno lo cubre.
+- **Sesiones** (FR-037, decisión del usuario del 2026-12-25; al principio no se borraban): la sesión de una
+  cuenta inactiva no entra, pero sigue guardada y revivía si TI activaba la cuenta antes de que venciera (9
+  horas). Al cambiar el estado de una cuenta se borran sus filas de `django_session`, en la misma transacción.
+  También al activarla: alguien pudo entrar justo mientras se desactivaba. Django guarda de quién es cada sesión
+  dentro de sus datos, así que se leen todas las vigentes (medido: 41 ms con 2,000 sesiones).
+  Alternativa descartada: un contador por cuenta dentro del hash de sesión, que pide migración.
 - **Alcance de la excepción a la 004**: `deactivate_account` solo desactiva y solo la llama la baja. RH no
   obtiene ninguna otra escritura sobre cuentas. `_lock_accounts_as_it_actor` conserva su exigencia de rol
   TI; el bloqueo ordenado se extrae a `lock_accounts(pks)` y lo comparten los dos.

@@ -1,5 +1,8 @@
+from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
 from apps.audit.services import log_event
@@ -83,6 +86,20 @@ def _lock_accounts_as_it_actor(actor, user):
     return locked.get(user.pk)
 
 
+def _close_sessions(user):
+    """Borra las sesiones vigentes de la cuenta (005 FR-037).
+
+    Una cuenta inactiva no entra, pero su sesión sigue guardada y volvería a servir al activarla.
+    De quién es cada sesión solo se sabe al leer sus datos, así que se revisan todas las vigentes.
+    """
+    own = [
+        session.pk
+        for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator()
+        if session.get_decoded().get(SESSION_KEY) == str(user.pk)
+    ]
+    Session.objects.filter(pk__in=own).delete()
+
+
 def _forget_console_flags(user):
     """Las marcas de consola se releen de la BD al usarlas.
 
@@ -127,8 +144,9 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
     """Guarda `user`, cambia o quita su empleado y deja en él los `roles` más el base.
 
     Solo una persona de TI activa (004 FR-022), y nunca sobre sus propios roles ni su estado (B2,
-    FR-034). Audita nombre de usuario, empleado, roles y estado en un solo evento y solo si algo
-    cambió; el cambio y su registro se guardan juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
+    FR-034). Cambiar el estado cierra las sesiones de la cuenta. Audita nombre de usuario, empleado,
+    roles y estado en un solo evento y solo si algo cambió; el cambio y su registro se guardan
+    juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
 
     No activa la cuenta de un empleado dado de baja ni la vincula a uno: una baja solo se deshace
     reactivando al empleado (005 FR-025).
@@ -163,6 +181,9 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
             )
         old_roles = _role_names(user)
         user.save(update_fields=EDITED_FIELDS)
+        if state_changed:
+            # También al activar: alguien pudo entrar justo mientras se desactivaba la cuenta.
+            _close_sessions(user)
         _move_link(user, old, employee)
         if roles_changed:
             set_user_roles(user, roles)
@@ -183,7 +204,7 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
 
 
 def deactivate_account(actor, account):
-    """Desactiva la cuenta de un empleado dado de baja y lo audita, juntos o ninguno.
+    """Desactiva la cuenta de un empleado dado de baja y cierra sus sesiones, con su registro.
 
     Es lo único que RH puede hacer con una cuenta (005 FR-019). No comprueba permisos: solo la
     llama `employees.services.deactivate_employee`, que ya decidió con la cuenta bloqueada y activa.
@@ -191,6 +212,7 @@ def deactivate_account(actor, account):
     with transaction.atomic():
         account.is_active = False
         account.save(update_fields=["is_active"])
+        _close_sessions(account)
         changes = {"is_active": {"old": True, "new": False}}
         log_event(actor, "users.update", "user", account.pk, "ALLOW", {"changes": changes})
 

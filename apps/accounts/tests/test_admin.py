@@ -1064,3 +1064,71 @@ def test_the_account_of_who_left_still_admits_other_changes(ti_client, ana, alop
     assert account_state(alopez) == state
     [event] = update_events()
     assert set(event.data["changes"]) == {"username", "roles"}
+
+
+# --- T532: desactivar una cuenta cierra sus sesiones (005 FR-037) ---
+
+
+def is_inside(visitor):
+    return visitor.get("/").status_code == 200
+
+
+def set_active(client, user, active):
+    data = change_data(client, user)
+    if not active:
+        del data["is_active"]
+    assert client.post(change_url(user), data).status_code == 302
+
+
+def test_a_session_from_before_the_deactivation_does_not_come_back(ti_client, mruiz):
+    visitors = [session_of(mruiz), session_of(mruiz)]
+    colleague = session_of(make_account("otra"))
+    assert all(is_inside(visitor) for visitor in (*visitors, colleague))
+
+    set_active(ti_client, mruiz, False)
+    # Sin una petición intermedia: el navegador se quedó abierto y nadie lo usó.
+    set_active(ti_client, mruiz, True)
+
+    assert not any(is_inside(visitor) for visitor in visitors)
+    assert is_inside(colleague) and is_inside(ti_client)
+    assert is_inside(session_of(mruiz))
+
+
+def test_a_session_opened_while_the_account_was_being_deactivated_does_not_come_back(
+    ti_client, mruiz
+):
+    """Entró con la cuenta aún activa y su sesión se guardó después de la desactivación."""
+    set_active(ti_client, mruiz, False)
+    late = session_of(mruiz)
+    assert not is_inside(late)
+
+    set_active(ti_client, mruiz, True)
+
+    assert not is_inside(late)
+
+
+def test_other_changes_to_an_account_keep_its_sessions(ti_client, mruiz):
+    visitor = session_of(mruiz)
+
+    data = change_data(ti_client, mruiz, username="otro", roles=[role("RH").pk])
+    assert ti_client.post(change_url(mruiz), data).status_code == 302
+
+    assert account_state(mruiz)[0] == "otro"
+    assert is_inside(visitor)
+
+
+def test_if_the_deactivation_fails_the_session_stays(ti_client, mruiz, monkeypatch):
+    from apps.accounts import services
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    visitor = session_of(mruiz)
+    data = change_data(ti_client, mruiz)
+    del data["is_active"]
+    monkeypatch.setattr(services, "log_event", boom)
+
+    with pytest.raises(RuntimeError):
+        ti_client.post(change_url(mruiz), data)
+
+    assert is_inside(visitor)

@@ -37,6 +37,10 @@
 - Q: ¿Cómo se acomodan en la ventana los campos que no están en el boceto? → A: Por filas: número de empleado y puesto; nombre y apellidos; correo y teléfono; nacimiento e ingreso; departamento y sucursal; jefe directo, a todo el ancho. Al elegir al jefe se lee "Ana López (E-0001)". Los números reales son solo dígitos (p. ej., 1024): el campo lo muestra como ejemplo, pero no valida el formato.
 - Q: ¿Qué límites tienen las fechas? → A: Nacimiento, no más de 100 años atrás; ingreso, con 18 años cumplidos ese día y no más de un año en el futuro.
 
+### Session 2026-12-25
+
+- Q: Si alguien dado de baja regresa y TI activa su cuenta, ¿sirve una sesión que dejó abierta antes de la baja? → A: No. La baja cierra sus sesiones, y lo mismo pasa cuando TI desactiva una cuenta en `/admin` (decisión 34, FR-037).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Cualquier persona encuentra a un compañero (Priority: P1)
@@ -228,7 +232,8 @@ que vuelve al directorio para todos, y que su cuenta sigue sin entrar hasta que 
    directorio de todos con los datos que tenía, y la ventana avisó que su cuenta sigue desactivada
    hasta que TI la active.
 4. **Given** Ana reactivada, **When** intenta entrar antes de que TI active su cuenta, **Then** no
-   entra; **When** TI la activa en `/admin`, **Then** entra con su contraseña de siempre.
+   entra; **When** TI la activa en `/admin`, **Then** entra con su contraseña de siempre, y una sesión
+   que dejó abierta antes de la baja ya no sirve.
 5. **Given** Ana sigue dada de baja, **When** TI intenta activar su cuenta en `/admin`, **Then** se
    rechaza con el mensaje "El empleado de esta cuenta está dado de baja; reactívalo primero en el
    directorio."
@@ -339,6 +344,8 @@ que vuelve al directorio para todos, y que su cuenta sigue sin entrar hasta que 
 - **FR-019**: La baja DEBE marcar al empleado como dado de baja y desactivar su cuenta en la misma
   operación: ocurren ambas cosas o ninguna. La persona pierde el acceso de inmediato, también con una
   sesión abierta.
+- **FR-037**: Desactivar una cuenta DEBE cerrar sus sesiones abiertas, tanto en la baja como cuando la
+  desactiva TI en `/admin`: si la cuenta se activa después, hay que volver a entrar con la contraseña.
 - **FR-020**: Nadie DEBE poder darse de baja a sí mismo. A un empleado cuya cuenta tenga el rol TI solo
   DEBE poder darlo de baja otra persona con el rol TI. Así siempre queda al menos una persona de TI
   activa.

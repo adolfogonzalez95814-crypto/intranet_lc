@@ -189,9 +189,8 @@ puede activar o vincular la cuenta de alguien dado de baja en `/admin`.
     El verificador repitió sus sondas: 1,350 cruces y 11,320 operaciones con 8 hilos, sin interbloqueos ni ciclos.
   - **Queda, sin corregir**: un ciclo de cuatro o más personas si dos ediciones simultáneas no comparten a nadie.
     Evitarlo obliga a bloquear toda la cadena; el recorrido de jefes ya tolera ciclos.
-  - **Por decidir (usuario)**: si alguien dado de baja regresa y TI activa su cuenta, una sesión abierta antes de
-    la baja y aún vigente vuelve a servir sin pedir la contraseña. Cumple FR-019 y es como funciona la
-    desactivación desde la 004.
+  - **Decidido por el usuario (2026-12-25)**: una sesión abierta antes de la baja ya no vuelve a servir si TI activa
+    la cuenta después (T532). El ciclo de cuatro o más jefes se queda anotado, sin corregir.
 - [X] T529 [US5] Verificación visual con `ui-verifier`: filtro de estado en la misma franja y tarjetas completas con `rh` y `ti` (criterio 5), lista de dados de baja con su etiqueta y ventana de reactivación (criterio 9). Capturas en `specs/005-empleados/capturas/`
   - **Resultado (2026-12-25)**: criterios 5 y 9 cumplidos. Con `rh` y con `ti`, los cuatro filtros y los dos botones
     van en una fila de 44 de alto; las tarjetas de los dados de baja miden 378×315, como las activas; la ventana
@@ -201,8 +200,11 @@ puede activar o vincular la cuenta de alguien dado de baja en `/admin`.
     `?estado=bajas` escrito a mano; de 1920 a 390 px no hay desborde ni errores en la consola del navegador.
   - **Corregido**: con un número largo o en una tarjeta angosta (1366, 768 y 390 px), los textos del pie se
     partían en dos líneas. Ahora el botón baja a otra fila; se volvió a medir y está bien.
-  - **Queda, gravedad baja (viene de T515)**: si se confirma antes de unos 300 ms de abierta la ventana, la
-    operación se guarda pero la ventana no se cierra sola, porque Bootstrap ignora el cierre durante la animación.
+  - **Encontrado (viene de T515, se corrige en T533)**: si se confirma antes de unos 300 ms de abierta la ventana,
+    la operación se guarda pero la ventana no se cierra sola, porque Bootstrap ignora el cierre durante la
+    animación.
+- [X] T532 [US5] Tests RED en `apps/accounts/tests/test_admin.py` y `apps/employees/tests/test_reactivate_view.py`, y cierre de sesiones en `apps/accounts/services.py`: desactivar una cuenta, con la baja o en `/admin`, borra sus sesiones vigentes en la misma operación; las de otras personas y las de una cuenta que solo cambia de nombre o de roles siguen (FR-037; decisión 34)
+- [ ] T533 [US5] `static/js/app.js`: si el servidor manda cerrar la ventana mientras todavía se está abriendo, se cierra al terminar. Se comprueba en el navegador con las cuatro ventanas (FR-010, research R10)
 
 **Checkpoint**: las cinco historias completas; la baja y FR-025 se pueden desplegar juntas.
 

@@ -323,3 +323,34 @@ def test_unknown_employee_is_not_found(client, rh, ana, method, headers):
 @pytest.mark.parametrize("method", ["put", "delete"])
 def test_other_methods_are_not_allowed(client, rh, ana, method):
     assert getattr(client, method)(url(ana), headers=HX).status_code == 405
+
+
+# --- las sesiones de antes de la baja (T532, FR-037) ---
+
+
+def test_a_session_from_before_the_deactivation_does_not_come_back(client, rh):
+    """Baja por error, deshecha el mismo día con el navegador de Ana todavía abierto."""
+    user = account("alopez", "Jefe")
+    person = employee("0100", first_name="Ana", last_name="López", user=user)
+    visitor, colleague = Client(), Client()
+    visitor.force_login(user)
+    colleague.force_login(account("lector", "Empleado"))
+    directory = reverse("employees:directory")
+    assert visitor.get(directory).status_code == 200
+
+    assert_saved(
+        client.post(reverse("employees:deactivate", args=[person.pk]), headers=HX),
+        "Empleado dado de baja.",
+    )
+    assert_saved(confirm(client, person), DONE)
+    console = Client()
+    console.force_login(account("sistemas", "TI"))
+    user.refresh_from_db()
+    response = console.post(change_url(user), change_data(console, user, is_active="on"))
+    assert response.status_code == 302
+
+    response = visitor.get(directory)
+    assert response.status_code == 302
+    assert response["Location"].startswith(reverse("accounts:login"))
+    assert colleague.get(directory).status_code == client.get(directory).status_code == 200
+    assert can_log_in("alopez")
