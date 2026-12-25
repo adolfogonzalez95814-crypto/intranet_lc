@@ -1,12 +1,13 @@
-// Único JavaScript propio: el logo esconde o muestra la barra lateral y recuerda la elección.
+// Único JavaScript propio: el logo esconde o muestra la barra lateral y recuerda la elección,
+// salvo en el teléfono, donde va encima del contenido y cada página empieza con ella cerrada.
 (function () {
   var button = document.querySelector('[data-ui="logo"]');
-  var sidebar = document.querySelector('[data-ui="sidebar"]');
-  if (!button || !sidebar) return;
+  if (!button || !document.querySelector('[data-ui="sidebar"]')) return;
   var root = document.documentElement;
+  var phone = window.matchMedia("(max-width: 767.98px)");
 
   function isOpen() {
-    return window.getComputedStyle(sidebar).display !== "none";
+    return root.getAttribute("data-sidebar") === "open";
   }
   function sync() {
     button.setAttribute("aria-expanded", isOpen() ? "true" : "false");
@@ -15,9 +16,11 @@
   button.addEventListener("click", function () {
     var next = isOpen() ? "closed" : "open";
     root.setAttribute("data-sidebar", next);
-    try {
-      window.localStorage.setItem("sidebar", next);
-    } catch (e) {}
+    if (!phone.matches) {
+      try {
+        window.localStorage.setItem("sidebar", next);
+      } catch (e) {}
+    }
     sync();
   });
   sync();

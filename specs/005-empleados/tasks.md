@@ -85,7 +85,8 @@ las dos en el mismo despliegue.
     Corregido: la flecha de "Mostrar" quedaba lejos de su control, y el foco se perdía al cambiar de página
     con el teclado. Búsqueda sin perder el foco y con una sola petición; recargar y volver atrás conservan
     todo; en `sessionStorage` solo queda la última ruta.
-  - Pendiente fuera de esta spec: P27 de `CONTEXTO_PROYECTO.md` §5 (barra lateral abierta en el celular).
+  - Después (2026-12-25): al cambiar de página la vista vuelve al inicio de la lista, y en el teléfono la
+    barra lateral va encima del contenido (decisión 33 de `CONTEXTO_PROYECTO.md`).
 
 **Checkpoint**: el directorio sirve a toda la empresa por sí solo; la captura sigue en la consola.
 

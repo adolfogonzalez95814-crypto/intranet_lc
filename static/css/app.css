@@ -78,6 +78,12 @@
   --font-icons: "Material Symbols Outlined";
   --topbar-height: 64px;
   --sidebar-offset: 0px;
+  --sidebar-speed: 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sidebar-speed: 0s;
+  }
 }
 @media (min-width: 1280px) {
   html:not([data-sidebar]) {
@@ -89,6 +95,12 @@ html[data-sidebar="open"] {
 }
 html[data-sidebar="closed"] {
   --sidebar-offset: 0px;
+}
+/* En el teléfono la barra lateral va encima del contenido: no lo empuja. */
+@media (max-width: 767.98px) {
+  html[data-sidebar="open"] {
+    --sidebar-offset: 0px;
+  }
 }
 
 .material-symbols-outlined {
@@ -138,6 +150,7 @@ h1, h2, h3, h4 {
   padding: 0 var(--space-lg);
   background-color: var(--color-primary);
   color: var(--color-surface);
+  transition: left var(--sidebar-speed) ease-out;
 }
 .topbar__logo {
   width: 40px;
@@ -170,21 +183,49 @@ h1, h2, h3, h4 {
   left: 0;
   width: var(--sidebar-width);
   z-index: 1040;
-  display: none;
+  display: flex;
   flex-direction: column;
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);
+  /* Escondida: fuera de la pantalla y, con `visibility`, sin recibir el foco. */
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition:
+    transform var(--sidebar-speed) ease-out,
+    visibility var(--sidebar-speed);
 }
 @media (min-width: 1280px) {
   html:not([data-sidebar]) .sidebar {
-    display: flex;
+    visibility: visible;
+    transform: none;
   }
 }
 html[data-sidebar="open"] .sidebar {
-  display: flex;
+  visibility: visible;
+  transform: none;
 }
-html[data-sidebar="closed"] .sidebar {
-  display: none;
+@media (max-width: 767.98px) {
+  /* Debajo de la barra superior, para que el logo siga a la mano y la cierre. */
+  .sidebar {
+    top: var(--topbar-height);
+  }
+  /* La capa oscura es parte del botón del logo: tocar fuera del menú es pulsarlo. */
+  .topbar__logo::after {
+    content: "";
+    position: fixed;
+    inset: var(--topbar-height) 0 0;
+    background-color: color-mix(in srgb, var(--color-text) 45%, transparent);
+    opacity: 0;
+    visibility: hidden;
+    touch-action: none;
+    transition:
+      opacity var(--sidebar-speed) ease-out,
+      visibility var(--sidebar-speed);
+  }
+  html[data-sidebar="open"] .topbar__logo::after {
+    opacity: 1;
+    visibility: visible;
+  }
 }
 .sidebar__user {
   display: flex;
@@ -287,6 +328,7 @@ button.sidebar__item--logout:hover {
   min-height: 100vh;
   margin-left: var(--sidebar-offset);
   padding: var(--topbar-height) var(--space-xl) 0;
+  transition: margin-left var(--sidebar-speed) ease-out;
 }
 .content__inner {
   max-width: var(--content-max);

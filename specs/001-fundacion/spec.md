@@ -25,7 +25,7 @@
 
 - Q: ¿Zona horaria e idioma? → A: `America/Mexico_City` y `es-mx`, con `USE_TZ` activo.
 - Q: ¿Cómo se crean cuentas "normales" por línea de comandos? → A: No en esta spec: solo existe `createsuperuser` (cuentas de TI). Las cuentas normales llegan con `/admin` y las specs 003/006.
-- Q: ¿Por debajo de 1280 px la barra lateral visible se superpone o desplaza el contenido? → A: Desplaza el contenido, igual que en escritorio.
+- Q: ¿Por debajo de 1280 px la barra lateral visible se superpone o desplaza el contenido? → A: Desplaza el contenido, igual que en escritorio. **Cambiado el 2026-12-25:** en el teléfono (menos de 768 px) va encima del contenido (FR-027).
 - Q: ¿Qué marcadores fijos muestra la barra lateral y qué hay en el inicio? → A: Dos módulos, "Home" (activo en el inicio) y "Empleados/Usuarios"; el inicio muestra una tarjeta de bienvenida.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -241,8 +241,11 @@ endpoint de salud; abrir un pull request de prueba y ver que el flujo de CI ejec
   estado elegido, la barra lateral empieza visible desde 1280 px de ancho y escondida por debajo;
   el estado elegido con el clic manda sobre ese valor inicial. Es la
   única pieza de JavaScript propio de esta spec (art. VI: justificada por este requisito). El estado elegido se recuerda en el navegador (también
-  tras cerrarlo) hasta que se vuelva a hacer clic. Por debajo de 1280 px la barra lateral visible
-  desplaza el contenido, igual que en escritorio. Sin JavaScript, la barra lateral se muestra
+  tras cerrarlo) hasta que se vuelva a hacer clic. Desde 768 px la barra lateral visible
+  desplaza el contenido. En el teléfono (menos de 768 px) va encima, sin moverlo: empieza debajo de la
+  barra superior, oscurece el resto, se cierra con el logo o tocando fuera, y cada página empieza con
+  ella cerrada, sin recordar el estado. Aparece y se oculta con una transición corta (180 ms), que se
+  omite si el equipo pide menos movimiento. Sin JavaScript, la barra lateral se muestra
   según el ancho (visible desde 1280 px).
 
 **Estilos y recursos estáticos**
@@ -323,7 +326,8 @@ layout a las specs siguientes.
    esta spec contiene solo la tarjeta blanca de bienvenida (`--color-surface`, `--radius-md`).
 6. Todo el texto en Inter (`--font-base`), cuerpo de 14 px.
 7. Clic en el logo esconde o muestra la barra lateral en cualquier ancho; con la lateral
-   escondida, la barra superior y el contenido ocupan todo el ancho.
+   escondida, la barra superior y el contenido ocupan todo el ancho. En el teléfono, la lateral
+   visible va encima del contenido y no lo mueve.
 8. Páginas 403 y 404 sobre la plantilla pública y 500 autónoma con el mismo aspecto (sin barra
    lateral): código, mensaje en español
    y botón "Ir al inicio" en `--color-primary`.
