@@ -82,6 +82,25 @@ def test_nav_items(page):
     assert home["href"] == "/"
 
 
+def test_nav_items_with_the_employees_permission(client, db):
+    from django.contrib.auth import get_user_model
+
+    from apps.authz.services import set_user_roles
+
+    user = get_user_model().objects.create_user("ana", "clave-Segura-123")
+    set_user_roles(user, [])  # solo el rol base
+    client.force_login(user)
+
+    page = Page(client.get(reverse("core:home")).content.decode())
+
+    (_, home), (tag, employees) = page.by_ui("nav-item")
+    assert home["aria-current"] == "page"
+    assert tag == "a"
+    assert employees["href"] == reverse("employees:directory")
+    assert "aria-current" not in employees
+    assert "Empleados/Usuarios" in page.full_text
+
+
 def test_logo_is_accessible_toggle_button(page):
     ((tag, attrs),) = page.by_ui("logo")
     assert tag == "button"

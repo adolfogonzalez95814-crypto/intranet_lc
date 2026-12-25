@@ -1,8 +1,10 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 from apps.accounts.models import NormalizedEmailField
+from apps.core.dates import age_on
 
 
 class Employee(models.Model):
@@ -92,3 +94,8 @@ class Employee(models.Model):
                 errors["branch"] = "La sucursal está inactiva; elija una sucursal activa."
         if errors:
             raise ValidationError(errors)
+
+    @property
+    def age(self):
+        """Años cumplidos hoy, en la zona horaria de la empresa."""
+        return age_on(self.birth_date, timezone.localdate())
