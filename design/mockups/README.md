@@ -187,6 +187,9 @@ Medidas del boceto a 1920×1080: ventana de 576 de ancho (radio 16), encabezado 
 - Íconos y textos de ejemplo de los campos nuevos: número de empleado, `tag` y "1024"; puesto, `work` y "Puesto del empleado"; jefe directo, `supervisor_account`.
 - La etiqueta dice "Apellidos" (el boceto, "Apellido").
 - Cada fecha son tres listas (día, mes con nombre, año) dentro del ancho de una columna (251 px), con el alto, el borde y el radio de los demás campos; sin ícono dentro.
+- Bajo el correo hay un texto de ayuda ("Es el correo con el que la persona entra a la intranet.", FR-017 de la 005). Con error, el mensaje va pegado al campo y la ayuda queda debajo.
+- Cada lista de fecha lleva la misma flecha que las demás listas (`expand_more`), más pequeña.
+- Si el contenido no cabe en la pantalla, la barra de desplazamiento resta unos 7 px a cada columna.
 - Las ventanas de baja y reactivación no tienen boceto: usan el encabezado y el pie de esta.
 
 ## 006-catalogo-usuarios / `usuarios`

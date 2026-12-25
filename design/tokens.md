@@ -53,6 +53,7 @@ Los bocetos usan **Material Symbols Outlined**. Se sirve como fuente local en `s
 | `--shadow-sm` | `0 1px 2px rgb(0 0 0 / 5%)` | Campos y página actual (spec 005) |
 | `--shadow` | `0 2px 12px rgb(15 23 42 / 4%)` | Franjas: filtros, paginación, lista vacía (spec 005) |
 | `--shadow-md` | `0 4px 20px -2px rgb(0 0 0 / 5%)` | Tarjetas y pestaña activa (spec 005) |
+| `--shadow-lg` | `0 20px 50px rgb(5 23 79 / 22%)` | Ventanas (spec 005) |
 
 ## Imagen de marca (los temas las sobrescriben)
 

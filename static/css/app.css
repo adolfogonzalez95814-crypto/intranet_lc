@@ -390,6 +390,17 @@ button.sidebar__item--logout:hover {
   color: var(--color-text-muted);
 }
 
+/* htmx pone la tarjeta encima de lo que se estaba usando: con otro intento, solo la última. */
+.error-card ~ .error-card {
+  display: none;
+}
+.modal-content > .error-card {
+  flex: none;
+  max-width: none;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
 /* Pantalla de acceso (spec 002): sin barra lateral; solo tokens */
 .login {
   min-height: 100vh;
@@ -767,6 +778,28 @@ button.sidebar__item--logout:hover {
   background-color: var(--color-primary-soft);
   color: var(--color-text);
 }
+.directory__new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.directory__new .material-symbols-outlined {
+  font-size: 20px;
+}
+.directory__new:hover {
+  background-color: var(--color-primary-hover);
+}
 /* Al cambiar de página, la lista queda justo debajo de la barra superior fija. */
 .employee-list {
   scroll-margin-top: calc(var(--topbar-height) + var(--space-lg));
@@ -1038,4 +1071,257 @@ a.pagination-bar__step:hover {
   .pagination-bar__size {
     justify-self: start;
   }
+}
+
+/* Ventana común (spec 005): el modal de Bootstrap con las medidas del boceto. */
+.modal {
+  --bs-modal-width: 576px;
+  --bs-modal-bg: var(--color-surface);
+  --bs-modal-color: var(--color-text);
+  --bs-modal-border-color: var(--color-border);
+  --bs-modal-border-radius: var(--radius-lg);
+}
+.modal-content {
+  box-shadow: var(--shadow-lg);
+}
+.modal-backdrop {
+  --bs-backdrop-bg: var(--color-text);
+  --bs-backdrop-opacity: 0.55;
+  backdrop-filter: blur(2px);
+}
+/* Si no cabe en la pantalla, solo se desplazan los campos: el encabezado y el pie quedan a la vista. */
+.window,
+.window__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.window__body {
+  min-height: 0;
+  padding: 28px 28px var(--space-lg);
+  overflow-y: auto;
+}
+.window__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg) 28px var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bg);
+}
+.window__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xs);
+}
+.window__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.window__icon,
+.window__close .material-symbols-outlined {
+  font-size: 20px;
+}
+.window__title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 700;
+}
+.window__description {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.window__close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: calc(-1 * var(--space-xs)) calc(-1 * var(--space-xs)) 0 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text-muted);
+}
+.window__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 0 28px 28px;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border);
+}
+.window__cancel,
+.window__submit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.window__submit {
+  border: 0;
+  background-color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-surface);
+}
+.window__submit .material-symbols-outlined {
+  font-size: 17px;
+}
+.window__close:hover,
+.window__cancel:hover {
+  background-color: var(--color-primary-soft);
+  color: var(--color-text);
+}
+.window__submit:hover {
+  background-color: var(--color-primary-hover);
+}
+.window__submit:disabled {
+  opacity: 0.6;
+}
+
+/* Campos de formulario en dos columnas (spec 005) */
+.form-grid {
+  display: grid;
+  gap: var(--space-md);
+}
+@media (min-width: 576px) {
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form-field--wide {
+    grid-column: 1 / -1;
+  }
+}
+.form-field {
+  min-width: 0;
+}
+.form-field__label {
+  display: block;
+  margin-bottom: var(--space-xs);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.form-field__required {
+  color: var(--color-danger);
+}
+.form-field__control {
+  position: relative;
+}
+.form-field__control input,
+.form-field__control select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+}
+.form-field__control select {
+  padding-right: var(--space-xl);
+  appearance: none;
+  cursor: pointer;
+}
+.form-field__control--icon input,
+.form-field__control--icon select {
+  padding-left: 36px;
+}
+.form-field__control input::placeholder,
+.form-field__control select:has(option[value=""]:checked) {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+/* Las opciones de la lista abierta no heredan el gris de "sin elegir". */
+.form-field__control option {
+  color: var(--color-text);
+}
+.form-field__control input:focus-visible,
+.form-field__control select:focus-visible {
+  border-color: var(--color-primary);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+.form-field__icon,
+.form-field__arrow,
+.date-lists__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+.form-field__icon {
+  left: 12px;
+}
+.form-field__arrow {
+  right: 10px;
+}
+.form-field--invalid input,
+.form-field--invalid select {
+  border-color: var(--color-danger);
+  background-color: color-mix(in srgb, var(--color-danger-soft) 40%, var(--color-surface));
+  box-shadow: 0 0 0 1px var(--color-danger);
+}
+.form-field--invalid .form-field__icon {
+  color: var(--color-danger);
+}
+.form-field__help,
+.form-field__error {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+.form-field__error {
+  display: flex;
+  gap: var(--space-xs);
+  color: var(--color-danger);
+  font-weight: 500;
+}
+.form-field__error .material-symbols-outlined {
+  font-size: 14px;
+  line-height: 16px;
+}
+
+/* Fecha con tres listas (`DateListsWidget`), en el ancho de una columna */
+.date-lists {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 70px;
+  gap: 6px;
+}
+.date-lists__list {
+  position: relative;
+}
+.form-field__control .date-lists select {
+  padding: 0 24px 0 10px;
+}
+.date-lists__arrow {
+  right: 6px;
+  font-size: 16px;
 }

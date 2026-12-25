@@ -59,7 +59,9 @@
     if (field) field.focus();
   }
 
-  content.addEventListener("htmx:afterSwap", function (event) {
+  // `afterSettle` y no `afterSwap`: htmx enfoca antes el `autofocus`, y con errores el foco debe
+  // quedar en el primer campo que falla.
+  content.addEventListener("htmx:afterSettle", function (event) {
     if (event.detail.target !== content || !content.children.length) return;
     var source = event.detail.requestConfig.elt;
     if (!content.contains(source) && source.isConnected) opener = source;
