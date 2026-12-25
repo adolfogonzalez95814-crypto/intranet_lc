@@ -988,4 +988,8 @@ a.pagination-bar__step:hover {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
   }
+  /* La flecha se coloca respecto a este bloque: no debe ocupar toda la columna. */
+  .pagination-bar__size {
+    justify-self: start;
+  }
 }

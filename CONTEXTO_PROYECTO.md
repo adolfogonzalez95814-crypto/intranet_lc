@@ -108,6 +108,7 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 | P24 | Boceto de la pantalla "Ver expediente": el usuario ya lo tiene; agregarlo a `design/mockups/007-expedientes/` al especificar | 007 |
 | P25 | Fijar el perfil de modelos al repo: crear `.pi/gentle-ai/profile.json` con el nombre del perfil | Entorno |
 | P26 | Instalar ego lite + skill `ego-browser` como skill del proyecto (sin migrar datos de Chrome) y confirmar el formato de `.pi/agents/ui-verifier.md` en `/gentle:models` | Entorno |
+| P27 | En pantallas angostas (celular), la barra lateral abierta empuja el contenido y aparece desplazamiento horizontal; pasa en todas las pantallas desde la 001 (visto en la 005, T511). ¿Que se abra encima del contenido? | Layout base |
 
 **Resueltas:** P1 gentle-shell (Pi) · P2 spec-kit para features, ODD para cambios pequeños · P3 NAS con Docker Compose + MySQL en Windows Server · P9 GitHub privado · P10 desarrolla solo · P13 merge normal · P15 `.engram/` en git · P16 cobertura `authz` 100 %, resto ≥ 80 % (constitución) · P17 sistema de diseño Enterprise Governance · P12 captura manual en /admin, sin importación en v1 · P22 TI vincula la cuenta a su empleado en /admin; se entra con nombre de usuario o con el correo del empleado vinculado (decisión 28) · P14 la baja del empleado desactiva su cuenta en la misma operación (decisión 31).
 

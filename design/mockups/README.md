@@ -135,6 +135,9 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 - La búsqueda dice "Buscar por nombre, puesto o correo…" (el boceto dice "cargo").
 - Todas las tarjetas llevan la silueta: la foto entra en la 007.
 - Quien no es RH ni TI no ve "+ Nuevo Empleado", ⋮ ni "Ver expediente"; los filtros ocupan el espacio del botón.
+- Medido en la 005, T511 (1920×1080, `specs/005-empleados/capturas/`): posiciones, tamaños, radios y fuentes dentro de ±2 px. El boceto oculta la barra de desplazamiento del navegador; con ella a la vista, el contenido mide 15 px menos y las tarjetas 378 px. Sin "Ver expediente", la tarjeta mide 301 px de alto, no 315.
+- Colores: la etiqueta "Mostrando X de Y" y "Ver expediente" usan `--color-primary-soft` con `--color-primary`; el fondo de los campos es `--color-bg`; los textos secundarios, `--color-text-muted`. La barra de la pestaña no lleva la sombra interior del boceto.
+- La rejilla cambia de columnas según el ancho que deja la barra lateral, no según el de la pantalla: a 1366 px son 3 con la lateral abierta y 4 sin ella.
 
 ## 005-empleados / `empleados-modal`
 
