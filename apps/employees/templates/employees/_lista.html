@@ -1,4 +1,9 @@
-<section class="employee-list" id="employee-list">
+{% load authz %}<section class="employee-list" id="employee-list">
+  {% if_can "employees.manage" %}
+    {# Al guardar en la ventana, la lista se pide otra vez con su dirección. Se redibuja con ella, así que siempre lleva la actual; no la apila de nuevo en el historial. #}
+    {% querystring link_params pagina=page.number as current %}
+    <div hidden hx-get="{% url 'employees:directory' %}{{ current }}" hx-trigger="employees-changed from:body" hx-push-url="false"></div>
+  {% endif_can %}
   <div class="employee-list__header">
     <div class="employee-list__heading">
       <h2 class="employee-list__title" data-ui="list-title">Colaboradores Activos</h2>

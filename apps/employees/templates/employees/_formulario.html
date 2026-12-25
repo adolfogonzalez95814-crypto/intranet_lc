@@ -1,0 +1,48 @@
+{# Contenido de la ventana de alta (y de edición): la vista pone título, descripción, botón y dirección. #}
+<div class="window" data-ui="employee-modal">
+  <div class="window__header" data-ui="modal-header">
+    <div>
+      <div class="window__heading">
+        <span class="material-symbols-outlined window__icon" aria-hidden="true">{{ icon }}</span>
+        <h2 class="window__title" id="modal-title" data-ui="modal-title">{{ title }}</h2>
+      </div>
+      <p class="window__description" data-ui="modal-description">{{ description }}</p>
+    </div>
+    <button type="button" class="window__close" data-bs-dismiss="modal" aria-label="Cerrar ventana" data-ui="modal-close">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </div>
+  {# `novalidate`: que salgan los mensajes del servidor y no los del navegador. #}
+  <form class="window__form" id="employee-form" data-ui="employee-form" method="post" novalidate hx-post="{{ action }}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="find [data-ui='modal-submit']">
+    {% csrf_token %}
+    <div class="window__body">
+      {% if form.non_field_errors %}
+        <div class="form-field form-field--invalid" role="alert">
+          {% for error in form.non_field_errors %}
+            <p class="form-field__error" data-ui="field-error"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ error }}</span></p>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <div class="form-grid" data-ui="form-fields">
+        {% include "employees/_campo.html" with field=form.employee_number ui="employee-number" icon="tag" only %}
+        {% include "employees/_campo.html" with field=form.position ui="position" icon="work" only %}
+        {% include "employees/_campo.html" with field=form.first_name ui="first-name" icon="person" only %}
+        {% include "employees/_campo.html" with field=form.last_name ui="last-name" icon="badge" only %}
+        {% include "employees/_campo.html" with field=form.email ui="email" icon="mail" only %}
+        {% include "employees/_campo.html" with field=form.phone ui="phone" icon="call" only %}
+        {% include "employees/_campo.html" with field=form.birth_date ui="birth-date" only %}
+        {% include "employees/_campo.html" with field=form.hire_date ui="hire-date" only %}
+        {% include "employees/_campo.html" with field=form.department ui="department" icon="corporate_fare" select=True only %}
+        {% include "employees/_campo.html" with field=form.branch ui="branch" icon="location_on" select=True only %}
+        {% include "employees/_campo.html" with field=form.manager ui="manager" icon="supervisor_account" select=True wide=True only %}
+      </div>
+    </div>
+    <div class="window__footer" data-ui="modal-footer">
+      <button type="button" class="window__cancel" data-bs-dismiss="modal" data-ui="modal-cancel">Cancelar</button>
+      <button type="submit" class="window__submit" data-ui="modal-submit">
+        <span class="material-symbols-outlined" aria-hidden="true">check</span>
+        <span>{{ submit_label }}</span>
+      </button>
+    </div>
+  </form>
+</div>

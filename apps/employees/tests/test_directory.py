@@ -73,11 +73,14 @@ def test_screen_and_menu_for_each_role(client, role):
     assert "aria-current" not in home.attrs
     assert second is entry
 
-    # Nada de alta, edición ni baja todavía, para nadie.
-    for ui in ("employee-new", "card-menu", "filter-status"):
+    # El alta, solo para quien gestiona; nada de edición ni baja todavía, para nadie.
+    manages = role in ("RH", "TI")
+    assert len(page.all("employee-new")) == manages
+    for ui in ("card-menu", "filter-status"):
         assert page.all(ui) == [], ui
     text = page.text
-    for absent in ("Nuevo Empleado", "Editar", "Dar de baja", "Cuentas de Usuarios de Sistema"):
+    assert ("Nuevo Empleado" in text) == manages
+    for absent in ("Editar", "Dar de baja", "Cuentas de Usuarios de Sistema"):
         assert absent not in text, absent
 
 
