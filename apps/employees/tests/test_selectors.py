@@ -245,3 +245,17 @@ def test_department_and_branch_come_in_the_same_query(reader, django_assert_num_
         names = [(e.department.name, e.branch.name) for e in queryset]
 
     assert names == [("Finanzas", "Matriz")] * 3
+
+
+# --- jefes asignables ---
+
+
+def test_assignable_managers_are_active_plus_the_current_one_and_never_oneself():
+    zoe = employee(1, "Zoe")
+    ana_ruiz = employee(2, "Ana", "Ruiz", is_active=False)
+    ana_mora = employee(3, "Ana", "Mora")
+    employee(4, "Beto", is_active=False)
+    person = employee(5, "Carla", manager=ana_ruiz)
+
+    assert ids(selectors.assignable_managers(person)) == [ana_mora.pk, ana_ruiz.pk, zoe.pk]
+    assert ids(selectors.assignable_managers()) == [ana_mora.pk, person.pk, zoe.pk]

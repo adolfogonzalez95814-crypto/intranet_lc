@@ -59,6 +59,18 @@ def managers_with_subordinates():
     return Employee.objects.filter(subordinates__isnull=False).distinct()
 
 
+def assignable_managers(employee=None):
+    """Jefes que se ofrecen a `employee`: los activos y, al editar, el actual aunque esté dado de
+    baja; nunca él mismo (005 FR-013). Ordenados como el directorio."""
+    condition = Q(is_active=True)
+    if employee is not None and employee.manager_id is not None:
+        condition |= Q(pk=employee.manager_id)
+    managers = Employee.objects.filter(condition)
+    if employee is not None and employee.pk is not None:
+        managers = managers.exclude(pk=employee.pk)
+    return managers.order_by("first_name", "last_name", "pk")
+
+
 def linkable_employees(user=None):
     """Empleados que se pueden vincular a `user`: los que no tienen usuario y, al editar, el
     actual (FR-016, research R7). Ordenados por apellidos y nombre."""

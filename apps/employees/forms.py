@@ -1,9 +1,12 @@
 from django import forms
 from django.http import QueryDict
+from django.utils import timezone
 
+from apps.core.widgets import DateListsWidget
 from apps.org.selectors import all_branches, all_departments, assignable_branches
 
 from .models import Employee
+from .selectors import assignable_managers
 
 PAGE_SIZES = (6, 12, 24, 48)
 DEFAULT_PAGE_SIZE = 12
@@ -66,8 +69,8 @@ class DirectoryFilterForm(forms.Form):
         return params
 
 
-class EmployeeAdminForm(forms.ModelForm):
-    """Formulario de la consola: solo ofrece sucursales activas y la que ya tiene (FR-007)."""
+class EmployeeBaseForm(forms.ModelForm):
+    """Lo común a la consola y a la intranet: los campos y las sucursales asignables (FR-007)."""
 
     class Meta:
         model = Employee
@@ -91,3 +94,74 @@ class EmployeeAdminForm(forms.ModelForm):
         if "branch" in self.fields:
             current = self.instance.branch if self.instance.branch_id else None
             self.fields["branch"].queryset = assignable_branches(current)
+
+
+class EmployeeAdminForm(EmployeeBaseForm):
+    """Formulario de la consola."""
+
+
+class ManagerChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        label = f"{obj.first_name} {obj.last_name} ({obj.employee_number})"
+        return label if obj.is_active else f"{label} · Dado de baja"
+
+
+class EmployeeForm(EmployeeBaseForm):
+    """Alta y edición desde la intranet (005 research R12)."""
+
+    PLACEHOLDERS = {
+        "employee_number": "1024",
+        "position": "Puesto del empleado",
+        "first_name": "Nombre del empleado",
+        "last_name": "Apellidos del empleado",
+        "email": "correo@empresa.com",
+        "phone": "+00 000 000 000",
+    }
+
+    class Meta(EmployeeBaseForm.Meta):
+        # El orden de la ventana, por filas; no es el de la consola.
+        fields = [
+            "employee_number",
+            "position",
+            "first_name",
+            "last_name",
+            "email",
+            "phone",
+            "birth_date",
+            "hire_date",
+            "department",
+            "branch",
+            "manager",
+        ]
+        labels = {"email": "Correo empresarial", "phone": "Teléfono empresarial"}
+        help_texts = {"email": "Es el correo con el que la persona entra a la intranet."}
+        widgets = {"phone": forms.TelInput}
+        field_classes = {"manager": ManagerChoiceField}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Obligatorios solo aquí: el modelo y la consola los dejan opcionales.
+        for name, empty_label in (
+            ("department", "Seleccione un departamento"),
+            ("branch", "Seleccione una sucursal"),
+        ):
+            self.fields[name].required = True
+            self.fields[name].empty_label = empty_label
+        self.fields["department"].queryset = all_departments()
+        self.fields["manager"].empty_label = "Sin jefe directo"
+        self.fields["manager"].queryset = assignable_managers(self.instance)
+
+        # Los años salen de hoy, así que no pueden fijarse al declarar la clase.
+        year = timezone.localdate().year
+        for name, newest, oldest in (
+            ("birth_date", year - 17, year - 100),
+            ("hire_date", year + 1, year - 82),
+        ):
+            self.fields[name].widget = DateListsWidget(years=range(newest, oldest - 1, -1))
+            self.fields[name].widget.is_required = self.fields[name].required
+
+        for name, field in self.fields.items():
+            field.widget.attrs["data-ui"] = f"{name.replace('_', '-')}-input"
+        for name, placeholder in self.PLACEHOLDERS.items():
+            self.fields[name].widget.attrs.update(placeholder=placeholder, autocomplete="off")
+        self.fields["employee_number"].widget.attrs["autofocus"] = True
