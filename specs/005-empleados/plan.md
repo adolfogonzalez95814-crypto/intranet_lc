@@ -53,9 +53,9 @@ de baja o vincularlo a otra cuenta, y `/admin/employees/employee/…` aplica los
 | I Spec primero | Cumple: spec 005 aprobada. El plan no la cambia. |
 | II TDD | Cumple: cada tarea pone su test en rojo antes. Los tests de reglas que cambian ([R14](research.md)) se ajustan primero y deben fallar por la regla nueva. |
 | III Stack y simplicidad | Cumple: sin dependencias. JavaScript propio de unas 25 líneas, justificado por FR-011, FR-016 y FR-018 (Complexity Tracking). |
-| IV Permisos | Cumple: `@require_perm` en todas las vistas, `require()` en los servicios y `scope_filter()` en el listado. Roles y reglas pasan por esta spec y actualizan `docs/PERMISOS.md`. Revisión independiente obligatoria (abajo). |
+| IV Permisos | Cumple: `@require_perm` en todas las vistas, `require()` en los servicios y `scope_filter()` en el listado. `authorize()` decide; B4 y B5 solo pueden negar después, como la B2. Roles y reglas pasan por esta spec y actualizan `docs/PERMISOS.md`. Revisión independiente obligatoria (abajo). |
 | V Capas | Cumple: vistas sin `Model.objects`; lecturas en `selectors.py`, escrituras en `services.py`. |
-| VI Interfaz | Cumple: solo `var(--…)`; HTMX según `ARQUITECTURA.md` §9.1, con el matiz de las ventanas ([R10](research.md)) anotado ahí; `{% if_can %}` solo oculta. |
+| VI Interfaz | Cumple: solo `var(--…)`; HTMX según `ARQUITECTURA.md` §9.1, con el matiz de las ventanas ([R10](research.md)) anotado ahí en el mismo commit; `{% if_can %}` solo oculta. |
 | VII Seguridad | Cumple: RH solo puede desactivar la cuenta de quien da de baja. Los datos personales no quedan en el historial de htmx ni en la caché del navegador ([R9](research.md)). |
 | VIII Auditoría | Cumple: acciones nuevas en `docs/PERMISOS.md` §10 vía `log_event()` dentro de los servicios; cambio y registros juntos o ninguno. |
 | IX Convenciones | Cumple. |
@@ -94,7 +94,8 @@ config/            urls.py  settings/base.py (middleware de sesión)
 templates/         base.html (scripts, ventana)  partials/_head.html (configuración de htmx)
                    partials/_messages.html (nuevo)  partials/_sidebar.html
 static/            css/app.css  js/app.js  css/tokens.css (solo si hacen falta sombras)
-docs/              PERMISOS.md §6.1, §7, §10, §12   ARQUITECTURA.md §9.1
+tests/             test_auth_settings.py
+docs/              PERMISOS.md §6.1, §7, §10, §12   ARQUITECTURA.md §9.1, §9.5
 ```
 
 **Structure Decision**: la de `docs/ARQUITECTURA.md` §3 y §4. `employees.services` llama a
@@ -115,8 +116,9 @@ docs/              PERMISOS.md §6.1, §7, §10, §12   ARQUITECTURA.md §9.1
 - **Fechas** ([R6](research.md)): límites en el modelo y `DateListsWidget` en `apps/core`, para todas las
   specs.
 - **HTMX** ([R9](research.md), [R10](research.md), [R11](research.md)): un parcial por pantalla y
-  `hx-select` para elegir la parte; eventos `modal-close` y `employees-changed` al guardar; `HX-Redirect`
-  si venció la sesión; los errores muestran la tarjeta de las páginas que ya existen.
+  `hx-select` para elegir la parte; eventos `employees-changed` y `modal-close` después del intercambio;
+  204 con `HX-Redirect` si venció la sesión; los errores muestran la tarjeta de las páginas que ya existen.
+  Probado en el navegador con el htmx del repositorio.
 - **Mensajes**: el bloque de `base.html` pasa a `_messages.html`, siempre presente para que HTMX lo
   actualice y el lector de pantalla lo anuncie; queda a la vista al desplazarse. Textos: "Empleado
   registrado." y "Empleado dado de baja." (spec), "Cambios guardados." y "Empleado reactivado.".

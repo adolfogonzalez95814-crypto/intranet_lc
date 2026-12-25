@@ -1,8 +1,8 @@
 # Research: Directorio de empleados (005)
 
 Decisiones técnicas. El stack y las decisiones 30 a 32 de `CONTEXTO_PROYECTO.md` no se reabren. Lo
-marcado **Comprobado** se ejecutó contra Django 5.2.20 o se leyó en el `htmx.min.js` 2.0.8 del
-repositorio.
+marcado **Comprobado** se ejecutó contra Django 5.2.20, o en el navegador (Chromium) con el `htmx.min.js`
+2.0.8 y el Bootstrap del repositorio sobre un servidor de prueba.
 
 ## R1. Cambiar los permisos iniciales sin pisar los ajustes de TI
 
@@ -11,7 +11,9 @@ repositorio.
   `employees.view` pasa a `all` solo si está en `own`; `documents.view` se borra solo si está en `own`.
   Con cualquier otro valor, o si TI ya quitó el permiso, no toca nada. La descripción del rol ("ve su
   propio registro y sus documentos") se actualiza solo si sigue siendo la original, porque quedaría
-  falsa en `/admin`. La reversa hace lo contrario con el mismo criterio.
+  falsa en `/admin`. La reversa devuelve los valores de la 004: `employees.view` de `all` a `own`, y
+  `documents.view` en `own` si falta. No puede saber si la ausencia era un ajuste de TI, así que sirve para
+  deshacer un despliegue, no para conservar ajustes.
 - **Razón**: `RolePermission` no guarda fechas y las migraciones no registran auditoría: el valor es la
   única señal que existe en todas las instalaciones. En una instalación nueva, la 0002 carga los
   valores de la 004 y la 0004 los cambia a continuación. Se escribe con valores propios, sin importar
@@ -29,8 +31,9 @@ repositorio.
   1. Bloquea las cuentas de quien actúa y del empleado, por id ascendente.
   2. Bloquea y relee al empleado. Si su cuenta ya no es la que se bloqueó, no guarda nada y pide
      intentarlo de nuevo.
-  3. Comprueba que quien actúa siga activo, `require(actor, "employees.manage", empleado)` y las reglas
-     B4 y B5 ([R3](#r3-las-reglas-de-fr-020-van-en-el-servicio-no-en-block_rules)).
+  3. Con la cuenta de quien actúa **recién leída y bloqueada**, `require(cuenta, "employees.manage",
+     empleado)`, que recalcula sus permisos y niega si ya no está activa o perdió el rol, y las reglas B4 y
+     B5 ([R3](#r3-las-reglas-de-fr-020-van-en-el-servicio-no-en-block_rules)).
   4. Si ya estaba dado de baja, termina sin escribir y la vista lo informa.
   5. Marca al empleado, registra `employees.deactivate`, y si la cuenta estaba activa llama a
      `accounts.services.deactivate_account(actor, account)`, que guarda solo `is_active` y registra
@@ -58,7 +61,8 @@ repositorio.
   `has_it_role()`, que mira `system_key`.
 - **Razón**: `BLOCK_RULES` bloquea un permiso entero sobre un registro. La baja comparte
   `employees.manage` con la edición, así que ahí impediría también editar los datos propios o los de una
-  persona de TI, y la spec dice que no.
+  persona de TI, y la spec dice que no. El acceso lo sigue decidiendo `authorize()`: B4 y B5 solo pueden
+  negar después, nunca conceder.
 - **Al negar**: el servicio lanza `AccessDenied("employees.manage", empleado)`, nunca `PermissionDenied` a
   secas: responde 403 y el intento queda en la auditoría (`docs/PERMISOS.md` §9.5 y §10).
 - **Alternativas**: un permiso `employees.deactivate`: cambia el catálogo y la spec lo descarta.
@@ -67,12 +71,14 @@ repositorio.
 
 - **Decisión**: sigue siendo la única escritura de los datos del empleado, desde la consola y desde la
   intranet, con tres cambios:
-  - Llama a `require(actor, "employees.manage", employee)`. TI ya lo tiene, así que la consola no cambia.
+  - Llama a `require(…, "employees.manage", employee)` con la cuenta de quien actúa recién leída y
+    bloqueada, para no decidir con permisos de antes del bloqueo. TI ya lo tiene: la consola no cambia.
   - La edición deja de escribir `is_active`: guarda `EDITED_FIELDS`, que son los `AUDITED_FIELDS` menos el
     estado. El estado solo lo cambian la baja y la reactivación.
   - Si el guardado choca con un número o un correo registrado un instante antes, el `IntegrityError` se
     traduce, ya fuera de la transacción, con `employee.validate_unique()`: sale el mensaje de siempre bajo
-    su campo, no un error 500.
+    su campo, no un error 500. En la consola, ese choque simultáneo sigue dando error y no guarda nada, como
+    hoy.
 - **Razón**: hoy la edición reescribe todos los campos con lo que leyó al empezar. Con la baja ya
   disponible, una edición simultánea volvería a activar al empleado sin que nadie lo pidiera. El tercer
   punto cubre el doble clic en "Registrar Empleado".
@@ -100,7 +106,7 @@ repositorio.
     quien nació un 29 de febrero. "Hoy" es `timezone.localdate()`.
   - El error de los 18 años va bajo la fecha de ingreso.
   - `apps/core/widgets.py` agrega `DateListsWidget`, subclase de `SelectDateWidget`, para todas las fechas
-    de la intranet: etiquetas "Día", "Mes" y "Año", un nombre accesible en cada lista y el año guardado
+    de la intranet: orden día, mes y año fijo en el código, etiquetas "Día", "Mes" y "Año", un nombre accesible en cada lista y el año guardado
     agregado a la lista si no está.
   - Años ofrecidos, del más reciente al más antiguo: nacimiento, de (este año − 17) a (este año − 100);
     ingreso, de (este año + 1) a (este año − 82).
@@ -114,8 +120,9 @@ repositorio.
   | 5 / 3 / 1800, fuera de la lista | **aceptada**: la lista no valida; por eso los límites van en el modelo |
   | fecha guardada en 1910 con una lista desde 1926 | el año sale **vacío**: por eso hace falta la subclase |
 
-- **Idioma del navegador**: el orden depende del idioma activo de Django, no del navegador, y el proyecto
-  no usa `LocaleMiddleware`. Un test con `Accept-Language: en` lo fija.
+- **Idioma**: `SelectDateWidget` ordena según el idioma activo de Django; con `en` pone primero el mes
+  (**Comprobado**). Hoy el proyecto no usa `LocaleMiddleware`, así que el navegador no lo cambia, pero
+  confundir día y mes es crítico: la subclase fija el orden y un test lo prueba con `en` activo.
 - **Alternativas**: descartadas en la decisión 32 (campo de fecha del navegador y Flatpickr). Restricciones
   `CHECK` en MySQL: no admiten la fecha de hoy.
 
@@ -149,14 +156,16 @@ repositorio.
 ## R9. HTMX: una vista, un parcial, y el navegador elige
 
 - **Decisión**: el directorio responde la página completa o el parcial `_directorio.html` (contador,
-  filtros y lista). Cada control elige qué parte toma con `hx-select`: buscar, filtrar o paginar toma
-  `#employee-list` y el contador; "Limpiar filtros" toma todo. Así la caja de búsqueda no pierde el foco al
-  escribir. La búsqueda espera 300 ms y cancela la petición anterior (`hx-sync`), para que una respuesta
-  lenta no pise a la última.
+  filtros y lista). Cada control elige qué parte toma. Buscar, filtrar o paginar:
+  `hx-target="#employee-list"`, `hx-select="#employee-list"`, `hx-swap="outerHTML"` y
+  `hx-select-oob="#directory-count"`. "Limpiar filtros": lo mismo con `#directory`, que lo contiene todo.
+  **Comprobado**: la caja de búsqueda no pierde el foco al escribir. La búsqueda espera 300 ms y cancela
+  la petición anterior (`hx-sync`), para que una respuesta lenta no pise a la última.
 - **Dirección e historial**: `hx-push-url` guarda el estado en la dirección. En la configuración de htmx,
   `historyCacheSize: 0` y `refreshOnHistoryMiss: true`: al volver atrás se pide la página otra vez.
-  **Comprobado**: con el valor por defecto, htmx guarda copias de las páginas en el `sessionStorage` del
-  navegador, con datos personales, y mostraría listas viejas.
+  Con el valor por defecto, htmx guarda copias de las páginas en el `sessionStorage` del navegador, con
+  datos personales, y mostraría listas viejas. **Comprobado**: así configurado, atrás recarga con la
+  búsqueda y la página correctas, y en `sessionStorage` solo queda la última ruta.
 - **Caché**: las vistas llevan `@never_cache`. La misma dirección tiene dos respuestas según `HX-Request`, y
   sin esto el navegador podría mostrar el parcial suelto al volver atrás.
 - **Después de guardar**: la respuesta dispara `employees-changed` y la lista se vuelve a pedir con su
@@ -173,8 +182,12 @@ repositorio.
   foco. El menú ⋮ usa el desplegable de Bootstrap, sin código propio.
 - **Fondo**: `data-bs-backdrop="static"`. Un clic fuera no cierra ni pierde lo escrito; Escape, la X y
   "Cancelar" sí, como pide la spec.
-- **Al guardar bien**: 200 con `HX-Reswap: none`, `HX-Trigger: modal-close, employees-changed` y el mensaje
-  como fragmento `hx-swap-oob`. **Con errores**: 200 con el mismo parcial del formulario.
+- **Al guardar bien**: 200 con `HX-Reswap: none`, el mensaje como fragmento `hx-swap-oob` y
+  `HX-Trigger-After-Swap: employees-changed, modal-close`, **en ese orden y con esa cabecera**.
+  **Comprobado**: con `HX-Trigger: modal-close, employees-changed`, cerrar vacía la ventana antes de tiempo;
+  el formulario ya no está en la página, la lista no se entera, el mensaje no sale y la ventana se vuelve a
+  abrir vacía. El script abre la ventana solo si llegó contenido.
+- **Con errores**: 200 con el mismo parcial del formulario.
 - **Doble clic**: `hx-disabled-elt` desactiva el botón mientras se guarda; el servidor lo resuelve de todos
   modos (R2, R4).
 - **Los parciales de las ventanas no tienen página propia**: pedidos sin `HX-Request`, redirigen al
@@ -188,14 +201,16 @@ repositorio.
 
 - **Sesión vencida**: hoy el `302` a la pantalla de acceso lo sigue el navegador por dentro, y el acceso
   aparecería **dentro** de la lista o la ventana. `apps/core/middleware.py` agrega una subclase de
-  `LoginRequiredMiddleware` que, si la petición trae `HX-Request`, responde `HX-Redirect` al acceso con
-  `next` = la ruta de `HX-Current-URL` (la pantalla, no el parcial). `LoginView` ya valida `next`.
-  **Comprobado**: htmx atiende `HX-Redirect` antes de mirar el código de respuesta.
-- **403, 404 y 500**: htmx no muestra nada por defecto. Se configura
-  `responseHandling` para los códigos 4xx y 5xx con `select: ".error-card"`, `swapOverride: "afterbegin"` e
-  `ignoreTitle: true`: toma la tarjeta de las páginas de error que ya existen y la pone arriba de lo que la
-  persona estaba usando, sin borrar lo escrito. **Comprobado**: el `htmx.min.js` del repositorio admite las
-  tres opciones, y las tres páginas de error tienen `.error-card`.
+  `LoginRequiredMiddleware` que, si la petición trae `HX-Request`, responde **204** (nunca 302) con
+  `HX-Redirect` al acceso y `next` = la ruta de `HX-Current-URL` (la pantalla, no el parcial). `LoginView`
+  ya valida `next`. **Comprobado**: con 302 el acceso sale dentro de la lista; con 204 se abre completo.
+- **403, 404 y 500**: htmx no muestra nada por defecto. Se configura `responseHandling`, que reemplaza la
+  lista completa de htmx: `204` sin intercambio, `[23]..` con `swap: true`, y `[45]..` con `swap: true`,
+  `error: true`, `select: ".error-card"`, `swapOverride: "afterbegin"` e `ignoreTitle: true`. Toma la
+  tarjeta de las páginas de error que ya existen y la pone arriba de lo que la persona estaba usando, sin
+  borrar lo escrito. **Comprobado** con 403 y 500 en la
+  ventana y con 403 en la lista, aunque el control tenga su propio `hx-select`; las tres páginas de error ya
+  tienen `.error-card`.
 - **Razón**: el servidor no cambia: el test de la 004 que exige la misma 403 con y sin HTMX sigue valiendo.
 - **Alternativas**: que los `handler403/404/500` devuelvan un parcial: rompe ese test y duplica textos.
 
@@ -229,6 +244,8 @@ Estos tests cambian porque cambia la regla, no por un error:
 | `authz/tests/test_selectors.py`, `test_admin.py`, `test_sync_permissions.py`, equivalencia de `scope_filter` | valores del rol base; la equivalencia sigue recorriendo los tres alcances |
 | `core/tests/test_layout_auth.py`, `test_views.py` | el menú ya no tiene solo "Home" |
 | `accounts/tests/test_concurrency.py` | una persona sin `employees.manage` ya no puede llamar a `save_employee` |
+| `employees/tests/test_services.py` | "la edición guarda todos los campos menos el vínculo" pasa a "menos el vínculo y el estado" |
+| `tests/test_auth_settings.py` | espera la subclase propia en el lugar de `LoginRequiredMiddleware`, en la misma posición |
 
 Un fixture que devuelve el rol base a los valores de la 004 mantiene al 100 % las ramas de `authorize()`
 que los roles iniciales ya no recorren.

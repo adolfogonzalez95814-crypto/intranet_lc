@@ -54,7 +54,8 @@ Sin cambios de tabla. Reglas nuevas en sus servicios ([R5](research.md)):
 | `documents.view` | `own` | se borra | no se toca |
 | `description` | la de la 004 | "Rol base de todas las cuentas: ve el directorio de empleados" | no se toca |
 
-Reversible con el mismo criterio. No toca otros roles ni registra auditoría (`docs/PERMISOS.md` §10).
+La reversa devuelve los valores de la 004 (`employees.view` de `all` a `own`; `documents.view` en `own` si
+falta), sin distinguir los ajustes de TI. No toca otros roles ni registra auditoría (`docs/PERMISOS.md` §10).
 
 ## Auditoría (`audit_log`)
 
