@@ -6,11 +6,13 @@ from html.parser import HTMLParser
 from django.urls import reverse
 
 from apps.accounts.models import User
+from apps.audit.models import AuditLog
 from apps.authz.models import Role
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 
 PASSWORD = "clave-Segura-123"
+HX = {"HX-Request": "true"}
 VOID_TAGS = {"br", "hr", "img", "input", "link", "meta"}
 
 
@@ -108,3 +110,58 @@ def page_of(response):
 
 def card_names(page):
     return [card.one("card-name").text for card in page.all("employee-card")]
+
+
+# --- ventanas de alta y edición ---
+
+
+def date_data(name, day, month, year):
+    return {f"{name}_day": str(day), f"{name}_month": str(month), f"{name}_year": str(year)}
+
+
+def window(response):
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "<html" not in content
+    return Tree(content).root
+
+
+def by_id(page, id_):
+    (node,) = [n for n in page.walk() if n.attrs.get("id") == id_]
+    return node
+
+
+def icons(node):
+    return [
+        " ".join(n.children).strip()
+        for n in node.walk()
+        if "material-symbols-outlined" in n.attrs.get("class", "")
+    ]
+
+
+def errors_by_field(page):
+    """{id del contenedor de error: mensajes}."""
+    result = {}
+    for node in page.walk():
+        if node.attrs.get("id", "").endswith("_error"):
+            result[node.attrs["id"].removeprefix("id_").removesuffix("_error")] = [
+                e.text for e in node.all("field-error")
+            ]
+    assert len(page.all("field-error")) == sum(map(len, result.values()))
+    return result
+
+
+def value_of(page, name):
+    return by_id(page, f"id_{name}").attrs.get("value")
+
+
+def chosen(page, id_):
+    return [o.attrs["value"] for o in by_id(page, id_).by_tag("option") if "selected" in o.attrs]
+
+
+def denials():
+    return AuditLog.objects.filter(result="DENY")
+
+
+def refreshers(page):
+    return [n for n in page.walk() if "employees-changed" in n.attrs.get("hx-trigger", "")]

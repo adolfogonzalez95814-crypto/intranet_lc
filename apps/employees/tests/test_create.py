@@ -13,19 +13,27 @@ from apps.authz.services import set_user_roles
 from apps.employees import forms
 from apps.employees.models import Employee
 from apps.employees.tests.helpers import (
-    Tree,
+    HX,
     account,
+    by_id,
     card_names,
+    chosen,
+    date_data,
+    denials,
     employee,
+    errors_by_field,
     get_directory,
+    icons,
     page_of,
+    refreshers,
+    value_of,
+    window,
 )
 from apps.org.models import Branch, Department
 
 pytestmark = pytest.mark.django_db
 
 TODAY = date(2026, 12, 24)
-HX = {"HX-Request": "true"}
 NAMES = [
     "employee-number",
     "position",
@@ -80,10 +88,6 @@ def valid(department, branch):
     }
 
 
-def date_data(name, day, month, year):
-    return {f"{name}_day": str(day), f"{name}_month": str(month), f"{name}_year": str(year)}
-
-
 def url():
     return reverse("employees:create")
 
@@ -94,46 +98,6 @@ def open_window(client, **headers):
 
 def send(client, data, **headers):
     return client.post(url(), data, headers={**HX, **headers})
-
-
-def window(response):
-    assert response.status_code == 200
-    content = response.content.decode()
-    assert "<html" not in content
-    return Tree(content).root
-
-
-def by_id(page, id_):
-    (node,) = [n for n in page.walk() if n.attrs.get("id") == id_]
-    return node
-
-
-def icons(node):
-    return [
-        " ".join(n.children).strip()
-        for n in node.walk()
-        if "material-symbols-outlined" in n.attrs.get("class", "")
-    ]
-
-
-def errors_by_field(page):
-    """{id del contenedor de error: mensajes}."""
-    result = {}
-    for node in page.walk():
-        if node.attrs.get("id", "").endswith("_error"):
-            result[node.attrs["id"].removeprefix("id_").removesuffix("_error")] = [
-                e.text for e in node.all("field-error")
-            ]
-    assert len(page.all("field-error")) == sum(map(len, result.values()))
-    return result
-
-
-def value_of(page, name):
-    return by_id(page, f"id_{name}").attrs.get("value")
-
-
-def chosen(page, id_):
-    return [o.attrs["value"] for o in by_id(page, id_).by_tag("option") if "selected" in o.attrs]
 
 
 def assert_rejected(response, employees=0):
@@ -482,10 +446,6 @@ def test_english_browser_gets_day_month_year_in_spanish(client, rh):
 # --- permisos ---
 
 
-def denials():
-    return AuditLog.objects.filter(result="DENY")
-
-
 @pytest.mark.parametrize("headers", [{}, HX])
 @pytest.mark.parametrize("role", ["Empleado", "Jefe"])
 def test_without_manage_is_forbidden_and_only_the_write_is_audited(client, valid, role, headers):
@@ -514,10 +474,6 @@ def test_role_lost_with_the_window_open(client, rh, valid):
 
 
 # --- la lista se vuelve a pedir ---
-
-
-def refreshers(page):
-    return [n for n in page.walk() if "employees-changed" in n.attrs.get("hx-trigger", "")]
 
 
 @pytest.mark.parametrize("headers", [{}, HX])

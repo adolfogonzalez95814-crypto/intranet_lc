@@ -51,7 +51,7 @@
   if (!element) return;
   var content = document.getElementById("modal-content");
   var modal = bootstrap.Modal.getOrCreateInstance(element);
-  var opener = null;
+  var openerId = null;
 
   function focusField() {
     var field = content.querySelector('[aria-invalid="true"], .error-card a') ||
@@ -64,15 +64,22 @@
   content.addEventListener("htmx:afterSettle", function (event) {
     if (event.detail.target !== content || !content.children.length) return;
     var source = event.detail.requestConfig.elt;
-    if (!content.contains(source) && source.isConnected) opener = source;
+    // Con errores, quien pidió es el formulario ya reemplazado: no es quien abrió la ventana.
+    if (source.isConnected && !content.contains(source)) {
+      // Una opción de menú deja de verse al pulsarla: el foco vuelve al botón que abrió el menú.
+      var menu = source.closest(".dropdown-menu");
+      openerId = menu ? menu.getAttribute("aria-labelledby") : source.id;
+    }
     if (element.classList.contains("show")) focusField();
     else modal.show();
   });
   element.addEventListener("shown.bs.modal", focusField);
   element.addEventListener("hidden.bs.modal", function () {
     content.replaceChildren();
-    if (opener && opener.isConnected) opener.focus();
-    opener = null;
+    // Por su `id`: al guardar, la lista se redibuja y el botón puede ser otro.
+    var opener = openerId && document.getElementById(openerId);
+    if (opener) opener.focus();
+    openerId = null;
   });
   document.body.addEventListener("modal-close", function () {
     modal.hide();

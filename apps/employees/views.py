@@ -1,11 +1,12 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
+from apps.authz.authorize import require
 from apps.authz.decorators import require_perm
 
 from . import selectors, services
@@ -58,15 +59,12 @@ def _saved(request, text):
     return response
 
 
-@require_perm("employees.manage")
-@never_cache
-@require_http_methods(["GET", "HEAD", "POST"])
-def create(request):
-    """Alta de un empleado desde la ventana del directorio (spec 005, US2)."""
+def _employee_window(request, texts, saved_text, employee=None):
+    """La ventana del alta y de la edición: la misma, con otros textos (FR-011)."""
     # La ventana no tiene página propia.
     if not request.headers.get("HX-Request"):
         return redirect("employees:directory")
-    form = EmployeeForm(request.POST if request.method == "POST" else None)
+    form = EmployeeForm(request.POST if request.method == "POST" else None, instance=employee)
     if request.method == "POST" and form.is_valid():
         try:
             services.save_employee(request.user, form.save(commit=False))
@@ -74,9 +72,16 @@ def create(request):
             # Otro registró ese número o correo después de validar: cada mensaje a su campo.
             form.add_error(None, error)
         else:
-            return _saved(request, "Empleado registrado.")
-    context = {
-        "form": form,
+            return _saved(request, saved_text)
+    return render(request, "employees/_formulario.html", {"form": form, **texts})
+
+
+@require_perm("employees.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def create(request):
+    """Alta de un empleado desde la ventana del directorio (spec 005, US2)."""
+    texts = {
         "action": reverse("employees:create"),
         "title": "Nuevo Empleado",
         "description": (
@@ -85,4 +90,21 @@ def create(request):
         "icon": "person_add",
         "submit_label": "Registrar Empleado",
     }
-    return render(request, "employees/_formulario.html", context)
+    return _employee_window(request, texts, "Empleado registrado.")
+
+
+@require_perm("employees.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def update(request, pk):
+    """Edición de un empleado desde el menú de su tarjeta (spec 005, US3)."""
+    employee = get_object_or_404(selectors.visible_employees(request.user), pk=pk)
+    require(request.user, "employees.manage", employee)
+    texts = {
+        "action": reverse("employees:update", args=[pk]),
+        "title": "Editar Empleado",
+        "description": "Actualice la información del colaborador en el sistema.",
+        "icon": "edit",
+        "submit_label": "Guardar Cambios",
+    }
+    return _employee_window(request, texts, "Cambios guardados.", employee)

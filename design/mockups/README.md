@@ -111,6 +111,7 @@ Referencia: `005-empleados/empleados.html`. Selectores comprobados con ego-brows
 | Rejilla | `V > div:nth-child(2)` | `[data-ui="employee-grid"]` |
 | Tarjeta | `T` | `[data-ui="employee-card"]` |
 | Menú ⋮ | `T button:has(> span:only-child)` | `[data-ui="card-menu"]` |
+| "Editar" (menú ⋮ abierto) | no existe | `[data-ui="card-edit"]` |
 | Silueta | `T .w-14.h-14` | `[data-ui="card-avatar"]` |
 | Nombre | `T h3` | `[data-ui="card-name"]` |
 | Puesto | `T h3 + span` | `[data-ui="card-position"]` |
