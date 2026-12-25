@@ -230,7 +230,7 @@ Los escenarios 5, 7 y 8 (roles y estado de un usuario) se prueban en T415: el ca
     automatizada (SC-008); `/`, unos 100 ms en el navegador.
   - Corregido: la auditoría y la sección de cuentas de la consola tenían textos en inglés
     (`audit.0002`, sin cambios en las tablas). Quedan en inglés "Single Sign-On" y "LDAP", de Django.
-- [ ] T430 Cierre: casillas marcadas en `specs/004-autorizacion/tasks.md`, estado de `specs/004-autorizacion/spec.md`, `mem_session_summary`, `engram sync` y `.engram/` en el último commit; preparar el texto del PR con las capturas y el aviso de respaldar MySQL antes de `migrate` (el `git push` y el respaldo los hace el usuario)
+- [X] T430 Cierre: casillas marcadas en `specs/004-autorizacion/tasks.md`, estado de `specs/004-autorizacion/spec.md`, `mem_session_summary`, `engram sync` y `.engram/` en el último commit; preparar el texto del PR con las capturas y el aviso de respaldar MySQL antes de `migrate` (el `git push` y el respaldo los hace el usuario)
 
 ---
 
