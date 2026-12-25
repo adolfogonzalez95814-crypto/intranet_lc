@@ -153,6 +153,8 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
         old_pk = Employee.objects.filter(user_id=user.pk).values_list("pk", flat=True).first()
         new_pk = employee.pk if employee is not None else None
         old = lock_employees([old_pk, new_pk]).get(old_pk)
+        if old is not None and old.user_id != user.pk:
+            old = None  # la lectura sin bloqueo era vieja: ese empleado ya no es de esta cuenta
         # `old` ya está bloqueado y leído de la BD; si la cuenta pasa a otro, decide `_move_link`.
         activated = state_changed and user.is_active
         if activated and old is not None and old == employee and not old.is_active:

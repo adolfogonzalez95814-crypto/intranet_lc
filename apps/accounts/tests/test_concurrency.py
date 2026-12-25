@@ -463,3 +463,34 @@ def test_assigning_a_manager_while_their_account_moves_does_not_deadlock(
     stored = Employee.objects.get(pk=person.pk)
     assert (stored.manager_id, stored.user_id) == (boss.pk, account.pk)
     assert Employee.objects.get(pk=boss.pk).user_id is None
+
+
+def test_the_current_employee_is_read_as_committed_even_under_repeatable_read(ti_pair):
+    """Otra persona ya le quitó el empleado a esta cuenta y se lo dio a otra: ahí se queda."""
+    actor, colleague = ti_pair
+    edited, other_account = (User.objects.create_user(name) for name in ("alopez", "lperez"))
+    for account in (edited, other_account):
+        set_user_roles(account, [])
+    moved, chosen = employee("0001", user=edited), employee("0002")
+
+    def move_first():
+        person = User.objects.get(pk=colleague.pk)
+        services.update_user(person, User.objects.get(pk=edited.pk), None, [])
+        record = Employee.objects.get(pk=moved.pk)
+        services.update_user(person, User.objects.get(pk=other_account.pk), record, [])
+
+    with connection.cursor() as cursor:
+        cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+    with worker(move_first) as other:
+        with transaction.atomic():
+            assert Employee.objects.filter(user=edited).exists()  # fija la foto
+            other.start()
+            other.join(TIMEOUT)
+            assert other.error is None, repr(other.error)
+            services.update_user(actor, User.objects.get(pk=edited.pk), chosen, [])
+
+    links = dict(Employee.objects.values_list("pk", "user_id"))
+    assert links == {moved.pk: other_account.pk, chosen.pk: edited.pk}
+    [event] = AuditLog.objects.filter(user=actor)
+    new = {"id": chosen.pk, "label": str(chosen)}
+    assert event.data == {"changes": {"employee": {"old": None, "new": new}}}
