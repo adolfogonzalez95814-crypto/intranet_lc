@@ -64,6 +64,7 @@ def test_missing_permission_is_logged_once_without_what_was_sent(client, org, ht
     )
 
 
+@pytest.mark.usefixtures("base_role_004")
 def test_scope_on_a_record_halfway_through_is_rolled_back_and_logged(client, org):
     ana = org.employees["ana"]
     path = f"/escritura-registro/{ana.pk}/"

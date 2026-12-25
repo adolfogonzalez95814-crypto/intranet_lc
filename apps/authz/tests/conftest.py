@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from apps.accounts.models import User
-from apps.authz.models import Role
+from apps.authz.models import Permission, Role, RolePermission
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 from apps.org.models import Department
@@ -38,6 +38,22 @@ def make_employee(key, department, user=None, manager=None):
         department=department,
         manager=manager,
     )
+
+
+@pytest.fixture
+def base_role_004(db):
+    """Devuelve el rol base a los valores de la 004: alcances propio en los dos permisos.
+
+    Con ellos se siguen probando los alcances propio y departamento, que el rol inicial ya no
+    recorre.
+    """
+    base = Role.objects.get(system_key=Role.BASE)
+    for code in ("employees.view", "documents.view"):
+        RolePermission.objects.update_or_create(
+            role=base,
+            permission=Permission.objects.get(code=code),
+            defaults={"scope": "own"},
+        )
 
 
 @pytest.fixture

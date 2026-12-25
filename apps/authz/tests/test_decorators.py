@@ -14,6 +14,7 @@ def test_access_denied_is_a_permission_denied():
     assert issubclass(AccessDenied, PermissionDenied)
 
 
+@pytest.mark.usefixtures("base_role_004")
 @pytest.mark.django_db
 def test_require_passes_or_raises_with_the_permission_and_the_record(org):
     record = org.employees["ana"]

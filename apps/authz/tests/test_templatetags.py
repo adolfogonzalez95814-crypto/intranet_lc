@@ -31,6 +31,7 @@ def test_without_record_without_else(org, who, expected):
     assert render(source, org.users[who]) == expected
 
 
+@pytest.mark.usefixtures("base_role_004")
 @pytest.mark.parametrize("record, expected", [("luis", "sí"), ("ana", "no")])
 def test_with_record(org, record, expected):
     source = '{% if_can "employees.view" record %}sí{% else %}no{% endif_can %}'
@@ -38,6 +39,7 @@ def test_with_record(org, record, expected):
     assert found == expected
 
 
+@pytest.mark.usefixtures("base_role_004")
 @pytest.mark.parametrize("record, expected", [("luis", "sí"), ("ana", "")])
 def test_with_record_without_else(org, record, expected):
     source = '{% if_can "employees.view" record %}sí{% endif_can %}'
@@ -67,6 +69,7 @@ def test_wrong_arguments_fail_when_the_template_is_loaded(tag):
         Template("{% load authz %}{% " + tag + " %}{% endif_can %}")
 
 
+@pytest.mark.usefixtures("base_role_004")
 def test_hidden_action_is_denied_when_sent_directly(client, org):
     client.force_login(org.users["luis"])
     pk = org.employees["ana"].pk

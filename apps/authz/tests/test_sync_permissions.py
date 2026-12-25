@@ -53,8 +53,9 @@ def test_retired_permission_disappears_from_every_role(monkeypatch):
     monkeypatch.delitem(PERMISSIONS, "users.view")
     assert sync() == "Permisos en el catálogo: 4. Retirados: documents.view, users.view.\n"
     assert set(Permission.objects.values_list("code", flat=True)) == set(PERMISSIONS)
-    assert scopes_of("Empleado") == {"employees.view": "own"}
+    assert scopes_of("Empleado") == {"employees.view": "all"}
     assert not {"documents.view", "users.view"} & set(scopes_of("TI"))
+    assert "documents.view" not in scopes_of("RH")
 
 
 def test_adjustments_made_by_it_in_other_roles_are_kept():

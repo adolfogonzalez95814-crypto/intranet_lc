@@ -33,8 +33,11 @@ def block_systems(org):
     )
 
 
+@pytest.mark.parametrize("base", ["initial", "004"])
 @pytest.mark.parametrize("blocked", [False, True], ids=["without_block", "with_block"])
-def test_equivalence_with_authorize(org, monkeypatch, blocked):
+def test_equivalence_with_authorize(request, org, monkeypatch, blocked, base):
+    if base == "004":  # con los alcances propio y departamento del rol base
+        request.getfixturevalue("base_role_004")
     if blocked:
         monkeypatch.setattr(rules, "BLOCK_RULES", [block_systems(org)])
     records = list(Employee.objects.all())
@@ -53,7 +56,16 @@ def test_equivalence_with_authorize(org, monkeypatch, blocked):
     assert blocked or len(records) in results
 
 
-def test_department_scope_lists_the_department_and_the_direct_reports(org):
+def test_the_base_role_lists_every_employee(org):
+    everyone = sorted(Employee.objects.values_list("first_name", flat=True))
+    assert listed(org.users["luis"]) == everyone
+
+
+def test_own_scope_lists_only_the_own_record(base_role_004, org):
+    assert listed(org.users["luis"]) == ["luis"]
+
+
+def test_department_scope_lists_the_department_and_the_direct_reports(base_role_004, org):
     assert listed(org.users["boss_a"]) == sorted(
         ["boss_a", "boss_b", "eva", "inactive_boss", "luis", "no_account_a", "rh"]
         + ["roleless_boss"]

@@ -56,8 +56,5 @@ def test_has_it_role_can_read_with_a_lock(django_assert_num_queries):
 
 
 def test_permissions_of_maps_each_code_to_its_scope():
-    assert selectors.permissions_of(Role.objects.get(name="Empleado")) == {
-        "documents.view": "own",
-        "employees.view": "own",
-    }
+    assert selectors.permissions_of(Role.objects.get(name="Empleado")) == {"employees.view": "all"}
     assert selectors.permissions_of(Role.objects.create(name="Auditor")) == {}

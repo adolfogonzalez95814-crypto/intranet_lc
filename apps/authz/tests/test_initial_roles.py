@@ -8,7 +8,7 @@ from apps.authz.permissions import PERMISSIONS
 pytestmark = pytest.mark.django_db
 
 MATRIX = {
-    "Empleado": {"employees.view": "own", "documents.view": "own"},
+    "Empleado": {"employees.view": "all"},
     "Jefe": {"employees.view": "department"},
     "RH": {
         "employees.view": "all",

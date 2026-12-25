@@ -117,7 +117,7 @@ from django.test.utils import CaptureQueriesContext  # noqa: E402
 
 from apps.audit.models import AuditLog  # noqa: E402
 from apps.authz.authorize import authorize  # noqa: E402
-from apps.authz.models import Role  # noqa: E402
+from apps.authz.models import Role, RolePermission  # noqa: E402
 from apps.authz.services import set_user_roles  # noqa: E402
 from apps.employees.models import Employee  # noqa: E402
 from apps.org.models import Department  # noqa: E402
@@ -501,6 +501,10 @@ def colleague(mruiz):
     other = make_employee("E-0011", "Pedro", "Soto", "pedro.soto@lopezcastro.com")
     Employee.objects.filter(pk__in=[own.pk, other.pk]).update(department=department)
     Employee.objects.filter(pk=own.pk).update(user=mruiz)
+    # El rol inicial ya ve a todos (005, FR-028): vuelve a "propio" para que Jefe aporte algo.
+    RolePermission.objects.filter(
+        role__system_key=Role.BASE, permission__code="employees.view"
+    ).update(scope="own")
     return Employee.objects.get(pk=other.pk)
 
 

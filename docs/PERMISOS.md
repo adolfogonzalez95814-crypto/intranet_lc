@@ -207,12 +207,12 @@ Matriz rol × permiso. Celda vacía = no lo tiene. La columna `TI` **la genera `
 
 | Permiso | Empleado | Jefe | RH | Soporte (área) | Comunicación | TI |
 |---|---|---|---|---|---|---|
-| employees.view | own | department | all | | | all |
+| employees.view | all | department | all | | | all |
 | employees.manage | | | all | | | all |
 | vacations.request | own | | | | | own |
 | vacations.view | own | department | all | | | all |
 | vacations.approve | | department | all | | | all |
-| documents.view | own | | all | | | all |
+| documents.view | | | all | | | all |
 | documents.manage | | | all | | | all |
 | tickets.create | own | | | | | own |
 | tickets.view | own | | | department | | all |
@@ -230,6 +230,7 @@ Notas:
 - Los roles iniciales se cargan una sola vez; después `sync_permissions` no toca los ajustes de TI en ellos, salvo quitarles los permisos que salieron del catálogo.
 - Los permisos se **suman**: un jefe de RH tiene `Empleado + Jefe + RH`.
 - `Empleado` es el rol base (sección 2) y no se puede quitar.
+- **Desde la 005**, `Empleado` ve a todos los empleados y no tiene `documents.view`: nadie ve su propio expediente, se pide a RH. Los dados de baja se excluyen en `visible_employees`, no con el alcance: solo los ve quien tiene `employees.manage`.
 - `TI` tiene todos los permisos, pero las reglas de bloqueo B1–B3 también le aplican.
 
 ---
@@ -405,13 +406,19 @@ Tabla de decisión (`apps/authz/tests/test_decision_table.py`). Cada fila es un 
 | 17 | Soporte de TI | tickets.view | ticket con department_id = Compras | DENY | paso 11 | Tickets |
 | 18 | RH (sin rol TI) | users.view | — (catálogo de cuentas) | DENY | paso 6 | 004 |
 | 19 | TI | users.view | — (catálogo de cuentas) | ALLOW | paso 7 | 004 |
-| 20 | Jefe del depto. A | employees.view | empleado del depto. A | ALLOW | paso 9 | 004 |
-| 21 | Jefe del depto. A | employees.view | empleado del depto. B que no le reporta | DENY | paso 11 | 004 |
-| 22 | Empleado | employees.view | su propio registro | ALLOW | paso 10 | 004 |
-| 23 | Empleado | employees.view | registro de otro que no le reporta | DENY | paso 11 | 004 |
+| 20 | Jefe del depto. A | employees.view | empleado del depto. A | ALLOW | paso 8 | 004 |
+| 21 | Jefe del depto. A | employees.view | empleado del depto. B que no le reporta | ALLOW | paso 8 (rol base) | 005 |
+| 22 | Empleado | employees.view | su propio registro | ALLOW | paso 8 | 004 |
+| 23 | Empleado | employees.view | registro de otro que no le reporta | ALLOW | paso 8 | 005 |
 | 24 | Empleado, jefe directo de esa persona | employees.view | subordinado de otro depto. | ALLOW | C4 | 004 |
 | 25 | RH | employees.view | empleado de cualquier depto. | ALLOW | paso 8 | 004 |
 | 26 | TI, con una regla de bloqueo de ejemplo | employees.view | registro bloqueado | DENY | paso 3 | 004 |
+| 27 | Alcance *departamento* | employees.view | empleado de otro depto. que no le reporta | DENY | paso 11 | 005 |
+| 28 | Alcance *propio* | employees.view | registro de otra persona que no le reporta | DENY | paso 11 | 005 |
+| 29 | Alcance *propio* | employees.view | su propio registro | ALLOW | paso 10 | 005 |
+| 30 | Empleado | documents.view | su propio registro | DENY | paso 6 | 005 |
+
+Las filas 11 y 27 a 29 se prueban con el rol base devuelto a los alcances de la 004 (fixture `base_role_004`), porque los roles iniciales ya no recorren esas ramas.
 
 Además:
 - **Test de equivalencia**: para un conjunto de datos de prueba, `scope_filter(user, perm)` devuelve exactamente los registros donde `authorize(user, perm, r)` es verdadero.

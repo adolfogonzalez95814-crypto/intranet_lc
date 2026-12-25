@@ -45,6 +45,7 @@ def test_page_with_permission_answers(client, org):
     assert client.get("/clase/").content == b"clase"
 
 
+@pytest.mark.usefixtures("base_role_004")
 def test_partial_gets_the_same_403_as_the_full_page(client, org):
     login(client, org, "luis")
     url = f"/registro/{org.employees['ana'].pk}/"
@@ -55,6 +56,7 @@ def test_partial_gets_the_same_403_as_the_full_page(client, org):
     assert partial.content == full.content
 
 
+@pytest.mark.usefixtures("base_role_004")
 @pytest.mark.parametrize("url", ["/escritura/{}/", "/escritura-registro/{}/"])
 @pytest.mark.parametrize("htmx", [False, True])
 def test_denied_write_changes_nothing(client, org, url, htmx):
@@ -91,6 +93,7 @@ def test_changed_role_permissions_count_on_the_next_click(client, org):
     assert client.get("/consulta/").status_code == 200
 
 
+@pytest.mark.usefixtures("base_role_004")
 @pytest.mark.parametrize("change", ["department", "employee"])
 def test_changed_employee_or_department_counts_on_the_next_click(client, org, change):
     login(client, org, "boss_a")
