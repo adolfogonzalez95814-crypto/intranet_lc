@@ -3,6 +3,7 @@ import datetime
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.employees import selectors
 from apps.employees.models import Employee
@@ -174,3 +175,53 @@ def test_meta_and_str():
     created(last_name="Pérez", first_name="Zoe")
     created(last_name="López", first_name="Ana")
     assert [e.last_name for e in Employee.objects.all()] == ["López", "Pérez"]
+
+
+# --- 005 FR-014: límites de fechas (research R6) ---
+
+TOO_YOUNG = "La persona debe tener al menos 18 años en su fecha de ingreso."
+TOO_FAR = "La fecha de ingreso puede ser como máximo dentro de un año."
+TOO_OLD = "La fecha de nacimiento no puede ser de hace más de 100 años."
+TODAY = datetime.date(2026, 12, 24)
+
+
+@pytest.fixture
+def today(monkeypatch):
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: TODAY)
+
+
+@pytest.mark.parametrize(
+    ("birth", "hire"),
+    [
+        ((1926, 12, 24), (2020, 1, 6)),  # 100 años justos
+        ((1990, 5, 17), (2027, 12, 24)),  # ingreso dentro de un año justo
+        ((2002, 1, 6), (2020, 1, 6)),  # cumple 18 ese mismo día
+        ((2004, 2, 29), (2022, 3, 1)),  # 29 de febrero: cumple el 1 de marzo
+        ((2006, 2, 28), (2024, 2, 29)),
+        ((1990, 5, 17), (2027, 1, 5)),  # ingreso futuro (US2 escenario 7)
+    ],
+)
+def test_dates_on_the_exact_limits_are_accepted(today, birth, hire):
+    make(birth_date=datetime.date(*birth), hire_date=datetime.date(*hire)).full_clean()
+
+
+@pytest.mark.parametrize(
+    ("birth", "hire", "errors"),
+    [
+        ((1926, 12, 23), (2020, 1, 6), {"birth_date": [TOO_OLD]}),
+        ((1990, 5, 17), (2027, 12, 25), {"hire_date": [TOO_FAR]}),
+        ((2002, 1, 7), (2020, 1, 6), {"hire_date": [TOO_YOUNG]}),  # tendrá 17
+        ((2004, 2, 29), (2022, 2, 28), {"hire_date": [TOO_YOUNG]}),
+        # Restar 18 años a un 29 de febrero daría el 1 de marzo y lo aceptaría con 17.
+        ((2006, 3, 1), (2024, 2, 29), {"hire_date": [TOO_YOUNG]}),
+        ((2027, 1, 1), (2020, 1, 6), {"hire_date": [TOO_YOUNG]}),  # nacimiento futuro
+    ],
+)
+def test_dates_one_day_past_the_limits_are_rejected(today, birth, hire, errors):
+    employee = make(birth_date=datetime.date(*birth), hire_date=datetime.date(*hire))
+    assert errors_of(employee) == errors
+
+
+@pytest.mark.parametrize("missing", ["birth_date", "hire_date"])
+def test_a_missing_date_is_only_reported_as_missing(today, missing):
+    assert list(errors_of(make(**{missing: None}))) == [missing]

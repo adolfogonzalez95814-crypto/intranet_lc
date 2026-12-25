@@ -1,7 +1,9 @@
 import datetime
+import re
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.employees.models import Employee
@@ -122,6 +124,57 @@ def test_changing_email_to_another_employees_is_rejected_and_nothing_changes(ti_
     assert "Ese correo ya pertenece a otro empleado." in response.content.decode()
     assert Employee.objects.get(pk=luis.pk).email == "luis@lopezcastro.com"
     assert not AuditLog.objects.filter(action="employees.update").exists()
+
+
+# --- 005 FR-014: los límites de fechas valen también aquí ---
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        (
+            "hire_date",
+            "2008-05-16",
+            "La persona debe tener al menos 18 años en su fecha de ingreso.",
+        ),
+        (
+            "hire_date",
+            "2027-12-25",
+            "La fecha de ingreso puede ser como máximo dentro de un año.",
+        ),
+        (
+            "birth_date",
+            "1926-12-23",
+            "La fecha de nacimiento no puede ser de hace más de 100 años.",
+        ),
+    ],
+)
+def test_dates_out_of_limits_are_rejected(ti_client, monkeypatch, field, value, message):
+    monkeypatch.setattr(timezone, "localdate", lambda *a, **k: datetime.date(2026, 12, 24))
+    ana = make_employee()
+
+    for url, data in ((ADD, form_data(employee_number="E-9")), (change_url(ana), form_data(ana))):
+        response = ti_client.post(url, {**data, field: value})
+        assert response.status_code == 200
+        assert response.context["adminform"].form.errors == {field: [message]}
+
+    assert list(Employee.objects.values_list("birth_date", "hire_date")) == [
+        (datetime.date(1990, 5, 17), datetime.date(2020, 1, 6))
+    ]
+    assert not AuditLog.objects.filter(action__startswith="employees.").exists()
+
+
+@pytest.mark.parametrize("field", ["birth_date", "hire_date"])
+def test_a_missing_date_is_an_error_of_its_field(ti_client, field):
+    response = ti_client.post(ADD, form_data(**{field: ""}))
+    assert response.status_code == 200
+    assert list(response.context["adminform"].form.errors) == [field]
+
+
+def test_console_keeps_its_date_field(ti_client):
+    html = ti_client.get(ADD).content.decode()
+    for field in ("birth_date", "hire_date"):
+        assert re.search(rf'<input type="text" name="{field}" class="vDateField"', html)
 
 
 # --- US3-5/6: jefe directo ---

@@ -4,7 +4,10 @@ from django.db import models
 from django.utils import timezone
 
 from apps.accounts.models import NormalizedEmailField
-from apps.core.dates import age_on
+from apps.core.dates import add_years, age_on
+
+MAX_AGE = 100
+MIN_AGE_AT_HIRE = 18
 
 
 class Employee(models.Model):
@@ -92,8 +95,26 @@ class Employee(models.Model):
             )
             if current != self.branch_id:
                 errors["branch"] = "La sucursal está inactiva; elija una sucursal activa."
+        errors.update(self._date_errors())
         if errors:
             raise ValidationError(errors)
+
+    def _date_errors(self):
+        """Límites de las fechas (005 FR-014). Una fecha que falta ya lleva su propio error."""
+        today = timezone.localdate()
+        errors = {}
+        if self.birth_date and self.birth_date < add_years(today, -MAX_AGE):
+            errors["birth_date"] = "La fecha de nacimiento no puede ser de hace más de 100 años."
+        if self.hire_date and self.hire_date > add_years(today, 1):
+            errors["hire_date"] = "La fecha de ingreso puede ser como máximo dentro de un año."
+        elif (
+            self.birth_date
+            and self.hire_date
+            # No se restan 18 años al ingreso: un 29 de febrero aceptaría a alguien de 17.
+            and age_on(self.birth_date, self.hire_date) < MIN_AGE_AT_HIRE
+        ):
+            errors["hire_date"] = "La persona debe tener al menos 18 años en su fecha de ingreso."
+        return errors
 
     @property
     def age(self):
