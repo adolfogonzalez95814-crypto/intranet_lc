@@ -1,0 +1,200 @@
+"""Tabla de decisión de docs/PERMISOS.md §12: una prueba por fila (la 13 va con la consola)."""
+
+import logging
+
+import pytest
+from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
+
+from apps.accounts.models import User
+from apps.authz import rules
+from apps.authz.authorize import authorize
+from apps.authz.models import Permission, Role, RolePermission, UserRole
+from apps.authz.permissions import PERMISSIONS
+from apps.authz.scope_filter import scope_filter
+from apps.employees.models import Employee
+
+pytestmark = pytest.mark.django_db
+
+VIEW = "employees.view"
+
+
+def can(org, who, perm=VIEW, record=None):
+    resource = org.employees[record] if record else None
+    return authorize(org.users[who], perm, resource)
+
+
+def test_row_01_inactive_account_with_it_role_is_denied(org):
+    assert not can(org, "ti_inactive", record="ti_inactive")
+    assert not can(org, "ti_inactive")
+
+
+def test_row_02_permission_outside_the_catalog_is_denied_and_logged(org, caplog):
+    with caplog.at_level(logging.ERROR):
+        assert not can(org, "luis", "tickets.delete")
+        assert not can(org, "ti", "tickets.delete")
+    assert [r.levelno for r in caplog.records] == [logging.ERROR, logging.ERROR]
+    assert "tickets.delete" in caplog.text
+
+
+def test_row_02_a_retired_code_still_in_the_database_is_denied(org):
+    """Entre un despliegue y `sync_permissions`, TI todavía tiene en la BD lo retirado."""
+    retired = Permission.objects.create(code="old.view", description="Retirado")
+    it_role = Role.objects.get(system_key=Role.IT)
+    RolePermission.objects.create(role=it_role, permission=retired, scope="all")
+    assert not can(org, "ti", "old.view")
+    assert not can(org, "ti", "old.view", "ana")
+    assert not Employee.objects.filter(
+        scope_filter(org.users["ti"], "old.view", "employee")
+    ).exists()
+
+
+def test_row_11_department_scope_without_department_is_denied(org):
+    assert not can(org, "boss_nodept", record="no_department")
+    assert not can(org, "boss_no_employee", record="no_department")
+
+
+def test_row_12_widest_scope_of_several_roles_wins(org):
+    assert can(org, "boss_a", record="no_account_a")
+
+
+def test_row_18_rh_cannot_view_accounts(org):
+    assert not can(org, "rh", "users.view")
+
+
+def test_row_19_it_can_view_accounts(org):
+    assert can(org, "ti", "users.view")
+
+
+def test_row_20_boss_views_an_employee_of_the_department(org):
+    assert can(org, "boss_a", record="luis")
+
+
+def test_row_21_boss_cannot_view_another_department(org):
+    assert not can(org, "boss_a", record="ana")
+
+
+def test_row_22_employee_views_their_own_record(org):
+    assert can(org, "luis", record="luis")
+
+
+def test_row_23_employee_cannot_view_someone_else(org):
+    assert not can(org, "luis", record="eva")
+
+
+def test_row_24_direct_manager_views_a_report_of_another_department(org):
+    assert can(org, "ana", record="luis")
+
+
+def test_row_25_rh_views_any_department(org):
+    assert can(org, "rh", record="ana")
+    assert can(org, "rh", record="no_department")
+
+
+def test_row_26_a_block_rule_beats_every_permission(org, monkeypatch):
+    blocked = org.employees["ana"].pk
+    example = rules.Rule(
+        VIEW, "employee", lambda user, record: record.pk == blocked, lambda user: Q(pk=blocked)
+    )
+    monkeypatch.setattr(rules, "BLOCK_RULES", [example])
+    assert not can(org, "ti", record="ana")
+    assert not can(org, "ana", record="ana")
+    assert can(org, "ti", record="luis")
+
+
+def test_row_26_a_block_rule_also_beats_a_grant_rule(org, monkeypatch):
+    blocked = org.employees["luis"].pk
+    assert can(org, "ana", record="luis")
+    example = rules.Rule(
+        VIEW, "employee", lambda user, record: record.pk == blocked, lambda user: Q(pk=blocked)
+    )
+    monkeypatch.setattr(rules, "BLOCK_RULES", [example])
+    assert not can(org, "ana", record="luis")
+
+
+def test_direct_manager_rule_only_grants_viewing_direct_reports(org):
+    assert not can(org, "ana", "employees.manage", "luis")
+    assert not can(org, "ana", "documents.view", "luis")
+    # boss_a es jefe de boss_b, que es de Sistemas; no de quien le reporte a boss_b.
+    assert can(org, "boss_a", record="boss_b")
+    assert not can(org, "boss_a", record="pepe")
+
+
+def test_department_scope_includes_the_own_record(org):
+    assert can(org, "boss_a", record="boss_a")
+    assert can(org, "boss_nodept", record="boss_nodept")
+
+
+def test_account_without_employee_only_meets_own_and_all(org):
+    assert not can(org, "boss_no_employee", record="no_account_a")
+    assert can(org, "technical", record="no_department")
+
+
+def test_account_without_roles_only_gets_what_the_grant_rules_give(org):
+    assert not can(org, "roleless_boss", record="roleless_boss")
+    assert not can(org, "roleless_boss")
+    assert can(org, "roleless_boss", record="pepe")
+    assert not any(can(org, "no_roles", perm) for perm in PERMISSIONS)
+
+
+def test_console_flags_without_a_role_do_not_count(org):
+    assert not any(can(org, "console_flags", perm) for perm in PERMISSIONS)
+
+
+def test_no_user_or_anonymous_is_denied(org):
+    assert not authorize(None, VIEW)
+    assert not authorize(AnonymousUser(), VIEW)
+
+
+@pytest.mark.parametrize("narrow_first", [True, False])
+def test_order_of_the_roles_does_not_matter(org, narrow_first):
+    permission = Permission.objects.get(code=VIEW)
+    names = ["Solo propio", "Todo"] if narrow_first else ["Todo", "Solo propio"]
+    user = org.users["no_roles"]
+    for name in names:
+        role = Role.objects.create(name=name)
+        scope = "own" if name == "Solo propio" else "all"
+        RolePermission.objects.create(role=role, permission=permission, scope=scope)
+        UserRole.objects.create(user=user, role=role)
+    assert can(org, "no_roles", record="ana")
+    assert user.perms == {VIEW: "all"}
+
+
+@pytest.mark.parametrize("who", ["boss_a", "technical", "no_roles"])
+def test_a_user_read_from_the_database_is_loaded_once(org, django_assert_num_queries, who):
+    user = User.objects.get(username=who)
+    record = org.employees["luis"]
+    with django_assert_num_queries(2):
+        authorize(user, VIEW, record)
+    with django_assert_num_queries(0):
+        authorize(user, VIEW, record)
+        authorize(user, "users.view")
+
+
+def test_the_loaded_attributes_describe_the_person(org):
+    user = org.users["boss_a"]
+    authorize(user, VIEW)
+    assert user.perms == {VIEW: "department", "documents.view": "own"}
+    assert user.employee_id == org.employees["boss_a"].pk
+    assert user.department_id == org.finance.pk
+    technical = org.users["technical"]
+    authorize(technical, VIEW)
+    assert (technical.employee_id, technical.department_id) == (None, None)
+
+
+def test_a_record_of_an_undeclared_type_fails_loudly(org):
+    with pytest.raises(TypeError, match="Department"):
+        authorize(org.users["luis"], VIEW, org.finance)
+
+
+def test_an_unknown_scope_in_the_database_grants_nothing(org):
+    """La BD no lo impide si alguien escribe sin pasar por `clean()`."""
+    permission = Permission.objects.get(code=VIEW)
+    role = Role.objects.create(name="Dañado")
+    RolePermission.objects.create(role=role, permission=permission, scope="otro")
+    UserRole.objects.create(user=org.users["roleless_boss"], role=role)
+    assert not can(org, "roleless_boss", record="roleless_boss")
+    # Junto a un rol correcto, vale el correcto.
+    UserRole.objects.create(user=org.users["luis"], role=role)
+    assert can(org, "luis", record="luis")
+    assert not can(org, "luis", record="eva")

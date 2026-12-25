@@ -1,0 +1,48 @@
+"""Permisos efectivos de la persona, calculados en cada petición (docs/PERMISOS.md §9.3)."""
+
+from apps.employees.models import Employee
+
+from .models import Role
+from .permissions import SCOPE_RANK
+
+
+def load_access(user):
+    """Deja en el usuario `perms`, `role_label`, `employee_id` y `department_id` (dos consultas)."""
+    perms, roles = {}, {}
+    # Se parte de los roles para que uno sin permisos también salga en la etiqueta.
+    rows = (
+        Role.objects.filter(user_roles__user=user)
+        .order_by("name")
+        .values_list(
+            "name",
+            "system_key",
+            "role_permissions__permission__code",
+            "role_permissions__scope",
+        )
+    )
+    for name, system_key, code, scope in rows:
+        roles[name] = system_key
+        # Un alcance desconocido, escrito sin pasar por `clean()`, no da nada.
+        if scope in SCOPE_RANK and (
+            code not in perms or SCOPE_RANK[scope] > SCOPE_RANK[perms[code]]
+        ):
+            perms[code] = scope
+    employee = Employee.objects.filter(user_id=user.pk).values_list("pk", "department_id").first()
+    user.employee_id, user.department_id = employee or (None, None)
+    user.perms = perms
+    user.role_label = _role_label(roles)
+
+
+def _role_label(roles):
+    """Lo que se lee bajo el nombre (FR-025); `authorize()` no lo mira.
+
+    El rol base solo se muestra si es el único. Se reconoce por su clave, no por su nombre.
+    """
+    others = [name for name, system_key in roles.items() if system_key != Role.BASE]
+    return " · ".join(others or roles) or "Sin rol"
+
+
+def ensure_access(user):
+    """Carga solo si nadie lo hizo ya: un servicio puede recibir un usuario recién leído."""
+    if not hasattr(user, "perms"):
+        load_access(user)

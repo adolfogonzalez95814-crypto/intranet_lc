@@ -2,7 +2,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
 
 
 class UserManager(BaseUserManager):
@@ -18,9 +18,22 @@ class UserManager(BaseUserManager):
         return user
 
     def create_superuser(self, username, password=None, **extra):
-        extra.setdefault("is_staff", True)
-        extra.setdefault("is_superuser", True)
-        return self.create_user(username, password, **extra)
+        """Cuenta con los roles Empleado y TI, o ninguna (004 FR-019).
+
+        Las marcas de consola las deriva `set_user_roles` del rol TI.
+        """
+        for flag in ("is_staff", "is_superuser"):
+            if extra.get(flag) is False:
+                raise ValueError(f"Una cuenta de TI siempre lleva {flag}=True.")
+
+        # Se importan aquí para no crear un ciclo al cargar las apps.
+        from apps.authz.models import Role
+        from apps.authz.services import set_user_roles
+
+        with transaction.atomic():
+            user = self.create_user(username, password, **extra)
+            set_user_roles(user, [Role.objects.get(system_key=Role.IT)])
+        return user
 
     def get_by_natural_key(self, username):
         return self.get(username=(username or "").strip().lower())
@@ -63,6 +76,10 @@ class User(AbstractUser):
 
     objects = UserManager()
 
+    # Deciden quién entra y a la consola; solo se escriben si se nombran en `update_fields`.
+    ACCESS_FIELDS = ("is_active", "is_staff", "is_superuser")
+    _stored_access = {}  # sus valores en la BD al leer o guardar esta instancia
+
     class Meta:
         db_table = "users"
         verbose_name = "usuario"
@@ -72,9 +89,60 @@ class User(AbstractUser):
         self.username = (self.username or "").strip().lower()
         AbstractBaseUser.clean(self)
 
-    def save(self, *args, **kwargs):
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        user = super().from_db(db, field_names, values)
+        user._remember_access(cls.ACCESS_FIELDS)
+        return user
+
+    def refresh_from_db(self, using=None, fields=None, **kwargs):
+        super().refresh_from_db(using=using, fields=fields, **kwargs)
+        self._remember_access(self.ACCESS_FIELDS if fields is None else fields)
+
+    def _remember_access(self, names):
+        stored = {
+            name: self.__dict__[name]
+            for name in names
+            if name in self.ACCESS_FIELDS and name in self.__dict__
+        }
+        self._stored_access = {**self._stored_access, **stored}
+
+    def save(self, **kwargs):
+        """Un guardado completo de una cuenta que ya existe no escribe `ACCESS_FIELDS`.
+
+        Las pantallas de contraseña de Django cargan la cuenta, tardan en calcular el hash y la
+        guardan entera: devolverían la consola a quien acaba de perder el rol TI, o reactivarían
+        una cuenta recién desactivada. Las marcas solo las escribe `set_user_roles` (research R2).
+        Los campos sin cargar siguen fuera, como en Django.
+
+        Si alguien cambió uno de esos campos y no lo nombra, falla: callarlo haría creer que una
+        cuenta quedó bloqueada.
+        """
         self.username = (self.username or "").strip().lower()
-        super().save(*args, **kwargs)
+        if (
+            kwargs.get("update_fields") is None
+            and not kwargs.get("force_insert")
+            and not self._state.adding
+            and self.pk is not None
+            and kwargs.get("using") in (None, self._state.db)
+        ):
+            changed = [
+                name
+                for name, value in self._stored_access.items()
+                if self.__dict__.get(name, value) != value
+            ]
+            if changed:
+                raise ValueError(f"Nombre en update_fields lo que cambia: {', '.join(changed)}.")
+            kwargs["update_fields"] = [
+                field.attname
+                for field in self._meta.concrete_fields
+                if not field.primary_key
+                and field.attname in self.__dict__
+                and field.attname not in self.ACCESS_FIELDS
+            ]
+        super().save(**kwargs)
+        written = kwargs.get("update_fields")
+        self._remember_access(self.ACCESS_FIELDS if written is None else written)
 
     @property
     def login_email(self):

@@ -1,8 +1,11 @@
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
 
 from apps.audit.services import log_event
+from apps.authz.models import Role
+from apps.authz.selectors import has_it_role, roles_of
+from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 
 from .models import User
@@ -28,41 +31,132 @@ def _move_link(user, old, new):
         new.user = user
 
 
+def _role_names(user):
+    return sorted(role.name for role in roles_of(user))
+
+
+def _chosen_role_ids(roles):
+    """Roles que se eligen a mano: el base no cuenta, se pone siempre."""
+    return {role.pk for role in roles if role.system_key != Role.BASE}
+
+
+def access_state(is_active, roles):
+    """Lo que el formulario de edición mostró del acceso: estado y roles elegidos."""
+    ids = ",".join(str(pk) for pk in sorted(_chosen_role_ids(roles)))
+    return f"{int(is_active)}:{ids}"
+
+
+def _lock_accounts_as_it_actor(actor, user):
+    """Bloquea las cuentas de quien actúa y la editada, y devuelve la editada como está en la BD.
+
+    En un alta `user` aún no existe: solo se bloquea a quien actúa y devuelve `None`.
+
+    Siempre en orden de id: dos personas de TI que se editan una a la otra piden las mismas filas
+    en el mismo orden, así que la segunda espera sin interbloqueo y ve lo que confirmó la primera
+    (research R9). `PermissionDenied` si quien actúa ya no está activo o perdió el rol TI.
+    """
+    pks = {pk for pk in (actor.pk, user.pk) if pk is not None}
+    rows = User.objects.select_for_update().filter(pk__in=pks).order_by("pk")
+    locked = {row.pk: row for row in rows}
+    if not (locked[actor.pk].is_active and has_it_role(actor, for_update=True)):
+        raise PermissionDenied("Solo una persona de TI activa puede cambiar cuentas.")
+    return locked.get(user.pk)
+
+
+def _forget_console_flags(user):
+    """Las marcas de consola se releen de la BD al usarlas.
+
+    Un rollback no deshace lo que `set_user_roles` puso en memoria.
+    """
+    for field in ("is_staff", "is_superuser"):
+        user.__dict__.pop(field, None)
+
+
 @sensitive_variables("password")
 def create_user(actor, user, employee=None):
-    """Da de alta `user` sin privilegios, con contraseña generada y vinculado a `employee`.
+    """Da de alta `user` con el rol base, contraseña generada y vinculado a `employee`.
 
     Devuelve la contraseña inicial para mostrarla una sola vez; no se guarda ni se audita.
-    El alta y su auditoría se guardan juntas o ninguna (FR-019, FR-031, FR-032).
+    La cuenta, su rol y su auditoría se guardan juntos o ninguno (FR-019, FR-031, FR-032;
+    004 FR-017, FR-030).
     """
     password = generate_password()
+    user.set_password(password)
     with transaction.atomic():
-        user.set_password(password)
-        user.is_staff = False
-        user.is_superuser = False
+        # Primero quien actúa, como en `save_employee`: la auditoría bloquea su fila y con el
+        # empleado ya tomado habría interbloqueo.
+        _lock_accounts_as_it_actor(actor, user)
         user.save()
+        set_user_roles(user, [])  # añade el base y quita cualquier marca de consola
         _move_link(user, None, employee)
-        values = {"username": user.username, "employee": _employee_value(employee)}
+        values = {
+            "username": user.username,
+            "employee": _employee_value(employee),
+            "roles": _role_names(user),
+        }
         log_event(actor, "users.create", "user", user.pk, "ALLOW", {"values": values})
     return password
 
 
-def update_user(actor, user, employee):
-    """Guarda `user` y cambia o quita su empleado; audita solo el nombre de usuario y el
-    empleado, en un solo evento y solo si alguno cambió (FR-017, FR-018, FR-031, FR-032)."""
+# Lo que cambia el formulario de edición. La contraseña queda fuera: un formulario viejo devolvería
+# el hash anterior a un restablecimiento. Las marcas solo salen de los roles.
+EDITED_FIELDS = ("username", "first_name", "last_name", "is_active", "last_login", "date_joined")
+
+
+def update_user(actor, user, employee, roles, *, seen_state=None):
+    """Guarda `user`, cambia o quita su empleado y deja en él los `roles` más el base.
+
+    Solo una persona de TI activa (004 FR-022), y nunca sobre sus propios roles ni su estado (B2,
+    FR-034). Audita nombre de usuario, empleado, roles y estado en un solo evento y solo si algo
+    cambió; el cambio y su registro se guardan juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
+
+    `seen_state` es el `access_state` que mostró el formulario: si ya no es el de la BD, no se
+    guarda nada. Se compara con las cuentas bloqueadas, sin hueco hasta el guardado.
+    """
     with transaction.atomic():
-        stored = User.objects.select_for_update().get(pk=user.pk)
+        stored = _lock_accounts_as_it_actor(actor, user)
+        if seen_state is not None and seen_state != access_state(stored.is_active, roles_of(user)):
+            raise ValidationError(
+                "Los roles o el estado de esta cuenta cambiaron mientras la editaba. No se guardó "
+                "nada: revise los datos actuales y vuelva a intentarlo."
+            )
+        roles_changed = _chosen_role_ids(roles) != _chosen_role_ids(roles_of(user))
+        state_changed = stored.is_active != user.is_active
+        if actor.pk == user.pk and (roles_changed or state_changed):
+            raise PermissionDenied("Nadie cambia sus propios roles ni el estado de su cuenta.")
+
         old = Employee.objects.select_for_update().filter(user_id=user.pk).first()
-        user.save()
+        old_roles = _role_names(user)
+        user.save(update_fields=EDITED_FIELDS)
         _move_link(user, old, employee)
+        if roles_changed:
+            set_user_roles(user, roles)
+            _forget_console_flags(user)
+
         changes = {}
         if stored.username != user.username:
             changes["username"] = {"old": stored.username, "new": user.username}
         if _employee_value(old) != _employee_value(employee):
             changes["employee"] = {"old": _employee_value(old), "new": _employee_value(employee)}
+        if roles_changed:
+            changes["roles"] = {"old": old_roles, "new": _role_names(user)}
+        if state_changed:
+            changes["is_active"] = {"old": stored.is_active, "new": user.is_active}
         if changes:
             log_event(actor, "users.update", "user", user.pk, "ALLOW", {"changes": changes})
     return user
+
+
+def _save_password(actor, user, data=None):
+    """Guarda el hash ya calculado y su evento, juntos o ninguno (004 FR-030).
+
+    Las cuentas se bloquean en el mismo orden que en `update_user`; el hash se calcula antes para
+    no alargar el bloqueo.
+    """
+    with transaction.atomic():
+        _lock_accounts_as_it_actor(actor, user)
+        user.save(update_fields=["password"])
+        log_event(actor, "users.reset_password", "user", user.pk, "ALLOW", data)
 
 
 @sensitive_variables("password")
@@ -73,8 +167,16 @@ def reset_password(actor, user):
     dejan de ser válidas. La clave no se guarda ni se audita: solo se devuelve para mostrarla.
     """
     password = generate_password()
-    with transaction.atomic():
-        user.set_password(password)
-        user.save(update_fields=["password"])
-        log_event(actor, "users.reset_password", "user", user.pk, "ALLOW")
+    user.set_password(password)
+    _save_password(actor, user)
     return password
+
+
+@sensitive_variables("password")
+def set_password(actor, user, password):
+    """Pone a `user` la contraseña que TI escribió, o ninguna con `password=None`."""
+    if password is None:
+        user.set_unusable_password()
+    else:
+        user.set_password(password)
+    _save_password(actor, user, {"mode": "disabled" if password is None else "manual"})

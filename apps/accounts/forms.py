@@ -1,11 +1,15 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AdminPasswordChangeForm, AuthenticationForm
 from django.contrib.auth.forms import UserChangeForm as DjangoUserChangeForm
+from django.views.decorators.debug import sensitive_variables
 
+from apps.authz.models import Role
+from apps.authz.selectors import assignable_roles, roles_of
 from apps.employees.models import Employee
 from apps.employees.selectors import linkable_employees
 
 from .models import User
+from .services import access_state, set_password
 
 GENERIC_LOGIN_ERROR = "Usuario o contraseña incorrectos"
 
@@ -85,6 +89,27 @@ class UserAddForm(EmployeeLinkForm):
 
 
 class UserChangeForm(EmployeeLinkForm, DjangoUserChangeForm):
+    """Edición con "Roles" en casillas; el acceso se da solo con roles (004 FR-005, FR-020).
+
+    Las marcas de consola no aparecen: las deriva el rol TI. Los roles no son un campo del
+    modelo: los guarda `services.update_user` con `cleaned_data["roles"]`.
+    """
+
+    roles = forms.ModelMultipleChoiceField(
+        queryset=Role.objects.none(),
+        required=False,
+        label="Roles",
+        widget=forms.CheckboxSelectMultiple,
+        help_text=(
+            "El rol Empleado lo tienen todas las cuentas y no se puede quitar; "
+            "por eso no está en la lista."
+        ),
+    )
+    # Lo que mostró la página: el servicio rechaza el envío si ya no es así.
+    access_state = forms.CharField(required=False, widget=forms.HiddenInput)
+    # La consola lo activa cuando quien edita es el dueño de la cuenta (B2, FR-034).
+    own_account = False
+
     class Meta(DjangoUserChangeForm.Meta):
         model = User
         fields = (
@@ -93,10 +118,36 @@ class UserChangeForm(EmployeeLinkForm, DjangoUserChangeForm):
             "first_name",
             "last_name",
             "is_active",
-            "is_staff",
-            "is_superuser",
-            "groups",
-            "user_permissions",
             "last_login",
             "date_joined",
         )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["roles"].queryset = assignable_roles()
+        if self.instance.pk:
+            # Una sola lectura: las casillas y el estado que las acompaña no pueden diferir.
+            current = list(roles_of(self.instance))
+            self.fields["roles"].initial = [
+                role.pk for role in current if role.system_key != Role.BASE
+            ]
+            self.fields["access_state"].initial = access_state(self.instance.is_active, current)
+        if self.own_account:
+            # Django ignora lo que se envíe en un campo deshabilitado.
+            for name in ("roles", "is_active"):
+                self.fields[name].disabled = True
+
+
+class PasswordSetForm(AdminPasswordChangeForm):
+    """Pantalla de contraseña de la consola, guardada por el servicio para que se audite."""
+
+    def __init__(self, user, *args, actor, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        self.actor = actor
+
+    @sensitive_variables("password")
+    def save(self, commit=True):
+        usable = self.cleaned_data["set_usable_password"]
+        password = self.cleaned_data["password1"] if usable else None
+        set_password(self.actor, self.user, password)
+        return self.user

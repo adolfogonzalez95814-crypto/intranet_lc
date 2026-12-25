@@ -1,29 +1,41 @@
+import copy
+from functools import partial
+
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseRedirect
 from django.views.decorators.debug import sensitive_variables
 
 from . import services
-from .forms import UserAddForm, UserChangeForm
+from .forms import PasswordSetForm, UserAddForm, UserChangeForm
 from .models import User
+
+# El acceso se da solo con roles (004 FR-005). Lo registra `django.contrib.auth.admin`.
+admin.site.unregister(Group)
 
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
     ordering = ("username",)
-    list_display = ("username", "full_name", "employee_label", "login_email", "is_ti", "is_active")
+    list_display = (
+        "username",
+        "full_name",
+        "employee_label",
+        "login_email",
+        "role_names",
+        "is_active",
+    )
     list_select_related = ("employee",)
+    list_filter = ("user_roles__role", "is_active")
     search_fields = ("username", "first_name", "last_name", "employee__email", "legacy_email")
     form = UserChangeForm
     readonly_fields = ("legacy_email",)
     fieldsets = (
         (None, {"fields": ("username", "password", "employee", "legacy_email")}),
         ("Datos personales", {"fields": ("first_name", "last_name")}),
-        (
-            "Permisos",
-            {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
-        ),
+        ("Permisos", {"fields": ("is_active", "roles", "access_state")}),
         ("Fechas importantes", {"fields": ("last_login", "date_joined")}),
     )
     actions = ["reset_password"]
@@ -47,12 +59,33 @@ class UserAdmin(DjangoUserAdmin):
     def login_email(self, user):
         return user.login_email or "—"
 
-    @admin.display(description="TI", boolean=True, ordering="is_staff")
-    def is_ti(self, user):
-        return user.is_staff
+    @admin.display(description="Roles")
+    def role_names(self, user):
+        # Recorre lo precargado, sin una consulta por fila; mismo orden que en la auditoría.
+        return ", ".join(sorted(link.role.name for link in user.user_roles.all())) or "—"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("user_roles__role")
+
+    def has_delete_permission(self, request, obj=None):
+        """Las cuentas no se borran, solo se desactivan (004 FR-034)."""
+        return False
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        # La clase se crea en cada petición: la marca no pasa a otras cuentas.
+        form.own_account = obj is not None and obj.pk == request.user.pk
+        return form
+
+    def user_change_password(self, request, id, form_url=""):
+        # Django crea el formulario sin la petición. La consola comparte esta instancia entre
+        # hilos, así que quien actúa va en una copia de esta petición.
+        per_request = copy.copy(self)
+        per_request.change_password_form = partial(PasswordSetForm, actor=request.user)
+        return super(UserAdmin, per_request).user_change_password(request, id, form_url)
 
     def changeform_view(self, request, *args, **kwargs):
-        """Si otro TI vinculó al empleado con el formulario abierto, avisa en vez de fallar.
+        """Si otro TI cambió la cuenta o tomó el empleado con el formulario abierto, avisa.
 
         El admin no captura el `ValidationError` del servicio; aquí el guardado ya se deshizo.
         """
@@ -67,7 +100,13 @@ class UserAdmin(DjangoUserAdmin):
     def save_model(self, request, obj, form, change):
         employee = form.cleaned_data.get("employee")
         if change:
-            services.update_user(request.user, obj, employee)
+            services.update_user(
+                request.user,
+                obj,
+                employee,
+                form.cleaned_data["roles"],
+                seen_state=form.cleaned_data["access_state"],
+            )
             return
         password = services.create_user(request.user, obj, employee)
         messages.warning(

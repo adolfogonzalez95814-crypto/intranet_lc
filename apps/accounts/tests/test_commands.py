@@ -3,6 +3,8 @@ from django.contrib.auth import SESSION_KEY, get_user_model
 from django.core.management import call_command
 from django.urls import reverse
 
+from apps.authz.models import Role, UserRole
+from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 from apps.org.models import Branch, Department
 
@@ -19,6 +21,47 @@ def test_createsuperuser_asks_only_username_and_password():
     user = get_user_model().objects.get()
     assert user.username == "ana.lopez"
     assert user.is_staff and user.is_superuser
+
+
+# --- T412: createsuperuser con roles (004 US3-6, FR-019) ---
+
+
+class _Terminal:
+    def isatty(self):
+        return True
+
+
+@pytest.mark.parametrize("interactive", [False, True], ids=["noinput", "interactivo"])
+def test_createsuperuser_gives_base_and_it_roles_and_enters_the_console(
+    client, monkeypatch, interactive
+):
+    password = "Clave-Segura-123"
+    monkeypatch.setenv("DJANGO_SUPERUSER_PASSWORD", password)
+    monkeypatch.setattr("getpass.getpass", lambda *args, **kwargs: password)
+    call_command(
+        "createsuperuser",
+        interactive=interactive,
+        username="ana",
+        stdin=_Terminal(),
+        verbosity=0,
+    )
+    user = get_user_model().objects.get()
+    assert set(user.user_roles.values_list("role__system_key", flat=True)) == {
+        Role.BASE,
+        Role.IT,
+    }
+    assert client.login(username="ana", password=password)
+    assert client.get("/admin/").status_code == 200
+
+
+def test_createsuperuser_creates_nothing_if_the_roles_cannot_be_assigned():
+    """La cuenta y sus roles se guardan juntos: sin rol TI no queda una cuenta a medias."""
+    Role.objects.filter(system_key=Role.IT).update(system_key=None)
+
+    with pytest.raises(Role.DoesNotExist):
+        call_command("createsuperuser", interactive=False, username="ana", verbosity=0)
+
+    assert not get_user_model().objects.exists()
 
 
 # --- T211: seed_dev (FR-024, FR-025) ---
@@ -53,9 +96,15 @@ def user_pw_ok(word, *users):
 
 # --- T313: organización y empleados (003 US8, FR-028, SC-007) ---
 
-PASSWORDS = {"ti": "Dev-Ti-1234", "empleado": "Dev-Empleado-1234"}
-EMAILS = {"ti": "ti@dev.local", "empleado": "empleado@dev.local"}
-NUMBERS = {"ti": "E-0001", "empleado": "E-0002"}
+PASSWORDS = {
+    "ti": "Dev-Ti-1234",
+    "empleado": "Dev-Empleado-1234",
+    "rh": "Dev-Rh-1234",
+    "jefe": "Dev-Jefe-1234",
+}
+EMAILS = {name: f"{name}@dev.local" for name in PASSWORDS}
+NUMBERS = {"ti": "E-0001", "empleado": "E-0002", "rh": "E-0003", "jefe": "E-0004"}
+LINKS = {number: name for name, number in NUMBERS.items()}
 
 
 def _counts():
@@ -80,7 +129,7 @@ def test_seed_dev_creates_organization_employees_and_links(settings):
         "Matriz": True,
         "Monterrey": True,
     }
-    assert _links() == {"E-0001": "ti", "E-0002": "empleado"}
+    assert _links() == LINKS
     boss = Employee.objects.get(employee_number="E-0001")
     employee = Employee.objects.get(employee_number="E-0002")
     assert (boss.email, boss.department.name, boss.branch.name, boss.manager) == (
@@ -95,7 +144,10 @@ def test_seed_dev_creates_organization_employees_and_links(settings):
         "Monterrey",
     )
     assert employee.manager == boss
-    for person in (boss, employee):
+    people = {person.user.username: person for person in Employee.objects.all()}
+    # `jefe` y `empleado` comparten departamento, para probar ese alcance en la 005 (FR-031).
+    assert people["jefe"].department == people["rh"].department == employee.department
+    for person in people.values():
         assert person.is_active
         person.full_clean()  # los datos sembrados se pueden volver a guardar en la consola
     for username, password in PASSWORDS.items():
@@ -104,7 +156,7 @@ def test_seed_dev_creates_organization_employees_and_links(settings):
             assert text in line
 
 
-@pytest.mark.parametrize("username", ["ti", "empleado"])
+@pytest.mark.parametrize("username", PASSWORDS)
 @pytest.mark.parametrize("by_email", [False, True], ids=["usuario", "correo"])
 def test_seeded_accounts_log_in_with_username_and_employee_email(
     client, settings, username, by_email
@@ -126,10 +178,10 @@ def test_seed_dev_twice_does_not_duplicate_or_change_anything(settings):
     _seed()
     before = (_counts(), list(Employee.objects.order_by("pk").values()))
     out = _seed()
-    assert _counts() == [2, 2, 2, 2]
+    assert _counts() == [4, 2, 2, 4]
     assert (_counts(), list(Employee.objects.order_by("pk").values())) == before
     assert not get_user_model().objects.filter(employee__isnull=True).exists()
-    assert out.count("ya existía") == 2
+    assert out.count("ya existía") == 4
     assert "creada" not in out
 
 
@@ -142,21 +194,25 @@ def test_seed_dev_refuses_without_debug_and_touches_nothing(settings):
 
 
 def test_seed_dev_links_migrated_accounts_without_duplicating(settings):
-    """Plan 003: una BD de la 002 ya trae `ti` y `empleado`; solo se vinculan."""
+    """Plan 003: una BD de la 002 ya trae `ti` y `empleado`; se vinculan y reciben sus roles."""
     settings.DEBUG = True
     User = get_user_model()
     migrated = [
         User.objects.create_user(name, "otra-Clave-123", legacy_email=EMAILS[name])
         for name in ("ti", "empleado")
     ]
-    before = list(User.objects.order_by("pk").values())
+    names = [user.username for user in migrated]
+
+    def rows():
+        # Las marcas de consola salen del rol TI, que esta cuenta recibe aquí.
+        rows = User.objects.filter(username__in=names).order_by("pk").values()
+        return [{k: v for k, v in r.items() if k not in ("is_staff", "is_superuser")} for r in rows]
+
+    before = rows()
     _seed()
-    assert list(User.objects.order_by("pk").values()) == before
-    assert [user.employee.employee_number for user in User.objects.order_by("pk")] == [
-        "E-0001",
-        "E-0002",
-    ]
-    assert [user.pk for user in migrated] == [row["id"] for row in before]
+    assert rows() == before
+    assert _links() == LINKS
+    assert _roles() == ROLES
 
 
 def _employee(number, email, user=None):
@@ -178,7 +234,7 @@ def test_seed_dev_does_not_reassign_an_employee_linked_to_someone_else(settings)
     other = get_user_model().objects.create_user("otra", "otra-Clave-123")
     _employee("E-0001", "otra@dev.local", user=other)
     out = _seed()
-    assert _links() == {"E-0001": "otra", "E-0002": "empleado"}
+    assert _links() == LINKS | {"E-0001": "otra"}
     assert get_user_model().objects.get(username="ti").login_email is None
     line = next(row for row in out.splitlines() if row.startswith("ti "))
     assert "sin vincular" in line
@@ -189,7 +245,7 @@ def test_seed_dev_does_not_move_a_user_linked_to_another_employee(settings):
     ti = get_user_model().objects.create_user("ti", "otra-Clave-123")
     _employee("E-0009", "otra@dev.local", user=ti)
     out = _seed()
-    assert _links() == {"E-0009": "ti", "E-0001": None, "E-0002": "empleado"}
+    assert _links() == LINKS | {"E-0009": "ti", "E-0001": None}
     line = next(row for row in out.splitlines() if row.startswith("ti "))
     assert "E-0009" in line and "otra@dev.local" in line
 
@@ -201,6 +257,56 @@ def test_seed_dev_reuses_organization_and_employee_captured_by_hand(settings):
     Branch.objects.create(name="matriz")
     _employee("100", "ti@dev.local")
     _seed()
-    assert _counts() == [2, 2, 2, 2]
-    assert _links() == {"100": "ti", "E-0002": "empleado"}
+    assert _counts() == [4, 2, 2, 4]
+    assert _links() == {"100": "ti", "E-0002": "empleado", "E-0003": "rh", "E-0004": "jefe"}
     assert Employee.objects.get(employee_number="E-0002").manager.employee_number == "100"
+
+
+# --- T426: roles de las cuentas de prueba (004 US8, FR-031, SC-010) ---
+
+ROLES = {
+    "ti": {"Empleado", "TI"},
+    "empleado": {"Empleado"},
+    "rh": {"Empleado", "RH"},
+    "jefe": {"Empleado", "Jefe"},
+}
+
+
+def _roles():
+    result = {}
+    for username, name in UserRole.objects.values_list("user__username", "role__name"):
+        result.setdefault(username, set()).add(name)
+    return result
+
+
+def test_seed_dev_gives_each_account_its_roles_and_prints_them(settings):
+    """US8-1."""
+    settings.DEBUG = True
+    out = _seed()
+    assert _roles() == ROLES
+    console = get_user_model().objects.filter(is_staff=True, is_superuser=True)
+    assert [user.username for user in console] == ["ti"]
+    for username, names in ROLES.items():
+        line = next(row for row in out.splitlines() if row.startswith(f"{username} "))
+        assert line.endswith(f"roles: {', '.join(sorted(names))}")
+
+
+def test_seed_dev_adds_missing_roles_and_removes_none(settings):
+    """US8-2: base con los datos de la 003, donde alguien ya cambió los roles."""
+    settings.DEBUG = True
+    User = get_user_model()
+    employee = User.objects.create_user("empleado", "otra-Clave-123")
+    set_user_roles(employee, [Role.objects.get(name="RH")])
+    User.objects.create_user("ti", "otra-Clave-123")  # sin ningún rol
+    _seed()
+    assert _roles() == ROLES | {"empleado": {"Empleado", "RH"}}
+    assert User.objects.get(username="ti").is_superuser
+
+
+def test_seed_dev_twice_keeps_the_same_assignments(settings):
+    """SC-010: la segunda ejecución no vuelve a escribir ninguna."""
+    settings.DEBUG = True
+    _seed()
+    before = list(UserRole.objects.order_by("pk").values())
+    _seed()
+    assert list(UserRole.objects.order_by("pk").values()) == before

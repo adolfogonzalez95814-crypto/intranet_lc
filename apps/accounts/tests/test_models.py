@@ -75,3 +75,95 @@ def test_model_shape():
     names = [f.name for f in User._meta.get_fields()]
     assert "email" not in names
     assert "legacy_email" in names
+
+
+@pytest.mark.parametrize("flag", ["is_staff", "is_superuser"])
+def test_create_superuser_refuses_to_run_without_a_console_flag(flag):
+    """El rol TI trae las dos marcas: pedir una cuenta sin alguna es un error, no se ignora."""
+    with pytest.raises(ValueError, match=flag):
+        User.objects.create_superuser("ana", "Clave-Segura-123", **{flag: False})
+    assert not User.objects.exists()
+
+
+# --- T418: un guardado completo no escribe estado ni marcas (004 FR-022, research R2) ---
+
+ACCESS = ("is_active", "is_staff", "is_superuser")
+
+
+def access_of(user):
+    return User.objects.values_list(*ACCESS).get(pk=user.pk)
+
+
+def test_full_save_of_an_existing_account_does_not_write_state_or_flags():
+    """El objeto se cargó antes de que otra persona retirara el acceso."""
+    pk = User.objects.create_superuser("x", "clave-Segura-123").pk
+    user = User.objects.get(pk=pk)
+    User.objects.filter(pk=pk).update(is_active=False, is_staff=False, is_superuser=False)
+    user.first_name = "Ana"
+    user.set_password("otra-Clave-456")
+
+    user.save()
+
+    assert access_of(user) == (False, False, False)
+    stored = User.objects.get(pk=user.pk)
+    assert stored.first_name == "Ana" and stored.check_password("otra-Clave-456")
+
+
+@pytest.mark.parametrize("name", ACCESS)
+@pytest.mark.parametrize("origin", ["creada", "leida", "refrescada"])
+def test_changing_state_or_flags_without_naming_them_is_an_error(name, origin):
+    """Bloquear una cuenta desde un script no puede perderse sin aviso."""
+    user = User.objects.create_user("x")
+    if origin == "leida":
+        user = User.objects.get(pk=user.pk)
+    elif origin == "refrescada":
+        user.refresh_from_db()
+    before = access_of(user)
+    setattr(user, name, not getattr(user, name))
+    user.refresh_from_db(fields=["first_name"])  # releer otro campo no olvida el cambio
+    user.first_name = "Ana"
+
+    with pytest.raises(ValueError, match=name):
+        user.save()
+
+    assert access_of(user) == before
+    assert User.objects.get(pk=user.pk).first_name == ""
+
+
+def test_full_save_works_after_naming_the_state():
+    user = User.objects.create_user("x")
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    user.first_name = "Ana"
+
+    user.save()
+
+    assert access_of(user) == (False, False, False)
+
+
+def test_state_and_flags_are_written_when_named():
+    user = User.objects.create_user("x")
+    user.is_active, user.is_staff, user.is_superuser = False, True, True
+
+    user.save(update_fields=ACCESS)
+
+    assert access_of(user) == (False, True, True)
+
+
+def test_insert_writes_state_and_flags():
+    user = User(username="x", is_active=False, is_staff=True, is_superuser=True)
+
+    user.save()
+
+    assert access_of(user) == (False, True, True)
+
+
+def test_full_save_leaves_deferred_fields_out(django_assert_num_queries):
+    pk = User.objects.create_user("x").pk
+    partial = User.objects.only("username").get(pk=pk)
+    User.objects.filter(pk=pk).update(first_name="Ana")
+
+    with django_assert_num_queries(1):
+        partial.save()
+
+    assert User.objects.get(pk=pk).first_name == "Ana"

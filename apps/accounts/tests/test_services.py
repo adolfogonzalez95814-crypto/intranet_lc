@@ -5,9 +5,13 @@ import datetime
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 
 from apps.accounts import services
 from apps.audit.models import AuditLog
+from apps.authz.models import Role
+from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 from apps.employees.selectors import linkable_employees
 
@@ -91,7 +95,37 @@ def test_create_user_links_the_employee_and_logs_one_event(actor, luis):
     assert not user.is_staff and not user.is_superuser
     [event] = events("users.create")
     assert (event.entity, event.entity_id, event.result) == ("user", str(user.pk), "ALLOW")
-    assert event.data == {"values": {"username": "lperez", "employee": label(luis)}}
+    values = {"username": "lperez", "employee": label(luis), "roles": ["Empleado"]}
+    assert event.data == {"values": values}
+
+
+def role_keys(user):
+    return list(user.user_roles.values_list("role__system_key", flat=True))
+
+
+def test_create_user_gives_only_the_base_role_even_if_flags_come_set(actor):
+    """US3-1 / FR-017: el rol no se elige y el alta nunca abre la consola."""
+    user = User(username="lperez", is_staff=True, is_superuser=True)
+
+    services.create_user(actor, user, None)
+
+    assert role_keys(user) == [Role.BASE]
+    assert not user.is_staff and not user.is_superuser
+    user.refresh_from_db()
+    assert not user.is_staff and not user.is_superuser
+
+
+def test_if_the_base_role_cannot_be_assigned_nothing_is_saved(actor, luis):
+    """US3-7 / FR-017: la cuenta y su rol se guardan juntos o no se guarda ninguno."""
+    Role.objects.filter(system_key=Role.BASE).update(system_key=None)
+
+    with pytest.raises(Role.DoesNotExist):
+        services.create_user(actor, User(username="lperez"), luis)
+
+    luis.refresh_from_db()
+    assert not User.objects.filter(username="lperez").exists()
+    assert luis.user is None
+    assert not AuditLog.objects.exists()
 
 
 def test_create_user_without_employee_logs_employee_as_null(actor):
@@ -100,7 +134,9 @@ def test_create_user_without_employee_logs_employee_as_null(actor):
     services.create_user(actor, user, None)
 
     [event] = events("users.create")
-    assert event.data == {"values": {"username": "soporte", "employee": None}}
+    assert event.data == {
+        "values": {"username": "soporte", "employee": None, "roles": ["Empleado"]}
+    }
 
 
 def test_initial_password_is_not_in_the_audit(actor, luis):
@@ -136,7 +172,7 @@ def alopez(ana):
 
 
 def test_update_user_removes_the_employee(actor, ana, alopez):
-    services.update_user(actor, alopez, None)
+    services.update_user(actor, alopez, None, [])
 
     ana.refresh_from_db()
     assert ana.user is None
@@ -146,7 +182,7 @@ def test_update_user_removes_the_employee(actor, ana, alopez):
 
 
 def test_update_user_moves_the_link_to_another_employee(actor, ana, luis, alopez):
-    services.update_user(actor, alopez, luis)
+    services.update_user(actor, alopez, luis, [])
 
     ana.refresh_from_db()
     luis.refresh_from_db()
@@ -159,7 +195,7 @@ def test_update_user_moves_the_link_to_another_employee(actor, ana, luis, alopez
 def test_update_user_renames_and_logs_old_and_new_username(actor, ana, alopez):
     alopez.username = "ana.lopez"
 
-    services.update_user(actor, alopez, ana)
+    services.update_user(actor, alopez, ana, [])
 
     alopez.refresh_from_db()
     assert alopez.username == "ana.lopez"
@@ -172,7 +208,7 @@ def test_update_user_with_username_and_employee_changed_logs_a_single_event(
 ):
     alopez.username = "luis.perez"
 
-    services.update_user(actor, alopez, luis)
+    services.update_user(actor, alopez, luis, [])
 
     [event] = events("users.update")
     assert event.data == {
@@ -184,7 +220,7 @@ def test_update_user_with_username_and_employee_changed_logs_a_single_event(
 
 
 def test_update_user_without_changes_logs_nothing(actor, ana, alopez):
-    services.update_user(actor, alopez, ana)
+    services.update_user(actor, alopez, ana, [])
 
     assert events("users.update") == []
 
@@ -193,7 +229,7 @@ def test_update_user_links_a_migrated_account(actor, ana):
     """US6-4: la cuenta migrada sin empleado se vincula y gana el correo de acceso."""
     migrated = User.objects.create_user("ana", "clave-Segura-123", legacy_email="ana@vieja.com")
 
-    services.update_user(actor, migrated, ana)
+    services.update_user(actor, migrated, ana, [])
 
     migrated.refresh_from_db()
     assert migrated.login_email == "ana.lopez@lopezcastro.com"
@@ -209,7 +245,7 @@ def test_if_logging_fails_neither_user_nor_link_change(actor, ana, luis, alopez,
     alopez.username = "otro"
 
     with pytest.raises(RuntimeError):
-        services.update_user(actor, alopez, luis)
+        services.update_user(actor, alopez, luis, [])
 
     ana.refresh_from_db()
     luis.refresh_from_db()
@@ -218,26 +254,266 @@ def test_if_logging_fails_neither_user_nor_link_change(actor, ana, luis, alopez,
     assert luis.user is None
 
 
-def test_deleting_a_linked_user_frees_its_employee(ana, alopez):
-    alopez.delete()
-
-    ana.refresh_from_db()
-    assert ana.user is None
-    assert ana in linkable_employees(None)
-
-
 def test_linking_an_employee_that_already_has_a_user_is_rejected(actor, ana, luis, alopez):
     """FR-016: un empleado tiene a lo sumo un usuario, aunque el formulario quede viejo."""
-    from django.core.exceptions import ValidationError
-
     other = User.objects.create_user("lperez")
 
     with pytest.raises(ValidationError):
-        services.update_user(actor, other, ana)
+        services.update_user(actor, other, ana, [])
     with pytest.raises(ValidationError):
         services.create_user(actor, User(username="nuevo"), ana)
 
     ana.refresh_from_db()
     assert ana.user_id == alopez.pk
     assert not User.objects.filter(username="nuevo").exists()
+    assert not AuditLog.objects.exists()
+
+
+# --- update_user: roles y estado (004 US4; FR-017, FR-021, FR-022, FR-030, FR-034) ---
+
+
+def role(name):
+    return Role.objects.get(name=name)
+
+
+def account_state(user):
+    """Lo que la BD guarda de la cuenta: nada de esto cambia si el servicio rechaza o falla."""
+    stored = User.objects.get(pk=user.pk)
+    return (
+        stored.username,
+        stored.first_name,
+        stored.is_active,
+        stored.is_staff,
+        stored.is_superuser,
+        sorted(stored.user_roles.values_list("role__name", flat=True)),
+        Employee.objects.filter(user_id=user.pk).values_list("pk", flat=True).first(),
+    )
+
+
+@pytest.fixture
+def mruiz():
+    user = User.objects.create_user("mruiz", "clave-Segura-123")
+    set_user_roles(user, [])
+    return user
+
+
+def test_update_user_assigns_roles_and_logs_sorted_names(actor, mruiz):
+    services.update_user(actor, mruiz, None, [role("RH"), role("Jefe")])
+
+    assert account_state(mruiz)[5] == ["Empleado", "Jefe", "RH"]
+    [event] = events("users.update")
+    assert (event.user, event.entity_id, event.result) == (actor, str(mruiz.pk), "ALLOW")
+    assert event.data == {
+        "changes": {"roles": {"old": ["Empleado"], "new": ["Empleado", "Jefe", "RH"]}}
+    }
+
+
+def test_update_user_gives_and_takes_the_console_with_the_it_role(actor, mruiz):
+    services.update_user(actor, mruiz, None, [role("TI")])
+    assert account_state(mruiz)[3:5] == (True, True)
+
+    services.update_user(actor, mruiz, None, [])
+    assert account_state(mruiz)[3:6] == (False, False, ["Empleado"])
+
+
+@pytest.mark.parametrize("roles", [[], ["Empleado"]], ids=["sin-ids", "con-empleado"])
+def test_update_user_never_removes_the_base_role(actor, mruiz, roles):
+    services.update_user(actor, mruiz, None, [role(name) for name in roles])
+
+    assert account_state(mruiz)[5] == ["Empleado"]
+    assert events("users.update") == []
+
+
+def test_update_user_ignores_console_flags_set_on_the_object(actor, mruiz):
+    """FR-022: las marcas de consola salen solo del rol TI."""
+    mruiz.is_staff = mruiz.is_superuser = True
+
+    services.update_user(actor, mruiz, None, [])
+
+    assert account_state(mruiz)[3:5] == (False, False)
+
+
+def test_update_user_logs_the_previous_state_from_the_database(actor, mruiz):
+    mruiz.is_active = False  # así llega desde el formulario: el objeto ya viene modificado
+
+    services.update_user(actor, mruiz, None, [])
+
+    [event] = events("users.update")
+    assert event.data == {"changes": {"is_active": {"old": True, "new": False}}}
+
+
+def test_update_user_with_every_field_changed_logs_a_single_event(actor, mruiz, luis):
+    mruiz.username = "maria.ruiz"
+    mruiz.is_active = False
+
+    services.update_user(actor, mruiz, luis, [role("Jefe")])
+
+    [event] = events("users.update")
+    assert event.data == {
+        "changes": {
+            "username": {"old": "mruiz", "new": "maria.ruiz"},
+            "employee": {"old": None, "new": label(luis)},
+            "roles": {"old": ["Empleado"], "new": ["Empleado", "Jefe"]},
+            "is_active": {"old": True, "new": False},
+        }
+    }
+
+
+def test_deactivated_account_keeps_its_roles(actor, mruiz):
+    set_user_roles(mruiz, [role("Jefe")])
+    mruiz.is_active = False
+
+    services.update_user(actor, mruiz, None, [role("Jefe")])
+
+    assert account_state(mruiz)[5] == ["Empleado", "Jefe"]
+
+
+@pytest.mark.parametrize(
+    ("roles", "active"),
+    [([], True), (["TI", "RH"], True), (["TI"], False)],
+    ids=["quitarse-ti", "agregarse-rh", "desactivarse"],
+)
+def test_update_user_rejects_changing_own_roles_or_state(actor, luis, roles, active):
+    """US4-3, US4-4 y US4-9: la regla no depende del formulario (B2, FR-034)."""
+    before = account_state(actor)
+    actor.first_name = "Otro"
+    actor.is_active = active
+
+    with pytest.raises(PermissionDenied):
+        services.update_user(actor, actor, luis, [role(name) for name in roles])
+
+    assert account_state(actor) == before
+    assert not AuditLog.objects.exists()
+
+
+def test_update_user_saves_other_fields_of_the_own_account(actor, luis):
+    actor.first_name = "Teresa"
+
+    services.update_user(actor, actor, luis, [role("TI")])
+
+    assert account_state(actor)[1] == "Teresa"
+    assert account_state(actor)[3:6] == (True, True, ["Empleado", "TI"])
+    [event] = events("users.update")
+    assert event.data == {"changes": {"employee": {"old": None, "new": label(luis)}}}
+
+
+@pytest.mark.parametrize("lost", ["role", "active"])
+def test_update_user_rejects_an_actor_without_it_role_or_inactive(actor, mruiz, luis, lost):
+    """El objeto de la petición puede estar viejo: se comprueba lo que dice la BD."""
+    if lost == "role":
+        set_user_roles(User.objects.get(pk=actor.pk), [role("RH")])
+    else:
+        User.objects.filter(pk=actor.pk).update(is_active=False)
+    before = account_state(mruiz)
+    mruiz.username = "otro"
+
+    with pytest.raises(PermissionDenied):
+        services.update_user(actor, mruiz, luis, [role("Jefe")])
+
+    assert account_state(mruiz) == before
+    assert not AuditLog.objects.exists()
+
+
+def test_if_logging_fails_roles_flags_and_state_do_not_change(actor, mruiz, luis, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    monkeypatch.setattr(services, "log_event", boom)
+    before = account_state(mruiz)
+    mruiz.username = "otro"
+    mruiz.is_active = False
+
+    with pytest.raises(RuntimeError):
+        services.update_user(actor, mruiz, luis, [role("TI")])
+
+    assert account_state(mruiz) == before
+
+
+# --- update_user: las marcas de consola en memoria (004 T416) ---
+
+
+def stored_flags(user):
+    stored = User.objects.get(pk=user.pk)
+    return stored.is_staff, stored.is_superuser
+
+
+@pytest.mark.parametrize("grant", [True, False], ids=["dar-ti", "quitar-ti"])
+@pytest.mark.parametrize("failure", ["auditoria", "transaccion-exterior"])
+def test_a_rollback_leaves_no_console_flags_to_be_saved_later(
+    actor, mruiz, monkeypatch, grant, failure
+):
+    """El rollback no deshace lo puesto en el objeto: un `save()` posterior no debe guardarlo."""
+    set_user_roles(mruiz, [] if grant else [role("TI")])
+    roles = [role("TI")] if grant else []
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("fallo")
+
+    if failure == "auditoria":
+        monkeypatch.setattr(services, "log_event", boom)
+
+    with pytest.raises(RuntimeError), transaction.atomic():
+        services.update_user(actor, mruiz, None, roles)
+        boom()
+
+    assert (mruiz.is_staff, mruiz.is_superuser) == (not grant, not grant)
+    mruiz.save()
+    assert stored_flags(mruiz) == (not grant, not grant)
+
+
+# --- update_user: formulario viejo y contraseña (004 T418) ---
+
+
+def test_update_user_saves_when_the_seen_state_matches(actor, mruiz):
+    seen = services.access_state(True, [])
+
+    services.update_user(actor, mruiz, None, [role("RH")], seen_state=seen)
+
+    assert account_state(mruiz)[5] == ["Empleado", "RH"]
+
+
+@pytest.mark.parametrize("seen", ["", "basura", "0:"])
+def test_update_user_rejects_a_state_that_is_not_the_stored_one(actor, mruiz, seen):
+    before = account_state(mruiz)
+    mruiz.username = "otro"
+
+    with pytest.raises(ValidationError, match="cambiaron mientras la editaba"):
+        services.update_user(actor, mruiz, None, [role("RH")], seen_state=seen)
+
+    assert account_state(mruiz) == before
+    assert not AuditLog.objects.exists()
+
+
+def test_update_user_does_not_write_back_an_old_password(actor, mruiz):
+    stale = User.objects.get(pk=mruiz.pk)
+    new = services.reset_password(actor, mruiz)
+    stale.first_name = "María"
+
+    services.update_user(actor, stale, None, [])
+
+    stored = User.objects.get(pk=mruiz.pk)
+    assert stored.first_name == "María" and stored.check_password(new)
+
+
+def test_editing_saves_every_model_field_the_console_lets_change():
+    """La edición guarda una lista fija: un campo que falte en ella se perdería sin aviso."""
+    from apps.accounts.forms import UserChangeForm
+
+    model_fields = {field.name for field in User._meta.concrete_fields}
+    editable = model_fields & set(UserChangeForm.base_fields)
+    assert set(services.EDITED_FIELDS) == editable - {"password"}  # la clave tiene su pantalla
+
+
+@pytest.mark.parametrize("lost", ["rol", "estado"])
+def test_create_user_rejects_an_actor_without_it_role_or_inactive(actor, lost):
+    """Le retiraron el acceso con el formulario de alta ya enviado."""
+    if lost == "rol":
+        set_user_roles(actor, [])
+    else:
+        User.objects.filter(pk=actor.pk).update(is_active=False)
+
+    with pytest.raises(PermissionDenied):
+        services.create_user(actor, User(username="lperez"))
+
+    assert not User.objects.filter(username="lperez").exists()
     assert not AuditLog.objects.exists()

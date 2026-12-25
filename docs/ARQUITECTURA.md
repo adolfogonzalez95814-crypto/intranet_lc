@@ -136,12 +136,12 @@ apps/<modulo>/
 
 | | Consola de TI (`/admin` de Django) | Intranet |
 |---|---|---|
-| Quién | Solo personal de TI (`is_staff = True`) | Todos los empleados |
+| Quién | Solo personal de TI (rol `TI`) | Todos los empleados |
 | Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, sucursales, temas, correcciones | Operación diaria: empleados (RH), expedientes y documentos, vacaciones, tickets… |
-| Protección | `is_staff` / `is_superuser` | `authorize()` según `docs/PERMISOS.md` |
+| Protección | El rol `TI` da y quita el acceso completo; `is_staff` / `is_superuser` no se marcan a mano (spec 004) | `authorize()` según `docs/PERMISOS.md` |
 
 - `authorize()` nunca mira `is_superuser`/`is_staff`.
-- Lo que se edita en `/admin` se salta los `services` (solo queda `django_admin_log`): la operación diaria va en la intranet; `/admin` es para configuración y correcciones.
+- Lo que se edita en `/admin` no pasa por `authorize()`. Cuentas, roles, departamentos, sucursales y empleados se guardan con sus `services` y su auditoría (`docs/PERMISOS.md` §10); el resto solo queda en `django_admin_log`. La operación diaria va en la intranet; `/admin` es para configuración y correcciones.
 - **Catálogo de cuentas en la intranet** (spec 006): vista de solo lectura con el permiso `users.view` (solo TI). "Nuevo usuario" y "Configurar" son enlaces a las páginas de `/admin`; `admin.site.site_url` apunta de regreso al catálogo.
 - Opcional: restringir `/admin` a la subred de TI.
 
@@ -157,16 +157,17 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
  → Middleware: Security → Session (MySQL) → CSRF → Authentication (rechaza inactivos)
    → LoginRequired → authz.PermissionsMiddleware (request.user.perms)
  → urls → views.assign_ticket
- → @require_perm("tickets.assign")               # verificación general → 403 + auditoría si falla
+ → @require_perm("tickets.assign")               # verificación general → 403 si falla
  → form valida
  → services.assign_ticket(actor, ...)
-     authorize(actor, "tickets.assign", ticket)  # verificación específica
+     require(actor, "tickets.assign", ticket)    # verificación específica → 403 si falla
      transaction.atomic: UPDATE + log_event
+ → si se denegó: PermissionsMiddleware registra el DENY, con la operación ya deshecha
  → respuesta: parcial _row.html (si HX-Request) o redirect (si no)
 ```
 
 - **Listados:** `selectors.list_x(user)` → `filter(scope_filter(user, perm))` → MySQL devuelve solo lo permitido.
-- **Descarga de documentos:** `authorize` → `log_event("documents.download")` → `FileResponse` desde `private_media/`. Ninguna URL pública a archivos.
+- **Descarga de documentos:** `require` → `log_event("documents.download")` → `FileResponse` desde `private_media/`. Ninguna URL pública a archivos.
 - **IA:** el selector obtiene solo los documentos que el usuario puede ver y esos se pasan a `apps/ai/services.py`. La IA nunca consulta la BD por su cuenta.
 
 ---
@@ -182,11 +183,12 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 
 **Consola de TI** (`apps/accounts/admin.py`):
 - Alta sin contraseña (spec 002): se genera una contraseña inicial (`secrets.token_urlsafe(9)`) y se muestra una sola vez. Desde la spec 004 además se asigna el rol `Empleado` automáticamente.
-- Acción "Restablecer contraseña" (spec 002): genera una contraseña nueva, la muestra una sola vez y registra `log_event("users.reset_password")` (`apps/audit` nace en la 002).
+- Acción "Restablecer contraseña" (spec 002): genera una contraseña nueva, la muestra una sola vez y registra `log_event("users.reset_password")` (`apps/audit` nace en la 002). TI también puede escribirla en la pantalla de contraseña de la cuenta, que deja el mismo registro (spec 004).
 - El alta y la edición pasan por `services.create_user` / `services.update_user` (spec 003), que guardan el vínculo en `Employee.user` y auditan `users.create` / `users.update`.
-- El inline de roles (spec 004) no permite editar los propios roles (regla B2).
+- Los roles se asignan con casillas en la edición del usuario (spec 004); los propios no se pueden cambiar (regla B2). Si los roles o el estado cambiaron mientras la edición estaba abierta, no se guarda y se avisa. El rol `TI` es el único control del acceso a `/admin`: asignarlo lo da y quitarlo lo retira.
+- Las cuentas no se borran, solo se desactivan, y nadie puede desactivar la suya (spec 004).
 
-**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña.
+**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña y, desde la 004, crea la cuenta con los roles `Empleado` y `TI`.
 
 **Flujo de alta:** RH registra al empleado (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con un nombre de usuario y elige a ese empleado → el empleado entra con la contraseña inicial usando su nombre de usuario o su correo (puede cambiar la contraseña si quiere). Baja: RH da de baja al empleado; propuesta (pendiente P14): la cuenta vinculada se desactiva en la misma operación.
 
@@ -265,7 +267,7 @@ Los secretos de producción viven solo en el `.env` del NAS. El agente nunca toc
 
 ## 11. Código de referencia
 
-Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cerrar la spec que implementa un fragmento, ese fragmento se reemplaza aquí por la ruta del archivo real** (el código pasa a ser la fuente; así no hay dos versiones ni tokens leídos de más). Los permisos (`loader`, middleware, `authorize`) están en `docs/PERMISOS.md` §9.
+Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cerrar la spec que implementa un fragmento, ese fragmento se reemplaza aquí por la ruta del archivo real** (el código pasa a ser la fuente; así no hay dos versiones ni tokens leídos de más). Los permisos están en `docs/PERMISOS.md` §9.
 
 ### 11.1 Cuenta (`apps/accounts`, specs 001 a 003)
 
@@ -275,7 +277,7 @@ Implementado; la fuente es el código:
 - [`backends.py`](../apps/accounts/backends.py) y [`selectors.py`](../apps/accounts/selectors.py): quién entra lo decide un único backend, `UsernameOrEmailBackend` (nombre de usuario o correo del empleado vinculado), también en `/admin/login/`.
 - [`forms.py`](../apps/accounts/forms.py), [`urls.py`](../apps/accounts/urls.py) y [`templates/accounts/login.html`](../templates/accounts/login.html): acceso con la etiqueta "Usuario o correo" y el error genérico "Usuario o contraseña incorrectos", cambio voluntario de contraseña y salida por POST. Los mensajes se muestran también en el acceso, para que TI vea su propia clave al restablecerla.
 - [`services.py`](../apps/accounts/services.py), [`passwords.py`](../apps/accounts/passwords.py) y [`admin.py`](../apps/accounts/admin.py): alta sin contraseña (clave inicial generada y mostrada una vez), vínculo con el empleado y acción "Restablecer contraseña" con permiso `change`; auditan `users.create`, `users.update` y `users.reset_password`.
-- [`config/settings/base.py`](../config/settings/base.py): `AUTH_USER_MODEL`, `AUTHENTICATION_BACKENDS`, `LoginRequiredMiddleware`, rutas de acceso y sesión de 9 horas que termina al cerrar el navegador. La spec 004 agrega `apps.authz.middleware.PermissionsMiddleware` después de `LoginRequiredMiddleware`.
+- [`config/settings/base.py`](../config/settings/base.py): `AUTH_USER_MODEL`, `AUTHENTICATION_BACKENDS`, `LoginRequiredMiddleware`, rutas de acceso y sesión de 9 horas que termina al cerrar el navegador. `apps.authz.middleware.PermissionsMiddleware` va justo después de `LoginRequiredMiddleware` (spec 004).
 
 ### 11.2 Organización y empleados (`apps/org`, `apps/employees`, spec 003)
 
@@ -285,20 +287,13 @@ Implementado; la fuente es el código:
 - [`apps/employees/models.py`](../apps/employees/models.py): `Employee`, con `user` opcional y único (`related_name="employee"`), departamento, sucursal y jefe directo. La fecha de nacimiento es un dato personal (P5, P11).
 - Escrituras auditadas en [`apps/org/services.py`](../apps/org/services.py) y [`apps/employees/services.py`](../apps/employees/services.py), con `audit_values` y `audit_changes` de [`apps/audit/services.py`](../apps/audit/services.py); lecturas en [`apps/org/selectors.py`](../apps/org/selectors.py) y [`apps/employees/selectors.py`](../apps/employees/selectors.py).
 
-### 11.3 Rol TI con todo el catálogo (`apps/authz`, spec 004)
+### 11.3 Permisos y roles (`apps/authz`, spec 004)
 
-```python
-# management/commands/sync_permissions.py
-@transaction.atomic
-def handle(self, *args, **opts):
-    ti, _ = Role.objects.get_or_create(name="TI", defaults={"is_system": True})
-    for code, scopes in PERMISSIONS.items():  # scopes ordenados de menor a mayor
-        perm, _ = Permission.objects.update_or_create(code=code)
-        RolePermission.objects.update_or_create(
-            role=ti, permission=perm, defaults={"scope": scopes[-1]}
-        )
-    Permission.objects.exclude(code__in=PERMISSIONS).delete()  # catálogo cerrado
-```
+Implementado; los archivos y su uso están en `docs/PERMISOS.md` §9. Lo que afecta a otras apps:
+
+- [`sync_permissions`](../apps/authz/management/commands/sync_permissions.py): se ejecuta en cada despliegue, después de `migrate`. Iguala los permisos de la BD al catálogo y da al rol `TI` todos, con su alcance más amplio. Si falla porque alguien crea un rol en ese momento (interbloqueo), se vuelve a ejecutar.
+- [`apps/accounts/models.py`](../apps/accounts/models.py): `User.save()` no escribe `is_active`, `is_staff` ni `is_superuser` de una cuenta que ya existe, salvo que se nombren en `update_fields`; un guardado completo de una cuenta con alguno de ellos cambiado da error. Así ningún guardado con datos viejos devuelve un acceso retirado.
+- [`apps/accounts/services.py`](../apps/accounts/services.py): el alta, la edición y las contraseñas bloquean primero las cuentas, en orden de id, y después el resto; comprueban con las filas bloqueadas que quien actúa sigue siendo de TI.
 
 ### 11.4 Temas (`apps/core`, base en 001; modelo `Theme` en 008)
 

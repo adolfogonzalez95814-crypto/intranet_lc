@@ -159,3 +159,24 @@ def test_audit_changes_handles_fk_to_none():
     assert audit_changes({"manager": {"id": 2, "label": "Luis"}}, {"manager": None}) == {
         "manager": {"old": {"id": 2, "label": "Luis"}, "new": None}
     }
+
+
+def test_console_shows_the_audit_in_spanish(client):
+    """004, criterio visual 8: TI revisa aquí quién cambió qué."""
+    ti = get_user_model().objects.create_superuser("ti", "clave-Segura-123")
+    log_event(ti, "roles.create", "role", "1")
+    client.force_login(ti)
+
+    index = client.get("/admin/").content.decode()
+    listed = client.get("/admin/audit/auditlog/").content.decode()
+    entry = AuditLog.objects.get()
+    detail = client.get(f"/admin/audit/auditlog/{entry.pk}/change/").content.decode()
+
+    assert "Cuentas" in index and "Auditoría" in index and "Registros de auditoría" in index
+    for label in ("Usuario", "Acción", "Entidad", "Clave", "Resultado"):
+        assert label in listed
+        assert label in detail
+    assert "Fecha" in listed
+    assert "Datos" in detail
+    for english in ("Audit log", "audit log", "Created at", "Entity", "Accounts"):
+        assert english not in index + listed + detail

@@ -4,12 +4,19 @@ from django.conf import settings
 
 AUTH_MIDDLEWARE = "django.contrib.auth.middleware.AuthenticationMiddleware"
 LOGIN_REQUIRED = "django.contrib.auth.middleware.LoginRequiredMiddleware"
+PERMISSIONS = "apps.authz.middleware.PermissionsMiddleware"
 
 
 def test_login_required_middleware_runs_right_after_authentication():
     middleware = list(settings.MIDDLEWARE)
     assert LOGIN_REQUIRED in middleware
     assert middleware.index(LOGIN_REQUIRED) == middleware.index(AUTH_MIDDLEWARE) + 1
+
+
+def test_permissions_middleware_runs_right_after_login_required():
+    middleware = list(settings.MIDDLEWARE)
+    assert PERMISSIONS in middleware
+    assert middleware.index(PERMISSIONS) == middleware.index(LOGIN_REQUIRED) + 1
 
 
 def test_login_and_redirect_urls():

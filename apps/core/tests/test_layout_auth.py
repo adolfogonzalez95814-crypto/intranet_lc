@@ -7,6 +7,8 @@ import pytest
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.urls import reverse
 
+from apps.authz.models import Role, RolePermission
+from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 
 pytestmark = pytest.mark.django_db
@@ -56,11 +58,85 @@ def test_sidebar_shows_the_username_not_the_employee_email(client):
     assert user_name(html) == "alopez"
 
 
-def test_role_and_modules_stay_placeholders(client):
-    html = home_html(client)
+def user_role(html):
+    return re.search(r'data-ui="user-role"[^>]*>([^<]*)<', html).group(1).strip()
 
-    assert "Rol del usuario" in html
-    assert "Empleados/Usuarios" in html
+
+def nav_items(html):
+    nav = re.search(r'<nav[^>]*data-ui="nav".*?</nav>', html, re.S).group(0)
+    return re.findall(r'<\w+[^>]*data-ui="nav-item".*?</\w+>\s*</a>', nav, re.S)
+
+
+def login_with_roles(client, *names, username="ana.lopez"):
+    user = get_user_model().objects.create_user(username, "clave-Segura-123")
+    if names:
+        set_user_roles(user, Role.objects.filter(name__in=names))
+    client.force_login(user)
+    return user
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        (("TI",), "TI"),
+        (("Empleado",), "Empleado"),
+        (("Jefe", "RH"), "Jefe · RH"),
+        ((), "Sin rol"),
+    ],
+)
+def test_sidebar_shows_the_real_role_and_only_home(client, names, expected):
+    login_with_roles(client, *names)
+
+    html = client.get(reverse("core:home")).content.decode()
+
+    assert user_role(html) == expected
+    assert "Rol del usuario" not in html
+    assert "Empleados/Usuarios" not in html
+    (home,) = nav_items(html)
+    assert "Home" in home
+    assert 'aria-current="page"' in home
+
+
+def test_home_is_not_marked_on_another_page(client):
+    login_with_roles(client, "TI")
+
+    html = client.get(reverse("accounts:password_change")).content.decode()
+
+    (home,) = nav_items(html)
+    assert "aria-current" not in home
+    assert user_role(html) == "TI"
+    assert "Rol del usuario" not in html
+    assert "Empleados/Usuarios" not in html
+
+
+@pytest.mark.urls("tests.urls_authz")
+def test_module_entry_and_role_follow_the_roles_on_the_next_click(client):
+    user = login_with_roles(client, "RH")
+
+    html = client.get("/modulo/").content.decode()
+    assert 'data-ui="test-module"' in html
+    assert user_role(html) == "RH"
+    (home,) = nav_items(html)
+    assert "aria-current" not in home
+
+    set_user_roles(user, [])
+    html = client.get("/modulo/").content.decode()
+    assert 'data-ui="test-module"' not in html
+    assert user_role(html) == "Empleado"
+
+
+@pytest.mark.urls("tests.urls_authz")
+def test_module_entry_follows_the_permission_of_the_role(client):
+    login_with_roles(client, "Empleado")
+    assert 'data-ui="test-module"' not in client.get("/modulo/").content.decode()
+
+    row = RolePermission.objects.get(role__name="RH", permission__code="module.rh.access")
+    base = Role.objects.get(system_key=Role.BASE)
+    given = RolePermission.objects.create(role=base, permission=row.permission, scope="all")
+    assert 'data-ui="test-module"' in client.get("/modulo/").content.decode()
+
+    given.delete()
+    assert 'data-ui="test-module"' not in client.get("/modulo/").content.decode()
 
 
 def test_logout_is_a_post_form_with_csrf_token(client):

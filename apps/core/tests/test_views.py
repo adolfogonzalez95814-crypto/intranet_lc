@@ -62,9 +62,10 @@ def test_html_attributes(page):
 def test_welcome_card_and_placeholders(page):
     text = page.full_text
     assert "Bienvenido a la Intranet LC" in text
-    assert "Rol del usuario" in text
+    assert "Sin rol" in text  # la cuenta del fixture se crea sin roles
+    assert "Rol del usuario" not in text
     assert "Home" in text
-    assert "Empleados/Usuarios" in text
+    assert "Empleados/Usuarios" not in text
     assert "Cerrar sesión" in text
 
 
@@ -75,13 +76,10 @@ def test_data_ui_attributes_present(page):
 
 def test_nav_items(page):
     items = page.by_ui("nav-item")
-    assert len(items) == 2
-    home, employees = items
-    assert home[0] == "a"
-    assert home[1]["aria-current"] == "page"
-    assert home[1]["href"] == "/"
-    assert "href" not in employees[1]
-    assert "aria-current" not in employees[1]
+    ((tag, home),) = items
+    assert tag == "a"
+    assert home["aria-current"] == "page"
+    assert home["href"] == "/"
 
 
 def test_logo_is_accessible_toggle_button(page):
