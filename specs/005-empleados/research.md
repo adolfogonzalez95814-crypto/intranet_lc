@@ -104,7 +104,8 @@ marcado **Comprobado** se ejecutó contra Django 5.2.20, o en el navegador (Chro
   - Los límites de FR-014 van en `Employee.clean()`, así valen en la intranet y en la consola sin migración
     de tablas. Los cálculos (`age_on`, `add_years`) van en `apps/core/dates.py`, con el 1 de marzo para
     quien nació un 29 de febrero. "Hoy" es `timezone.localdate()`.
-  - El error de los 18 años va bajo la fecha de ingreso.
+  - El error de los 18 años va bajo la fecha de ingreso. Se comprueba con `age_on(nacimiento, ingreso)`:
+    restar 18 años a un ingreso del 29 de febrero aceptaría a alguien que cumple al día siguiente.
   - `apps/core/widgets.py` agrega `DateListsWidget`, subclase de `SelectDateWidget`, para todas las fechas
     de la intranet: orden día, mes y año fijo en el código, etiquetas "Día", "Mes" y "Año", un nombre accesible en cada lista y el año guardado
     agregado a la lista si no está.
@@ -141,7 +142,7 @@ marcado **Comprobado** se ejecutó contra Django 5.2.20, o en el navegador (Chro
 - **Decisión**:
   - `visible_employees(user)` en `selectors.py` es la única puerta de lectura: aplica
     `scope_filter(user, "employees.view", "employee")` y, sin `employees.manage`, solo los activos.
-    `directory(user, filters)` parte de ahí y agrega búsqueda, filtros y `select_related`.
+    `directory(user, q, branch, department)` parte de ahí y agrega búsqueda, filtros y `select_related`.
   - Orden explícito `first_name, last_name, pk`. `pk` evita que dos homónimos se repitan o falten entre
     páginas. `Meta.ordering` (apellidos primero) no cambia: es el de la consola.
   - `DirectoryFilterForm(request.GET)` valida los filtros y **descarta** los inválidos. El campo de estado
