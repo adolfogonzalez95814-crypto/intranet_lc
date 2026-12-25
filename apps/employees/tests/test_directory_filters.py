@@ -540,6 +540,13 @@ def test_queries_do_not_grow_with_the_cards(client, headers):
             branch=branches[index % 3],
             department=departments[index % 3],
         )
+        employee(
+            f"1{index:03}",
+            first_name=f"Persona{index:02}",
+            branch=branches[index % 3],
+            department=departments[index % 3],
+            is_active=False,
+        )
     user = account("gestor", "RH")
     client.force_login(user)
     filtered = f"&q=Persona&sucursal={branches[0].pk}&departamento={departments[0].pk}"
@@ -549,16 +556,17 @@ def test_queries_do_not_grow_with_the_cards(client, headers):
         ("?mostrar=6", 6),
         ("?mostrar=48", 48),
         (f"?mostrar=48{filtered}", 16),
-        (f"?mostrar=48&estado=bajas{filtered}", 0),
+        ("?mostrar=48&estado=bajas", 48),
+        (f"?mostrar=48&estado=bajas{filtered}", 16),
     ):
         with CaptureQueriesContext(connection) as captured:
             response = client.get(reverse("employees:directory") + query, headers=headers)
         assert len(page_of(response).all("card-record")) == cards
         counts[query] = len(captured)
 
-    six, all_cards, with_filters, deactivated = counts.values()
-    assert six == all_cards
-    assert max(six, with_filters, deactivated) <= 10, counts
+    six, all_cards, with_filters, deactivated, deactivated_with_filters = counts.values()
+    assert six == all_cards == deactivated
+    assert max(six, with_filters, deactivated_with_filters) <= 10, counts
 
 
 def test_page_links_have_the_same_id_on_every_page(client, reader):

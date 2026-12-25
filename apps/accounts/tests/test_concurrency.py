@@ -27,6 +27,7 @@ from apps.core.tests.concurrency import (
 )
 from apps.employees.models import Employee
 from apps.employees.services import deactivate_employee, save_employee
+from apps.employees.tests.helpers import employee
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -426,3 +427,39 @@ def test_an_employee_leaving_while_being_linked_gets_only_one_of_both(ti_pair, o
         assert stored.is_active and stored.user_id is not None
     assert_no_active_account_of_who_left()
     assert AuditLog.objects.count() == 1
+
+
+# --- T528: cambiar el jefe de alguien mientras una cuenta pasa del jefe a esa persona ---
+
+
+@pytest.mark.parametrize("order", ["jefe-primero", "cuenta-primero"])
+@pytest.mark.parametrize("boss_first", [True, False], ids=["jefe-id-menor", "jefe-id-mayor"])
+def test_assigning_a_manager_while_their_account_moves_does_not_deadlock(
+    ti_pair, order, boss_first
+):
+    """Guardar el jefe también bloquea su fila: las dos operaciones piden ambas por id."""
+    editor, linker = ti_pair
+    account = User.objects.create_user("soporte")
+    set_user_roles(account, [])
+    pair = [employee("0001"), employee("0002")]
+    boss, person = pair if boss_first else reversed(pair)
+    Employee.objects.filter(pk=boss.pk).update(user=account)
+
+    def assign():
+        record = Employee.objects.get(pk=person.pk)
+        record.manager = Employee.objects.get(pk=boss.pk)
+        save_employee(User.objects.get(pk=editor.pk), record)
+
+    def move():
+        actor, target = User.objects.get(pk=linker.pk), User.objects.get(pk=account.pk)
+        services.update_user(actor, target, Employee.objects.get(pk=person.pk), [])
+
+    first, late = (assign, move) if order == "jefe-primero" else (move, assign)
+    with worker(late) as second:
+        with transaction.atomic(), paused_before(second):
+            first()
+
+    assert second.error is None, repr(second.error)
+    stored = Employee.objects.get(pk=person.pk)
+    assert (stored.manager_id, stored.user_id) == (boss.pk, account.pk)
+    assert Employee.objects.get(pk=boss.pk).user_id is None

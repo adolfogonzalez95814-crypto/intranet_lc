@@ -8,6 +8,7 @@ from apps.authz.authorize import AccessDenied, require
 from apps.authz.selectors import has_it_role
 
 from .models import Employee
+from .selectors import lock_employees
 
 # El vínculo con el usuario no se audita aquí: lo audita `users.create/update` (FR-030).
 AUDITED_FIELDS = (
@@ -37,7 +38,8 @@ def save_employee(actor, employee):
     decide lo que ve una persona y solo se cambia desde la cuenta) ni `is_active`.
 
     Exige `employees.manage` (005 FR-027) y, si no, lanza `AccessDenied`. Un número o correo
-    registrado un instante antes sale como `ValidationError` de su campo (FR-013).
+    registrado un instante antes, o un jefe que ahora formaría un ciclo, salen como
+    `ValidationError` de su campo (FR-013).
     """
     try:
         with transaction.atomic():
@@ -57,9 +59,13 @@ def save_employee(actor, employee):
                     {"values": audit_values(employee, AUDITED_FIELDS)},
                 )
                 return employee
-            stored = Employee.objects.select_for_update().get(pk=employee.pk)
+            # MySQL bloquea también al jefe al guardarlo: se piden los dos juntos, en orden.
+            stored = lock_employees([employee.pk, employee.manager_id])[employee.pk]
             # Sobre lo guardado: la instancia editada ya puede traer otro departamento.
             require(account, "employees.manage", stored)
+            # El formulario ya lo miró, pero otra persona pudo cambiar a ese jefe después.
+            if employee.manager_id != stored.manager_id and (error := employee.manager_error()):
+                raise ValidationError({"manager": error})
             before = audit_values(stored, EDITED_FIELDS)
             employee.save(update_fields=EDITED_FIELDS)
             changes = audit_changes(before, audit_values(employee, EDITED_FIELDS))

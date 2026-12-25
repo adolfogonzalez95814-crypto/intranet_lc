@@ -409,3 +409,42 @@ def test_account_without_console_access_cannot_open_employees(client):
         assert client.get(url).status_code == 302
     client.post(ADD, form_data())
     assert Employee.objects.count() == 0
+
+
+# --- T528: otra persona guarda antes, con el formulario ya validado (FR-013) ---
+
+
+@pytest.mark.parametrize("form", ["alta", "edicion"])
+def test_a_rejection_of_the_service_is_shown_and_saves_nothing(ti_client, monkeypatch, form):
+    from django.contrib.admin.models import LogEntry
+
+    from apps.employees import services
+
+    save = services.save_employee
+    ana = make_employee("E-0001")
+    luis = make_employee("E-0002", first="Luis")
+
+    def save_late(actor, employee):
+        if form == "alta":
+            make_employee("E-0003", first="Otra")
+        else:
+            Employee.objects.filter(pk=luis.pk).update(manager=ana)
+        return save(actor, employee)
+
+    monkeypatch.setattr(services, "save_employee", save_late)
+    if form == "alta":
+        url, expected = ADD, "Ya existe un empleado con ese número."
+        data = form_data(employee_number="E-0003", email="nueva@lopezcastro.com")
+    else:
+        url, expected = change_url(ana), "Ese jefe forma un ciclo de jefes."
+        data = form_data(ana, manager=luis.pk, position="Otro")
+
+    response = ti_client.post(url, data, follow=True)
+
+    assert response.redirect_chain == [(url, 302)]
+    assert [str(message) for message in response.context["messages"]] == [expected]
+    ana.refresh_from_db()
+    assert (ana.manager_id, ana.position) == (None, "Analista")
+    assert not Employee.objects.filter(email="nueva@lopezcastro.com").exists()
+    assert not AuditLog.objects.exists()
+    assert not LogEntry.objects.exists()

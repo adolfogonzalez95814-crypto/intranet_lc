@@ -78,15 +78,10 @@ class Employee(models.Model):
         super().save(*args, **kwargs)
 
     def clean(self):
-        from .selectors import manager_chain_ids
-
         self.employee_number = (self.employee_number or "").strip()
         errors = {}
-        if self.manager_id is not None:
-            if self.pk is not None and self.manager_id == self.pk:
-                errors["manager"] = "Un empleado no puede ser su propio jefe directo."
-            elif self.pk is not None and self.pk in manager_chain_ids(self.manager):
-                errors["manager"] = "Ese jefe forma un ciclo de jefes."
+        if manager_error := self.manager_error():
+            errors["manager"] = manager_error
         if self.branch_id is not None and not self.branch.is_active:
             current = (
                 Employee.objects.filter(pk=self.pk).values_list("branch_id", flat=True).first()
@@ -98,6 +93,18 @@ class Employee(models.Model):
         errors.update(self._date_errors())
         if errors:
             raise ValidationError(errors)
+
+    def manager_error(self):
+        """Por qué no puede tener ese jefe, o `None`. `save_employee` lo repite al guardar."""
+        from .selectors import manager_chain_ids
+
+        if self.pk is None or self.manager_id is None:
+            return None
+        if self.manager_id == self.pk:
+            return "Un empleado no puede ser su propio jefe directo."
+        if self.pk in manager_chain_ids(self.manager):
+            return "Ese jefe forma un ciclo de jefes."
+        return None
 
     def _date_errors(self):
         """Límites de las fechas (005 FR-014). Una fecha que falta ya lleva su propio error."""

@@ -229,3 +229,29 @@ def test_a_double_submit_reactivates_once(people, ana, second_actor):
     assert second.error is None, repr(second.error)
     assert results == [True, False]
     assert audit_trail() == [(first.pk, "employees.reactivate", str(ana.pk))]
+
+
+# --- cambios de jefe cruzados (T528; FR-013) ---
+
+
+@pytest.mark.parametrize("winner", [0, 1], ids=["gana-id-menor", "gana-id-mayor"])
+def test_two_people_making_each_other_manager_save_only_the_first(people, winner):
+    """Cada edición se validó antes de que la otra se guardara: juntas cerrarían un ciclo."""
+    pair = [employee("0001"), employee("0002")]
+    one, other = pair[winner], pair[1 - winner]
+
+    def assign(actor, person, manager):
+        record = Employee.objects.get(pk=person.pk)
+        record.manager = manager
+        record.full_clean()
+        save_employee(User.objects.get(pk=actor.pk), record)
+
+    with worker(lambda: assign(people[1], other, one)) as second:
+        with transaction.atomic(), paused_before(second):
+            assign(people[0], one, other)
+
+    assert isinstance(second.error, ValidationError), repr(second.error)
+    assert second.error.message_dict == {"manager": ["Ese jefe forma un ciclo de jefes."]}
+    assert Employee.objects.get(pk=one.pk).manager_id == other.pk
+    assert Employee.objects.get(pk=other.pk).manager_id is None
+    assert audit_trail() == [(people[0].pk, "employees.update", str(one.pk))]

@@ -41,6 +41,17 @@ def directory(user, *, q="", branch=None, department=None, active=True):
     )
 
 
+def lock_employees(pks):
+    """Bloquea a los empleados indicados y los devuelve como `{id: empleado}`, leídos de la BD.
+
+    Siempre en orden de id y después de las cuentas, por lo mismo que `accounts.lock_accounts`.
+    Solo dentro de una transacción.
+    """
+    pks = {pk for pk in pks if pk is not None}
+    rows = Employee.objects.select_for_update().filter(pk__in=pks).order_by("pk")
+    return {row.pk: row for row in rows}
+
+
 def manager_chain_ids(employee):
     """Ids desde `employee` hacia arriba por jefe directo (él mismo primero).
 
