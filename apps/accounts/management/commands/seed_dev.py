@@ -3,6 +3,7 @@ import datetime
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils.text import slugify
 
 from apps.accounts.models import User
 from apps.authz.models import Role
@@ -12,6 +13,10 @@ from apps.employees.models import Employee
 from apps.org.models import Branch, Department
 
 # Datos ficticios solo de desarrollo; el comando se niega a correr con DEBUG apagado.
+IT, HR = "Sistemas", "Recursos Humanos"
+# Nombre del departamento → recibe tickets.
+DEV_DEPARTMENTS = {IT: True, HR: False}
+DEV_BRANCHES = ("Matriz", "Monterrey")
 DEV_ACCOUNTS = (
     {
         "username": "ti",
@@ -27,7 +32,7 @@ DEV_ACCOUNTS = (
             "birth_date": datetime.date(1988, 3, 14),
             "hire_date": datetime.date(2019, 1, 7),
         },
-        "department": "Sistemas",
+        "department": IT,
         "branch": "Matriz",
     },
     {
@@ -44,7 +49,7 @@ DEV_ACCOUNTS = (
             "birth_date": datetime.date(1994, 9, 2),
             "hire_date": datetime.date(2022, 5, 16),
         },
-        "department": "Recursos Humanos",
+        "department": HR,
         "branch": "Monterrey",
     },
     {
@@ -61,7 +66,7 @@ DEV_ACCOUNTS = (
             "birth_date": datetime.date(1990, 6, 21),
             "hire_date": datetime.date(2020, 2, 3),
         },
-        "department": "Recursos Humanos",
+        "department": HR,
         "branch": "Matriz",
     },
     {
@@ -78,13 +83,66 @@ DEV_ACCOUNTS = (
             "birth_date": datetime.date(1982, 11, 9),
             "hire_date": datetime.date(2017, 8, 14),
         },
-        "department": "Recursos Humanos",
+        "department": HR,
         "branch": "Monterrey",
     },
 )
-# Nombre del departamento → recibe tickets.
-DEV_DEPARTMENTS = {"Sistemas": True, "Recursos Humanos": False}
-DEV_BRANCHES = ("Matriz", "Monterrey")
+
+# Empleados sin cuenta ni jefe para llenar el directorio (005 FR-035): nombre, apellidos, puesto,
+# nacimiento, departamento y sucursal. Van de E-0101 en adelante; el último está dado de baja.
+DEV_DIRECTORY = (
+    ("Adriana", "Cantú Villarreal", "Analista de nómina", (1991, 4, 12), HR, "Matriz"),
+    ("Alberto", "Garza Treviño", "Soporte técnico", (1987, 8, 30), IT, "Monterrey"),
+    ("Ana María", "López Pérez", "Analista de sistemas", (1990, 3, 5), IT, "Matriz"),
+    ("Andrés", "Núñez Salinas", "Desarrollador web", (1993, 11, 18), IT, "Monterrey"),
+    ("Beatriz", "Elizondo Cavazos", "Reclutadora", (1989, 1, 27), HR, "Monterrey"),
+    ("Carlos Eduardo", "Ramírez Ochoa", "Administrador de redes", (1984, 6, 9), IT, "Matriz"),
+    ("Cecilia", "Zambrano Leal", "Auxiliar de recursos humanos", (1996, 10, 3), HR, "Matriz"),
+    (
+        "Claudia",
+        "Domínguez Rangel",
+        "Coordinadora de capacitación",
+        (1983, 12, 22),
+        HR,
+        "Monterrey",
+    ),
+    ("Daniel", "Quiroga Peña", "Soporte técnico", (1995, 5, 14), IT, "Matriz"),
+    ("Diana Laura", "Escamilla Ríos", "Analista de datos", (1992, 2, 29), IT, "Monterrey"),
+    ("Eduardo", "Arizpe Montemayor", "Administrador de base de datos", (1981, 7, 7), IT, "Matriz"),
+    ("Fernanda", "Güemes Tamez", "Generalista de recursos humanos", (1988, 9, 16), HR, "Matriz"),
+    ("Fernando", "López Garza", "Desarrollador de aplicaciones", (1990, 12, 1), IT, "Monterrey"),
+    ("Gabriela", "Ibáñez Cortés", "Especialista en compensaciones", (1986, 3, 25), HR, "Monterrey"),
+    ("Gerardo", "Lozano Farías", "Analista de seguridad informática", (1985, 10, 11), IT, "Matriz"),
+    (
+        "Guadalupe del Carmen",
+        "Villarreal de la Garza y Fernández",
+        "Coordinadora de relaciones laborales y prestaciones",
+        (1979, 5, 20),
+        HR,
+        "Matriz",
+    ),
+    ("Héctor", "Salazar Muñiz", "Soporte técnico", (1994, 8, 8), IT, "Monterrey"),
+    ("Hugo", "Benavides Luna", "Líder de proyectos", (1982, 1, 15), IT, "Matriz"),
+    ("Irma", "Cepeda Robles", "Auxiliar de nómina", (1977, 11, 29), HR, "Monterrey"),
+    ("Jesús", "Ávila Mendoza", "Técnico de telecomunicaciones", (1991, 6, 6), IT, "Monterrey"),
+    ("Jorge Luis", "Martínez Sada", "Analista de sistemas", (1989, 4, 2), IT, "Matriz"),
+    ("José Ángel", "Treviño Guajardo", "Desarrollador web", (1996, 2, 17), IT, "Monterrey"),
+    ("Juana", "Peña Rodríguez", "Recepcionista", (1974, 9, 9), HR, "Matriz"),
+    ("Karla", "Sepúlveda Chapa", "Reclutadora", (1993, 7, 31), HR, "Monterrey"),
+    ("Laura", "Hernández Olivares", "Trabajadora social", (1980, 10, 24), HR, "Matriz"),
+    ("Luis Fernando", "Cárdenas Ayala", "Administrador de servidores", (1987, 3, 13), IT, "Matriz"),
+    ("Marcela", "Osuna Beltrán", "Asesora externa", (1976, 12, 5), None, "Monterrey"),
+    ("Martha", "Rocha Yáñez", "Especialista en clima laboral", (1985, 8, 19), HR, "Monterrey"),
+    ("Miguel Ángel", "Reyna Castillo", "Soporte técnico", (1992, 1, 1), IT, "Matriz"),
+    ("Norma", "Guerra Alanís", "Auxiliar de recursos humanos", (1990, 5, 28), HR, "Matriz"),
+    ("Óscar", "Tijerina Solís", "Técnico de campo", (1983, 2, 10), IT, None),
+    ("Patricia", "Zúñiga Barrera", "Analista de prestaciones", (1994, 6, 23), HR, "Monterrey"),
+    ("Raúl", "Flores Espinoza", "Desarrollador de aplicaciones", (1988, 11, 3), IT, "Matriz"),
+    ("Sofía", "López Cantú", "Practicante de recursos humanos", (1996, 12, 31), HR, "Monterrey"),
+    ("Verónica", "Maldonado Ruiz", "Médica de empresa", (1978, 4, 18), HR, "Matriz"),
+    ("Víctor Manuel", "Esparza Gutiérrez", "Analista de procesos", (1986, 7, 21), IT, "Monterrey"),
+    ("Ximena", "Alvarado Prieto", "Analista de nómina", (1991, 9, 12), HR, "Matriz"),
+)
 
 
 class Command(BaseCommand):
@@ -120,8 +178,28 @@ class Command(BaseCommand):
                 # La primera cuenta (TI) es la jefa directa de las siguientes.
                 manager = manager or employee
                 lines.append(self._account(account, employee))
+            self._directory(departments, branches)
         for line in lines:
             self.stdout.write(line)
+
+    def _directory(self, departments, branches):
+        for index, row in enumerate(DEV_DIRECTORY, start=1):
+            first_name, last_name, position, birth_date, department, branch = row
+            mailbox = slugify(f"{first_name} {last_name.split()[0]}").replace("-", ".")
+            data = {
+                "employee_number": f"E-{100 + index:04d}",
+                "email": f"{mailbox}@dev.local",
+                "first_name": first_name,
+                "last_name": last_name,
+                "position": position,
+                "phone": f"8100000{100 + index}",
+                "birth_date": datetime.date(*birth_date),
+                "hire_date": datetime.date(2015 + index % 10, 1 + index % 12, 1 + index % 28),
+                "is_active": index < len(DEV_DIRECTORY),
+            }
+            self._employee(
+                data, department=departments.get(department), branch=branches.get(branch)
+            )
 
     def _employee(self, data, **relations):
         """El empleado por número o, si TI ya lo capturó con otro, por correo."""

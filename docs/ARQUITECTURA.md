@@ -254,7 +254,7 @@ Una pantalla sin boceto se construye solo con tokens, el layout base y patrones 
 
 **Convención `data-ui`:** cada elemento que aparece en un mapa de elementos se marca en la plantilla con `data-ui="<nombre>"` (p. ej. `topbar`, `sidebar`, `nav-item`); el ítem activo además con `aria-current="page"`. Los nombres no se cambian sin actualizar el mapa.
 
-`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios con contraseñas solo de desarrollo y datos de ejemplo (hoy `ti` y `empleado`); **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003: departamentos, sucursales y empleados vinculados, con TI como jefe directo; 004: roles).
+`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios con contraseñas solo de desarrollo y datos de ejemplo (hoy `ti` y `empleado`); **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003: departamentos, sucursales y empleados vinculados, con TI como jefe directo; 004: roles; 005: 36 empleados activos sin cuenta y uno dado de baja).
 
 ### 9.5 Fechas
 

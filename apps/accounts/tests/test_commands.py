@@ -113,8 +113,9 @@ def _counts():
 
 
 def _links():
-    """Número de empleado → nombre de usuario vinculado (o `None`)."""
-    return dict(Employee.objects.values_list("employee_number", "user__username"))
+    """Número de empleado → nombre de usuario vinculado (o `None`), sin los del directorio."""
+    people = Employee.objects.exclude(employee_number__startswith="E-01")
+    return dict(people.values_list("employee_number", "user__username"))
 
 
 def test_seed_dev_creates_organization_employees_and_links(settings):
@@ -144,7 +145,9 @@ def test_seed_dev_creates_organization_employees_and_links(settings):
         "Monterrey",
     )
     assert employee.manager == boss
-    people = {person.user.username: person for person in Employee.objects.all()}
+    people = {
+        person.user.username: person for person in Employee.objects.filter(user__isnull=False)
+    }
     # `jefe` y `empleado` comparten departamento, para probar ese alcance en la 005 (FR-031).
     assert people["jefe"].department == people["rh"].department == employee.department
     for person in people.values():
@@ -178,7 +181,7 @@ def test_seed_dev_twice_does_not_duplicate_or_change_anything(settings):
     _seed()
     before = (_counts(), list(Employee.objects.order_by("pk").values()))
     out = _seed()
-    assert _counts() == [4, 2, 2, 4]
+    assert _counts() == [4, 2, 2, 41]
     assert (_counts(), list(Employee.objects.order_by("pk").values())) == before
     assert not get_user_model().objects.filter(employee__isnull=True).exists()
     assert out.count("ya existía") == 4
@@ -257,7 +260,7 @@ def test_seed_dev_reuses_organization_and_employee_captured_by_hand(settings):
     Branch.objects.create(name="matriz")
     _employee("100", "ti@dev.local")
     _seed()
-    assert _counts() == [4, 2, 2, 4]
+    assert _counts() == [4, 2, 2, 41]
     assert _links() == {"100": "ti", "E-0002": "empleado", "E-0003": "rh", "E-0004": "jefe"}
     assert Employee.objects.get(employee_number="E-0002").manager.employee_number == "100"
 
@@ -310,3 +313,65 @@ def test_seed_dev_twice_keeps_the_same_assignments(settings):
     before = list(UserRole.objects.order_by("pk").values())
     _seed()
     assert list(UserRole.objects.order_by("pk").values()) == before
+
+
+# --- T505: empleados del directorio (005 FR-035, US1 escenario 12) ---
+
+
+def _directory_people():
+    return Employee.objects.filter(employee_number__startswith="E-01").order_by("employee_number")
+
+
+def test_seed_dev_adds_a_directory_of_employees_without_account(settings):
+    settings.DEBUG = True
+    _seed()
+    people = list(_directory_people())
+
+    assert [p.employee_number for p in people] == [f"E-{n:04d}" for n in range(101, 138)]
+    assert [p.employee_number for p in people if not p.is_active] == ["E-0137"]
+    assert Employee.objects.filter(is_active=True).count() == 40  # más de tres páginas de 12
+    assert {(p.user_id, p.manager_id) for p in people} == {(None, None)}
+    for person in people:
+        person.full_clean()  # se pueden volver a guardar en la consola
+
+
+def test_seed_dev_directory_covers_the_cases_the_screen_must_show(settings):
+    settings.DEBUG = True
+    _seed()
+    active = [p for p in _directory_people() if p.is_active]
+    names = [f"{p.first_name} {p.last_name}" for p in active]
+
+    assert sum(p.department_id is None for p in active) == 1
+    assert sum(p.branch_id is None for p in active) == 1
+    assert sum((p.birth_date.month, p.birth_date.day) == (2, 29) for p in active) == 1
+    assert any(len(name) > 40 for name in names)
+    assert any(len(p.position) > 40 for p in active)
+    assert any(set(name) & set("áéíóúñü") for name in names)
+    assert {p.department.name for p in active if p.department} == {"Sistemas", "Recursos Humanos"}
+    assert {p.branch.name for p in active if p.branch} == {"Matriz", "Monterrey"}
+
+
+def test_seed_dev_twice_respects_the_changes_made_to_the_directory(settings):
+    """Dos ejecuciones: mismo número de empleados y los que ya existían, tal como están."""
+    settings.DEBUG = True
+    _seed()
+    Employee.objects.filter(employee_number="E-0101").update(phone="999", is_active=False)
+    Employee.objects.filter(employee_number="E-0137").update(is_active=True)
+    before = list(Employee.objects.order_by("pk").values())
+
+    _seed()
+
+    assert list(Employee.objects.order_by("pk").values()) == before
+
+
+def test_seed_dev_reuses_a_directory_email_captured_by_hand(settings):
+    settings.DEBUG = True
+    _seed()
+    email = Employee.objects.get(employee_number="E-0101").email
+    Employee.objects.all().delete()
+    _employee("100", email)
+
+    _seed()
+
+    assert Employee.objects.count() == 41
+    assert Employee.objects.get(email=email).employee_number == "100"
