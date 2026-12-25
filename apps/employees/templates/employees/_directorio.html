@@ -1,4 +1,5 @@
-<div class="directory" id="directory">
+{# Cada control toma de la respuesta solo lo que cambia (ARQUITECTURA.md §9.1). Los atributos se heredan, y `hx-sync` hace que la petición nueva cancele la anterior. #}
+<div class="directory" id="directory" hx-target="#employee-list" hx-select="#employee-list" hx-swap="outerHTML" hx-select-oob="#directory-count" hx-push-url="true" hx-sync="this:replace">
   {# La pestaña de cuentas de usuario llega con la spec 006. #}
   <div class="directory__tabs" data-ui="directory-tabs">
     <h1 class="directory__tab" data-ui="directory-tab">
@@ -7,5 +8,6 @@
       <span class="directory__count" id="directory-count" data-ui="directory-count">{{ total }} empleado{{ total|pluralize }}</span>
     </h1>
   </div>
+  {% include "employees/_filtros.html" %}
   {% include "employees/_lista.html" %}
 </div>
