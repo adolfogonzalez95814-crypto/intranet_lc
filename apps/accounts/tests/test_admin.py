@@ -956,3 +956,111 @@ def test_list_orders_role_names_by_name_not_by_creation(ti_client, mruiz):
     cells = role_cells(ti_client.get(LIST_URL).content.decode())
 
     assert cells["mruiz"] == "Auditor, Empleado"
+
+
+# --- FR-025 de la 005: la baja de un empleado no se deshace desde su cuenta (T525) ---
+
+
+def leave(employee):
+    """Como queda tras una baja: el empleado y, si la tiene, su cuenta."""
+    Employee.objects.filter(pk=employee.pk).update(is_active=False)
+    User.objects.filter(employee=employee).update(is_active=False)
+
+
+def assert_nothing_recorded():
+    from django.contrib.admin.models import LogEntry
+
+    assert not AuditLog.objects.exists()
+    assert not LogEntry.objects.exists()
+
+
+@pytest.mark.parametrize("left", ["antes", "con-el-formulario-abierto"])
+def test_the_account_of_an_employee_who_left_is_not_activated(ti_client, client, ana, alopez, left):
+    """US5-5. En el segundo caso la cuenta ya estaba inactiva: su estado no delata la baja."""
+    User.objects.filter(pk=alopez.pk).update(is_active=False)
+    if left == "antes":
+        leave(ana)
+    data = change_data(ti_client, alopez, username="otro", roles=[role("RH").pk])
+    leave(ana)
+    before = account_state(alopez)
+
+    response = ti_client.post(change_url(alopez), data, follow=True)
+
+    assert response.redirect_chain == [(change_url(alopez), 302)]
+    assert messages_of(response) == [
+        "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."
+    ]
+    assert account_state(alopez) == before
+    assert not can_enter(client, "alopez")
+    assert_nothing_recorded()
+
+
+def test_who_left_is_offered_only_in_their_own_account(ti_client, ana, luis, alopez, mruiz):
+    leave(ana)
+    leave(luis)
+
+    assert employee_options(ti_client.get(ADD_URL).content.decode()) == []
+    assert employee_options(ti_client.get(change_url(mruiz)).content.decode()) == []
+    html = ti_client.get(change_url(alopez)).content.decode()
+    assert employee_options(html) == [str(ana.pk)]
+    assert f'<option value="{ana.pk}" selected>' in html
+
+
+@pytest.mark.parametrize("form", ["alta", "edicion"])
+def test_linking_who_left_with_a_forged_post_is_rejected(ti_client, luis, mruiz, form):
+    leave(luis)
+    before = account_state(mruiz)
+
+    if form == "alta":
+        response = _add(ti_client, username="nueva", employee=luis.pk)
+    else:
+        data = change_data(ti_client, mruiz, username="otro", employee=luis.pk)
+        response = ti_client.post(change_url(mruiz), data)
+
+    assert response.status_code == 200
+    assert list(response.context["adminform"].form.errors) == ["employee"]
+    assert account_state(mruiz) == before
+    assert set(User.objects.values_list("username", flat=True)) == {"ti", "mruiz"}
+    assert_nothing_recorded()
+
+
+@pytest.mark.parametrize("operation", ["create_user", "update_user"])
+def test_an_employee_who_leaves_while_saving_is_not_linked(
+    ti_client, luis, mruiz, monkeypatch, operation
+):
+    """La baja se confirma cuando el formulario ya aceptó al empleado."""
+    from apps.accounts import services
+
+    save = getattr(services, operation)
+
+    def save_late(*args, **kwargs):
+        leave(luis)
+        return save(*args, **kwargs)
+
+    before = account_state(mruiz)
+    monkeypatch.setattr(services, operation, save_late)
+    if operation == "create_user":
+        response = _add(ti_client, username="nueva", employee=luis.pk)
+    else:
+        data = change_data(ti_client, mruiz, username="otro", employee=luis.pk)
+        response = ti_client.post(change_url(mruiz), data, follow=True)
+
+    assert messages_of(response) == [
+        "Ese empleado está dado de baja; reactívalo primero en el directorio."
+    ]
+    assert account_state(mruiz) == before
+    assert set(User.objects.values_list("username", flat=True)) == {"ti", "mruiz"}
+    assert_nothing_recorded()
+
+
+def test_the_account_of_who_left_still_admits_other_changes(ti_client, ana, alopez):
+    leave(ana)
+    data = change_data(ti_client, alopez, username="ana.lopez", roles=[role("RH").pk])
+    del data["is_active"]
+
+    ti_client.post(change_url(alopez), data)
+
+    state = ("ana.lopez", False, False, False, ["Empleado", "RH"], ana.pk)
+    assert account_state(alopez) == state
+    [event] = update_events()
+    assert set(event.data["changes"]) == {"username", "roles"}

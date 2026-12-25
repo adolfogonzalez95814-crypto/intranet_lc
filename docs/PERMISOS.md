@@ -347,7 +347,7 @@ Los cambios hechos en la consola de TI (cuentas, roles, permisos de rol, asignac
 ## 11. Checklists
 
 Quién hace qué:
-- **TI, en la consola (`/admin`):** crear departamentos y sucursales, crear cuentas con su nombre de usuario y vincularlas a su empleado (solo se ofrecen empleados sin cuenta), asignar roles.
+- **TI, en la consola (`/admin`):** crear departamentos y sucursales, crear cuentas con su nombre de usuario y vincularlas a su empleado (solo se ofrecen empleados activos y sin cuenta), asignar roles. No puede activar la cuenta de un empleado dado de baja: primero se le reactiva en el directorio (spec 005).
 - **RH, en la intranet:** crear empleados; asignar departamento, sucursal y jefe. RH no vincula cuentas: un empleado sin cuenta no puede entrar hasta que TI le crea la cuenta y la vincula (P22, spec 003).
 
 ### 11.1 Agregar un departamento

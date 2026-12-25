@@ -17,7 +17,10 @@ def _employee_value(employee):
 
 
 def _move_link(user, old, new):
-    """Quita el usuario de su empleado anterior y lo pone en el nuevo (research R7)."""
+    """Quita el usuario de su empleado anterior y lo pone en el nuevo (research R7).
+
+    El nuevo debe estar activo y sin usuario (005 FR-025).
+    """
     old_pk = old.pk if old is not None else None
     new_pk = new.pk if new is not None else None
     if old_pk == new_pk:
@@ -25,9 +28,16 @@ def _move_link(user, old, new):
     if old_pk is not None:
         Employee.objects.filter(pk=old_pk).update(user=None)
     if new_pk is not None:
-        # Solo si sigue libre: otro TI pudo vincularlo después de abrir el formulario.
-        if not Employee.objects.filter(pk=new_pk, user__isnull=True).update(user=user):
-            raise ValidationError({"employee": "Ese empleado ya tiene usuario."})
+        # Se comprueba al escribir: después de abrir el formulario, otro TI pudo vincularlo o RH
+        # pudo darlo de baja.
+        free = Employee.objects.filter(pk=new_pk, user__isnull=True)
+        if not free.filter(is_active=True).update(user=user):
+            message = (
+                "Ese empleado está dado de baja; reactívalo primero en el directorio."
+                if free.exists()
+                else "Ese empleado ya tiene usuario."
+            )
+            raise ValidationError({"employee": message})
         new.user = user
 
 
@@ -119,6 +129,9 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
     FR-034). Audita nombre de usuario, empleado, roles y estado en un solo evento y solo si algo
     cambió; el cambio y su registro se guardan juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
 
+    No activa la cuenta de un empleado dado de baja ni la vincula a uno: una baja solo se deshace
+    reactivando al empleado (005 FR-025).
+
     `seen_state` es el `access_state` que mostró el formulario: si ya no es el de la BD, no se
     guarda nada. Se compara con las cuentas bloqueadas, sin hueco hasta el guardado.
     """
@@ -135,6 +148,12 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
             raise PermissionDenied("Nadie cambia sus propios roles ni el estado de su cuenta.")
 
         old = Employee.objects.select_for_update().filter(user_id=user.pk).first()
+        # `old` ya está bloqueado y leído de la BD; si la cuenta pasa a otro, decide `_move_link`.
+        activated = state_changed and user.is_active
+        if activated and old is not None and old == employee and not old.is_active:
+            raise ValidationError(
+                "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."
+            )
         old_roles = _role_names(user)
         user.save(update_fields=EDITED_FIELDS)
         _move_link(user, old, employee)

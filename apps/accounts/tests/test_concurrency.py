@@ -26,7 +26,7 @@ from apps.core.tests.concurrency import (
     worker,
 )
 from apps.employees.models import Employee
-from apps.employees.services import save_employee
+from apps.employees.services import deactivate_employee, save_employee
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -342,3 +342,87 @@ def test_the_seen_permissions_are_compared_with_the_committed_ones(ti_pair, audi
             edit_role(one, auditor, "all")
     assert_rejected(second, "cambiaron mientras lo editaba")
     assert scope_of(auditor) == "all"
+
+
+# --- T525: la baja de un empleado y los cambios de su cuenta a la vez (005 FR-025, SC-005) ---
+
+
+def leave(actor, employee):
+    person = Employee.objects.get(pk=employee.pk)
+    deactivate_employee(User.objects.get(pk=actor.pk), person)
+
+
+def assert_no_active_account_of_who_left():
+    assert not User.objects.filter(is_active=True, employee__is_active=False).exists()
+
+
+@pytest.mark.parametrize("order", ["baja-primero", "activacion-primero"])
+def test_a_deactivated_employee_never_keeps_an_active_account(ti_pair, order):
+    """La cuenta ya estaba inactiva: ambas personas la bloquean antes de decidir."""
+    remover, activator = ti_pair
+    account = User.objects.create_user("alopez", is_active=False)
+    set_user_roles(account, [])
+    ana = make_employee(account)
+
+    def remove():
+        leave(remover, ana)
+
+    def activate():
+        user = User.objects.get(pk=account.pk)
+        user.is_active = True
+        shown = Employee.objects.get(pk=ana.pk)
+        assert shown.is_active  # se leyó antes de que la baja se confirmara
+        services.update_user(User.objects.get(pk=activator.pk), user, shown, [])
+
+    first, late = (remove, activate) if order == "baja-primero" else (activate, remove)
+    with worker(late) as second:
+        with transaction.atomic(), paused_before(second):
+            first()
+
+    if order == "baja-primero":
+        assert_rejected(second, "El empleado de esta cuenta está dado de baja")
+    else:
+        assert second.error is None, repr(second.error)
+    assert_no_active_account_of_who_left()
+    assert not Employee.objects.get(pk=ana.pk).is_active
+    events = AuditLog.objects.filter(action="users.update").order_by("pk")
+    changes = [event.data["changes"] for event in events]
+    on, off = ({"is_active": {"old": not value, "new": value}} for value in (True, False))
+    assert changes == ([] if order == "baja-primero" else [on, off])
+
+
+@pytest.mark.parametrize("change", ["alta", "edicion"])
+@pytest.mark.parametrize("order", ["baja-primero", "vinculo-primero"])
+def test_an_employee_leaving_while_being_linked_gets_only_one_of_both(ti_pair, order, change):
+    """Sin cuenta todavía: solo la fila del empleado puede ponerlas en fila."""
+    remover, linker = ti_pair
+    account = User.objects.create_user("soporte")
+    set_user_roles(account, [])
+    ana = make_employee(None)
+
+    def link():
+        actor, shown = User.objects.get(pk=linker.pk), Employee.objects.get(pk=ana.pk)
+        if change == "alta":
+            services.create_user(actor, User(username="alopez"), shown)
+        else:
+            services.update_user(actor, User.objects.get(pk=account.pk), shown, [])
+
+    def remove():
+        leave(remover, ana)
+
+    first, late = (remove, link) if order == "baja-primero" else (link, remove)
+    with worker(late) as second:
+        # La primera ya escribió al empleado y aún no confirma.
+        with transaction.atomic(), paused_before(second, is_audit_insert):
+            first()
+
+    stored = Employee.objects.get(pk=ana.pk)
+    if order == "baja-primero":
+        assert_rejected(second, "Ese empleado está dado de baja")
+        assert (stored.is_active, stored.user_id) == (False, None)
+        assert not User.objects.filter(username="alopez").exists()
+    else:
+        assert_rejected(second, "La cuenta de este empleado acaba de cambiar")
+        assert stored.is_active and stored.user_id is not None
+    assert_no_active_account_of_who_left()
+    assert AuditLog.objects.count() == 1

@@ -77,9 +77,9 @@ def assignable_managers(employee=None):
 
 
 def linkable_employees(user=None):
-    """Empleados que se pueden vincular a `user`: los que no tienen usuario y, al editar, el
-    actual (FR-016, research R7). Ordenados por apellidos y nombre."""
-    available = Q(user__isnull=True)
+    """Empleados que se pueden vincular a `user`: los activos sin usuario y, al editar, el actual
+    aunque esté dado de baja (003 FR-016; 005 FR-025). Ordenados por apellidos y nombre."""
+    available = Q(user__isnull=True, is_active=True)
     if user is not None and user.pk is not None:
         available |= Q(user=user)
     return Employee.objects.filter(available).order_by("last_name", "first_name")
