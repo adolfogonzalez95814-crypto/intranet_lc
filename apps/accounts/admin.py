@@ -12,11 +12,14 @@ from django.views.decorators.debug import sensitive_variables
 from . import services
 from .forms import PasswordSetForm, UserAddForm, UserChangeForm
 from .models import User
+from .views import with_locked_account
 
 # El acceso se da solo con roles (004 FR-005). Lo registra `django.contrib.auth.admin`.
 admin.site.unregister(Group)
 # "Ver sitio" lleva a la pantalla de cuentas (006 FR-034).
 admin.site.site_url = reverse_lazy("users:directory")
+# La consola tiene su propia pantalla para cambiar la contraseña de quien entró.
+admin.site.password_change = with_locked_account(admin.site.password_change)
 
 
 @admin.register(User)

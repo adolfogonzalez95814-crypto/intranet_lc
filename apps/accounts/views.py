@@ -1,5 +1,8 @@
+from functools import wraps
+
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
@@ -13,6 +16,26 @@ from apps.employees import selectors as employee_selectors
 from . import selectors
 from .forms import AccountFilterForm
 from .models import join_name
+from .services import lock_own_account
+
+
+def with_locked_account(view):
+    """Atiende el cambio de la propia contraseña con la cuenta bloqueada y recién leída.
+
+    Las vistas de Django leen la cuenta, calculan el hash y la guardan entera: si TI la restablece
+    o la cambia en ese rato, la persona anterior conservaría el acceso (006 FR-037, SC-007). Así,
+    quien llega segundo espera: TI escribe después, o la contraseña actual ya no coincide.
+    """
+
+    @wraps(view)
+    def locked(request, *args, **kwargs):
+        if request.method != "POST":
+            return view(request, *args, **kwargs)
+        with transaction.atomic():
+            lock_own_account(request.user)
+            return view(request, *args, **kwargs)
+
+    return locked
 
 
 def _prepare_card(account):

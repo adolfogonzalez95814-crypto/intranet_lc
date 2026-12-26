@@ -12,6 +12,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
+from django.test import Client
 
 from apps.accounts import services
 from apps.accounts.tests.users_helpers import save_window, shown
@@ -691,3 +692,51 @@ def test_a_reset_from_the_intranet_opens_its_own_transaction(ti_pair):
 
     assert User.objects.get(pk=target.pk).check_password(password)
     assert AuditLog.objects.filter(action="users.reset_password").count() == 1
+
+
+# --- T635: cambiar la propia contraseña no deshace lo que TI hizo a la vez (006 FR-037, SC-007) ---
+
+OLD, NEW = "clave-Vieja-123", "clave-Nueva-456-xyz"
+
+
+def is_password_update(sql):
+    return sql.startswith("UPDATE `users`") and "`password`" in sql
+
+
+@pytest.mark.parametrize("order", ["persona-primero", "ti-primero"])
+@pytest.mark.parametrize("path", ["/cuenta/contrasena/", "/admin/password_change/"])
+def test_changing_the_own_password_never_undoes_what_it_did_meanwhile(ti_pair, path, order):
+    """TI le quita el empleado y el nombre a la cuenta: manda la contraseña que vio TI."""
+    editor, target = ti_pair
+    target.set_password(OLD)
+    target.save()
+    employee("0001", user=target)
+    visitor = Client()
+    visitor.force_login(target)
+    shown_to_it, answers = [], []
+
+    def change_own_password():
+        data = {"old_password": OLD, "new_password1": NEW, "new_password2": NEW}
+        answers.append(visitor.post(path, data).status_code)
+
+    def take_the_account():
+        actor, stored = User.objects.get(pk=editor.pk), User.objects.get(pk=target.pk)
+        shown_to_it.append(save_window(actor, stored, employee=None, username="nuevo"))
+
+    if order == "persona-primero":
+        with worker(take_the_account) as second:
+            with paused_before(second, is_password_update):
+                change_own_password()
+    else:
+        with worker(change_own_password) as second:
+            with transaction.atomic(), paused_before(second, is_audit_insert):
+                take_the_account()
+
+    assert second.error is None, repr(second.error)
+    # Quien llegó tarde ve el error de siempre: la contraseña actual ya no es la suya.
+    assert answers == [302 if order == "persona-primero" else 200]
+    stored = User.objects.get(pk=target.pk)
+    assert stored.check_password(shown_to_it[0])
+    assert not stored.check_password(NEW)
+    assert stored.username == "nuevo"
+    assert visitor.get("/").status_code == 302  # su sesión ya no sirve

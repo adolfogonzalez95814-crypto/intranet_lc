@@ -93,6 +93,14 @@ def lock_accounts(pks):
     return {row.pk: row for row in rows}
 
 
+def lock_own_account(user):
+    """Bloquea la cuenta de la petición y la relee en la misma instancia.
+
+    Conserva sus permisos ya cargados. Solo dentro de una transacción.
+    """
+    user.refresh_from_db(from_queryset=User.objects.select_for_update())
+
+
 def _lock_accounts_as_it_actor(actor, user):
     """Bloquea las cuentas de quien actúa y la editada, y devuelve la editada como está en la BD.
 
