@@ -80,6 +80,21 @@
       modal.show();
     }
   });
+  function close() {
+    if (opening) closeWhenShown = true;
+    else modal.hide();
+  }
+  // Con `data-keep-open` (algo que solo se muestra una vez) la ventana no se cierra, ni con Escape,
+  // hasta que se pulsa su botón `data-modal-done`.
+  element.addEventListener("hide.bs.modal", function (event) {
+    if (content.querySelector("[data-keep-open]")) event.preventDefault();
+  });
+  content.addEventListener("click", function (event) {
+    if (!event.target.closest("[data-modal-done]")) return;
+    var kept = content.querySelector("[data-keep-open]");
+    if (kept) kept.removeAttribute("data-keep-open");
+    close();
+  });
   element.addEventListener("shown.bs.modal", function () {
     opening = false;
     if (closeWhenShown) modal.hide();
@@ -97,7 +112,6 @@
     // Si se cerró a mano con el guardado en camino, el formulario ya no está y htmx avisa desde
     // `body`: esa respuesta no debe cerrar otra ventana que se haya abierto después.
     if (!content.contains(event.target)) return;
-    if (opening) closeWhenShown = true;
-    else modal.hide();
+    close();
   });
 })();
