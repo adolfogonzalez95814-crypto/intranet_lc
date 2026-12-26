@@ -5,6 +5,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_safe
 
 from apps.authz.authorize import authorize
@@ -27,7 +28,10 @@ def with_locked_account(view):
     quien llega segundo espera: TI escribe después, o la contraseña actual ya no coincide.
     """
 
+    # Django lo marca dentro de su vista; si falla el bloqueo, que va antes, el informe de error
+    # llevaría las contraseñas escritas.
     @wraps(view)
+    @sensitive_post_parameters()
     def locked(request, *args, **kwargs):
         if request.method != "POST":
             return view(request, *args, **kwargs)

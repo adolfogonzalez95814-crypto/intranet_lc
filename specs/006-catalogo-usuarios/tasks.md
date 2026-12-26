@@ -202,6 +202,8 @@ Vale para T615 y T617 a T619, en `apps/accounts/services.py`, con tests en `apps
   - **Resultado (2026-12-26)**: 4 pruebas nuevas, en rojo antes del cambio; 1618 en verde. Las pruebas anteriores de
     "Cambiar contraseña" no cambiaron. Si TI llega primero, la persona ve el error de siempre en su contraseña
     actual; si llega después, espera a que termine el guardado y manda lo que hizo TI.
+    El rechequeo pidió además que, si falla el propio bloqueo, el informe de error de Django no lleve las
+    contraseñas escritas: 2 pruebas más.
 - [ ] T620 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits completos de T615 a T619 (`apps/accounts/services.py` y sus pruebas, también las de `apps/authz/tests/`) contra FR-018, FR-020 a FR-031, FR-033 y FR-037, con atención a las transacciones, los bloqueos, las negaciones registradas y que la consola solo cambia en lo que dice T616. Los hallazgos se corrigen antes de la fase 5 y se anotan aquí
 
 **Checkpoint**: las cuatro escrituras funcionan y están revisadas; en pantalla no cambia nada.
