@@ -204,7 +204,19 @@ puede activar o vincular la cuenta de alguien dado de baja en `/admin`.
     la operación se guarda pero la ventana no se cierra sola, porque Bootstrap ignora el cierre durante la
     animación.
 - [X] T532 [US5] Tests RED en `apps/accounts/tests/test_admin.py` y `apps/employees/tests/test_reactivate_view.py`, y cierre de sesiones en `apps/accounts/services.py`: desactivar una cuenta, con la baja o en `/admin`, borra sus sesiones vigentes en la misma operación; las de otras personas y las de una cuenta que solo cambia de nombre o de roles siguen (FR-037; decisión 34)
-- [ ] T533 [US5] `static/js/app.js`: si el servidor manda cerrar la ventana mientras todavía se está abriendo, se cierra al terminar. Se comprueba en el navegador con las cuatro ventanas (FR-010, research R10)
+  - **Verificación independiente (2026-12-25)**: sin defectos que corregir. Ninguna sesión anterior sirve después de
+    activar la cuenta, ni en la intranet ni en `/admin`, tampoco si alguien entra justo mientras se desactiva; las de
+    los demás siguen intactas; si algo falla, no cambia nada; 2,848 entradas simultáneas sin interbloqueos. Revisión
+    nativa aprobada sin observaciones. Único hueco conocido: una entrada que dure desde antes de la desactivación
+    hasta después de la activación; TI tendría que hacer las dos cosas en ese instante.
+- [X] T533 [US5] `static/js/app.js`: si el servidor manda cerrar la ventana mientras todavía se está abriendo, se cierra al terminar. Se comprueba en el navegador con las cuatro ventanas (FR-010, research R10)
+  - **Resultado (2026-12-25)**: en alta, edición, baja y reactivación, confirmando a 0, 100, 250 y 800 ms: un solo
+    envío, su aviso y la ventana cerrada sola en menos de 0.8 s; la siguiente ventana se abre y se queda abierta.
+  - **Corregido también**: si se cerraba con Escape un guardado lento y se abría otra ventana, la respuesta atrasada
+    la cerraba. Ahora solo cierra la ventana del formulario que guardó.
+  - **Queda, gravedad baja (ya pasaba)**: en ese mismo caso el cambio se guarda y la lista se actualiza, pero no sale
+    el aviso, porque htmx busca `#messages` desde un formulario que ya no está. Evitarlo obliga a no dejar cerrar la
+    ventana mientras guarda.
 
 **Checkpoint**: las cinco historias completas; la baja y FR-025 se pueden desplegar juntas.
 

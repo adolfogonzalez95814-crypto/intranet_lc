@@ -52,6 +52,10 @@
   var content = document.getElementById("modal-content");
   var modal = bootstrap.Modal.getOrCreateInstance(element);
   var openerId = null;
+  // Bootstrap ignora `hide()` mientras la ventana se abre: quien confirma muy rápido la vería
+  // quedarse abierta con lo que ya se guardó. En ese caso se cierra al terminar de abrirse.
+  var opening = false;
+  var closeWhenShown = false;
 
   function focusField() {
     var field = content.querySelector('[aria-invalid="true"], .error-card a') ||
@@ -71,9 +75,17 @@
       openerId = menu ? menu.getAttribute("aria-labelledby") : source.id;
     }
     if (element.classList.contains("show")) focusField();
-    else modal.show();
+    else {
+      opening = true;
+      modal.show();
+    }
   });
-  element.addEventListener("shown.bs.modal", focusField);
+  element.addEventListener("shown.bs.modal", function () {
+    opening = false;
+    if (closeWhenShown) modal.hide();
+    else focusField();
+    closeWhenShown = false;
+  });
   element.addEventListener("hidden.bs.modal", function () {
     content.replaceChildren();
     // Por su `id`: al guardar, la lista se redibuja y el botón puede ser otro.
@@ -81,7 +93,11 @@
     if (opener) opener.focus();
     openerId = null;
   });
-  document.body.addEventListener("modal-close", function () {
-    modal.hide();
+  document.body.addEventListener("modal-close", function (event) {
+    // Si se cerró a mano con el guardado en camino, el formulario ya no está y htmx avisa desde
+    // `body`: esa respuesta no debe cerrar otra ventana que se haya abierto después.
+    if (!content.contains(event.target)) return;
+    if (opening) closeWhenShown = true;
+    else modal.hide();
   });
 })();

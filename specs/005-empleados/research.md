@@ -197,6 +197,8 @@ marcado **Comprobado** se ejecutó contra Django 5.2.20, o en el navegador (Chro
   **Comprobado**: con `HX-Trigger: modal-close, employees-changed`, cerrar vacía la ventana antes de tiempo;
   el formulario ya no está en la página, la lista no se entera, el mensaje no sale y la ventana se vuelve a
   abrir vacía. El script abre la ventana solo si llegó contenido.
+  Bootstrap ignora `hide()` mientras la ventana se abre: si `modal-close` llega en ese momento, el script cierra
+  al terminar (T533). Y solo cierra si el formulario que guardó sigue en la ventana.
 - **Con errores**: 200 con el mismo parcial del formulario.
 - **Doble clic**: `hx-disabled-elt` desactiva el botón mientras se guarda; el servidor lo resuelve de todos
   modos (R2, R4).
