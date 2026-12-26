@@ -291,7 +291,7 @@ Los secretos de producción viven solo en el `.env` del NAS. El agente nunca toc
 
 Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cerrar la spec que implementa un fragmento, ese fragmento se reemplaza aquí por la ruta del archivo real** (el código pasa a ser la fuente; así no hay dos versiones ni tokens leídos de más). Los permisos están en `docs/PERMISOS.md` §9.
 
-### 11.1 Cuenta (`apps/accounts`, specs 001 a 003)
+### 11.1 Cuenta (`apps/accounts`, specs 001 a 003 y 006)
 
 Implementado; la fuente es el código:
 
@@ -299,6 +299,7 @@ Implementado; la fuente es el código:
 - [`backends.py`](../apps/accounts/backends.py) y [`selectors.py`](../apps/accounts/selectors.py): quién entra lo decide un único backend, `UsernameOrEmailBackend` (nombre de usuario o correo del empleado vinculado), también en `/admin/login/`.
 - [`forms.py`](../apps/accounts/forms.py), [`urls.py`](../apps/accounts/urls.py) y [`templates/accounts/login.html`](../templates/accounts/login.html): acceso con la etiqueta "Usuario o correo" y el error genérico "Usuario o contraseña incorrectos", cambio voluntario de contraseña y salida por POST. Los mensajes se muestran también en el acceso, para que TI vea su propia clave al restablecerla.
 - [`services.py`](../apps/accounts/services.py), [`passwords.py`](../apps/accounts/passwords.py) y [`admin.py`](../apps/accounts/admin.py): alta sin contraseña (clave inicial generada y mostrada una vez), vínculo con el empleado y acción "Restablecer contraseña" con permiso `change`; auditan `users.create`, `users.update` y `users.reset_password`.
+- Escrituras de la intranet (spec 006), en el mismo [`services.py`](../apps/accounts/services.py): `create_account`, `update_account`, `reset_account_password` y `set_account_active`. Envuelven a las de la consola, que siguen siendo la única escritura, y agregan lo propio de la intranet: exigen `users.manage`, toda negación sale como `AccessDenied` (queda en la auditoría) y cambiar o quitar el empleado restablece la contraseña en la misma transacción. Las vistas de la intranet usan estas cuatro, nunca las de la consola.
 - [`config/settings/base.py`](../config/settings/base.py): `AUTH_USER_MODEL`, `AUTHENTICATION_BACKENDS`, `HtmxLoginRequiredMiddleware`, rutas de acceso y sesión de 9 horas que termina al cerrar el navegador. `apps.authz.middleware.PermissionsMiddleware` va justo después de `LoginRequiredMiddleware` (spec 004).
 
 ### 11.2 Organización y empleados (`apps/org`, `apps/employees`, spec 003)

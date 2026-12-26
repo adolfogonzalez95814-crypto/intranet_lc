@@ -1,11 +1,14 @@
+from contextlib import contextmanager
+
 from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
 from apps.audit.services import log_event
+from apps.authz.authorize import AccessDenied, require
 from apps.authz.models import Role
 from apps.authz.selectors import has_it_role, roles_of
 from apps.authz.services import set_user_roles
@@ -110,8 +113,8 @@ def _forget_console_flags(user):
 
 
 @sensitive_variables("password")
-def create_user(actor, user, employee=None):
-    """Da de alta `user` con el rol base, contraseña generada y vinculado a `employee`.
+def create_user(actor, user, employee=None, roles=()):
+    """Da de alta `user` con los `roles` más el base, contraseña generada y vinculado a `employee`.
 
     Devuelve la contraseña inicial para mostrarla una sola vez; no se guarda ni se audita.
     La cuenta, su rol y su auditoría se guardan juntos o ninguno (FR-019, FR-031, FR-032;
@@ -124,7 +127,7 @@ def create_user(actor, user, employee=None):
         # empleado ya tomado habría interbloqueo.
         _lock_accounts_as_it_actor(actor, user)
         user.save()
-        set_user_roles(user, [])  # añade el base y quita cualquier marca de consola
+        set_user_roles(user, roles)  # añade el base y deriva del rol TI las marcas de consola
         _move_link(user, None, employee)
         values = {
             "username": user.username,
@@ -250,3 +253,40 @@ def set_password(actor, user, password):
     else:
         user.set_password(password)
     _save_password(actor, user, {"mode": "disabled" if password is None else "manual"})
+
+
+# --- Escrituras de la intranet (006): envuelven a las de la consola (research R4) ---
+
+
+@contextmanager
+def _denied_as_intranet(account):
+    """Toda negación de la intranet sale como `AccessDenied`, que es la que se audita (006 FR-030).
+
+    Las funciones de la consola lanzan `PermissionDenied` y siguen igual.
+    """
+    try:
+        yield
+    except PermissionDenied as error:
+        raise AccessDenied("users.manage", account) from error
+
+
+def create_account(actor, data, roles):
+    """Alta desde "Usuarios en sistema"; devuelve la contraseña inicial (006 FR-021).
+
+    `data` trae `username`, `employee` (o `None`), `first_name` y `last_name`; con empleado, el
+    nombre es el suyo y los recibidos se ignoran (FR-016). El formato del usuario lo valida el
+    formulario. Un usuario repetido o un empleado que ya no se puede vincular salen como
+    `ValidationError` de su campo.
+    """
+    employee = data["employee"]
+    names = {} if employee is not None else {k: data[k] for k in ("first_name", "last_name")}
+    account = User(username=data["username"], **names)
+    require(actor, "users.manage", account)
+    try:
+        with _denied_as_intranet(account):
+            return create_user(actor, account, employee, roles)
+    except IntegrityError:
+        # Otra persona tomó el nombre después de validar. Ya fuera de la transacción deshecha se
+        # ve su fila; si el choque es por otra causa, sigue siendo el error original.
+        account.validate_unique()
+        raise

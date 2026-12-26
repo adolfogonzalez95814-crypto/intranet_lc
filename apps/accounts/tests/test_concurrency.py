@@ -494,3 +494,39 @@ def test_the_current_employee_is_read_as_committed_even_under_repeatable_read(ti
     [event] = AuditLog.objects.filter(user=actor)
     new = {"id": chosen.pk, "label": str(chosen)}
     assert event.data == {"changes": {"employee": {"old": None, "new": new}}}
+
+
+# --- T615: dos altas a la vez desde la intranet (006 FR-014, FR-015; research R4) ---
+
+
+@pytest.mark.parametrize(
+    ("usernames", "shared_employee", "field", "message"),
+    [
+        (("mruiz", "MRUIZ"), False, "username", "Ya existe un usuario con ese nombre de usuario."),
+        (("mruiz", "lperez"), True, "employee", "Ese empleado ya tiene usuario."),
+    ],
+    ids=["mismo-usuario", "mismo-empleado"],
+)
+def test_two_creations_that_collide_create_only_the_first(
+    ti_pair, usernames, shared_employee, field, message
+):
+    one, other = ti_pair
+    ana = employee("0001") if shared_employee else None
+
+    def create(actor, username):
+        chosen = Employee.objects.get(pk=ana.pk) if ana else None
+        data = {"username": username, "employee": chosen, "first_name": "", "last_name": ""}
+        services.create_account(User.objects.get(pk=actor.pk), data, [])
+
+    with worker(lambda: create(other, usernames[1])) as second:
+        with transaction.atomic(), paused_before(second, is_audit_insert):
+            create(one, usernames[0])
+
+    assert isinstance(second.error, ValidationError), repr(second.error)
+    assert second.error.message_dict == {field: [message]}
+    created = User.objects.exclude(pk__in=[one.pk, other.pk]).get()
+    assert created.username == "mruiz"
+    if ana:
+        assert Employee.objects.get(pk=ana.pk).user_id == created.pk
+    [event] = AuditLog.objects.filter(action="users.create")
+    assert (event.user_id, event.entity_id) == (one.pk, str(created.pk))
