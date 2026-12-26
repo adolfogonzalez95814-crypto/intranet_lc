@@ -204,7 +204,20 @@ Vale para T615 y T617 a T619, en `apps/accounts/services.py`, con tests en `apps
     actual; si llega después, espera a que termine el guardado y manda lo que hizo TI.
     El rechequeo pidió además que, si falla el propio bloqueo, el informe de error de Django no lleve las
     contraseñas escritas: 2 pruebas más.
-- [ ] T620 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits completos de T615 a T619 (`apps/accounts/services.py` y sus pruebas, también las de `apps/authz/tests/`) contra FR-018, FR-020 a FR-031, FR-033 y FR-037, con atención a las transacciones, los bloqueos, las negaciones registradas y que la consola solo cambia en lo que dice T616. Los hallazgos se corrigen antes de la fase 5 y se anotan aquí
+- [X] T620 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits completos de T615 a T619 (`apps/accounts/services.py` y sus pruebas, también las de `apps/authz/tests/`) contra FR-018, FR-020 a FR-031, FR-033 y FR-037, con atención a las transacciones, los bloqueos, las negaciones registradas y que la consola solo cambia en lo que dice T616. Los hallazgos se corrigen antes de la fase 5 y se anotan aquí
+  - **Resultado (2026-12-26)**: aprobada, sin hallazgos críticos. `gentle-ai-verify` hizo fallar cada escritura, una
+    por una, y nada quedó a medias; con seis operaciones a la vez no hubo interbloqueos y siempre quedó una persona de
+    TI activa; 900 operaciones de la consola dan lo mismo que antes, salvo el nombre en la auditoría (T616).
+  - **Corregido aquí**: si RH corregía el nombre del empleado con la edición abierta, guardar sin cambios dejaba un
+    cambio de empleado falso en la auditoría; y unos roles propios manipulados, enviados con un estado de ventana
+    falso, se rechazaban sin dejar `DENY`. Ahora los roles propios se miran antes que la ventana desactualizada, y
+    el empleado propio, después. Además, 10 pruebas para reglas que ninguna protegía. El fallo de "Cambiar
+    contraseña" fue a T635.
+  - **Para tener en cuenta en T624**: en la cuenta propia, si los roles no llegan, el formulario debe pasar los
+    guardados; pasar los que mostró la ventana daría un 403 a quien solo la tenía desactualizada.
+  - **Aceptado**: el cifrado de la contraseña nueva se calcula con la cuenta bloqueada, menos de un segundo.
+  - **Cierre de la fase**: revisión nativa del rango `9e97fd4..cfbc04d` (riesgo y fiabilidad) aprobada sin hallazgos.
+    1620 pruebas en verde con la configuración real, cobertura del 99.90 % y `apps/authz` al 100 %.
 
 **Checkpoint**: las cuatro escrituras funcionan y están revisadas; en pantalla no cambia nada.
 
