@@ -298,7 +298,7 @@ Todo vive en [`apps/authz/`](../apps/authz):
 
 ### 9.3 Permisos efectivos (sin caché)
 
-`load_access(user)` los calcula **en cada petición** con dos consultas (roles y empleado) y deja en `request.user`: `perms`, `is_it`, `role_label`, `employee_id` y `department_id`. `is_it` dice si la persona tiene el rol `TI`, reconocido por su clave; solo lo consultan las reglas de §6, nunca una vista, un servicio ni una plantilla. El middleware la llama en las vistas privadas; en las públicas no consulta nada. Un cambio de rol se refleja en el siguiente clic.
+`load_access(user)` los calcula **en cada petición** con dos consultas (roles y empleado) y deja en `request.user`: `perms`, `is_it`, `role_label`, `employee_id`, `department_id` y `employee_name`. `employee_name` es el nombre y apellidos del empleado vinculado (`None` sin empleado) y lo lee `User.display_name`, así que mostrar el nombre no cuesta consultas. `is_it` dice si la persona tiene el rol `TI`, reconocido por su clave; solo lo consultan las reglas de §6, nunca una vista, un servicio ni una plantilla. El middleware la llama en las vistas privadas; en las públicas no consulta nada. Un cambio de rol se refleja en el siguiente clic.
 
 ### 9.4 Decisión
 

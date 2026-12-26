@@ -5,11 +5,22 @@ import re
 
 import pytest
 from django.contrib.auth import SESSION_KEY, get_user_model
+from django.test import Client
 from django.urls import reverse
 
 from apps.authz.models import Role, RolePermission
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
+from apps.employees.tests.helpers import (
+    HX,
+    account,
+    assert_saved,
+    card_names,
+    filled,
+    page_of,
+    window,
+)
+from apps.org.models import Branch, Department
 
 pytestmark = pytest.mark.django_db
 
@@ -38,24 +49,57 @@ def test_sidebar_falls_back_to_the_username_without_names(client):
     assert user_name(html) == "ana.lopez"
 
 
-def test_sidebar_shows_the_username_not_the_employee_email(client):
-    user = get_user_model().objects.create_user("alopez", "clave-Segura-123")
-    Employee.objects.create(
-        user=user,
-        employee_number="E-0001",
-        first_name="Ana",
-        last_name="López",
-        position="Analista",
-        email="ana.lopez@lopezcastro.com",
-        phone="5551234567",
-        birth_date=datetime.date(1990, 5, 17),
-        hire_date=datetime.date(2020, 1, 6),
-    )
+def linked_employee(user, **extra):
+    data = {
+        "employee_number": "E-0001",
+        "first_name": "Ana",
+        "last_name": "López",
+        "position": "Analista",
+        "email": "ana.lopez@lopezcastro.com",
+        "phone": "5551234567",
+        "birth_date": datetime.date(1990, 5, 17),
+        "hire_date": datetime.date(2020, 1, 6),
+    }
+    return Employee.objects.create(user=user, **(data | extra))
+
+
+@pytest.mark.parametrize("own_name", [{}, {"first_name": "Anita", "last_name": "Pérez"}])
+def test_sidebar_shows_the_employee_name_not_the_account_one(client, own_name):
+    """Spec 006 FR-032: con empleado manda su nombre, aunque la cuenta tenga otro."""
+    user = get_user_model().objects.create_user("alopez", "clave-Segura-123", **own_name)
+    linked_employee(user)
     client.force_login(user)
 
     html = client.get(reverse("core:home")).content.decode()
 
-    assert user_name(html) == "alopez"
+    assert user_name(html) == "Ana López"
+    assert "ana.lopez@lopezcastro.com" not in html
+    assert "Anita" not in html
+
+
+def test_a_name_corrected_by_hr_is_seen_on_the_next_request(client):
+    """Spec 006 FR-032 y SC-009: la misma sesión, y el mismo nombre que en el directorio."""
+    user = login_with_roles(client, "Empleado", username="alopez")
+    person = linked_employee(
+        user,
+        department=Department.objects.create(name="Sistemas"),
+        branch=Branch.objects.create(name="Matriz"),
+    )
+    assert user_name(client.get(reverse("core:home")).content.decode()) == "Ana López"
+    hr = Client()
+    hr.force_login(account("gestor", "RH"))
+    url = reverse("employees:update", args=[person.pk])
+    data = filled(window(hr.get(url, headers=HX)))
+
+    assert_saved(
+        hr.post(url, {**data, "first_name": "Ana María", "last_name": "López Ruiz"}, headers=HX),
+        "Cambios guardados.",
+    )
+
+    html = client.get(reverse("core:home")).content.decode()
+    assert user_name(html) == "Ana María López Ruiz"
+    directory = page_of(client.get(reverse("employees:directory")))
+    assert user_name(html) in card_names(directory)
 
 
 def user_role(html):

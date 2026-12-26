@@ -294,7 +294,7 @@ Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cer
 
 Implementado; la fuente es el código:
 
-- [`models.py`](../apps/accounts/models.py): `User` con nombre de usuario único y sin correo propio (desde la 003); `legacy_email` guarda el correo anterior de las cuentas migradas.
+- [`models.py`](../apps/accounts/models.py): `User` con nombre de usuario único y sin correo propio (desde la 003); `legacy_email` guarda el correo anterior de las cuentas migradas. `display_name` es el nombre que se muestra de la persona (spec 006, §7): el del empleado vinculado; sin empleado, el de la cuenta; sin nombre, el de usuario. La consola sigue mostrando el de la cuenta.
 - [`backends.py`](../apps/accounts/backends.py) y [`selectors.py`](../apps/accounts/selectors.py): quién entra lo decide un único backend, `UsernameOrEmailBackend` (nombre de usuario o correo del empleado vinculado), también en `/admin/login/`.
 - [`forms.py`](../apps/accounts/forms.py), [`urls.py`](../apps/accounts/urls.py) y [`templates/accounts/login.html`](../templates/accounts/login.html): acceso con la etiqueta "Usuario o correo" y el error genérico "Usuario o contraseña incorrectos", cambio voluntario de contraseña y salida por POST. Los mensajes se muestran también en el acceso, para que TI vea su propia clave al restablecerla.
 - [`services.py`](../apps/accounts/services.py), [`passwords.py`](../apps/accounts/passwords.py) y [`admin.py`](../apps/accounts/admin.py): alta sin contraseña (clave inicial generada y mostrada una vez), vínculo con el empleado y acción "Restablecer contraseña" con permiso `change`; auditan `users.create`, `users.update` y `users.reset_password`.

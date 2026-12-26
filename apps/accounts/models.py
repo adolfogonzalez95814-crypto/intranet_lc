@@ -5,6 +5,11 @@ from django.core.validators import RegexValidator
 from django.db import models, transaction
 
 
+def join_name(first_name, last_name):
+    """Nombre y apellidos como los escribe el directorio."""
+    return f"{first_name} {last_name}".strip()
+
+
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
@@ -151,3 +156,19 @@ class User(AbstractUser):
             return self.employee.email
         except ObjectDoesNotExist:
             return None
+
+    @property
+    def display_name(self):
+        """Nombre de la persona: el del empleado; si no, el de la cuenta; si no, el usuario.
+
+        `load_access` deja `employee_name` sin consultas aparte (PERMISOS §9.3). Sin él se lee el
+        empleado, que las listas traen con `select_related("employee")`.
+        """
+        if "employee_name" in self.__dict__:
+            name = self.employee_name
+        else:
+            try:
+                name = join_name(self.employee.first_name, self.employee.last_name)
+            except ObjectDoesNotExist:
+                name = None
+        return name or self.get_full_name() or self.username

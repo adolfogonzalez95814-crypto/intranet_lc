@@ -1,9 +1,13 @@
 """Tests de User y UserManager (FR-009, FR-010, FR-011; spec 003 FR-014)."""
 
+from datetime import date
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+
+from apps.employees.models import Employee
 
 User = get_user_model()
 pytestmark = pytest.mark.django_db
@@ -167,3 +171,42 @@ def test_full_save_leaves_deferred_fields_out(django_assert_num_queries):
         partial.save()
 
     assert User.objects.get(pk=pk).first_name == "Ana"
+
+
+# --- T605: nombre de la persona (006 FR-032, data-model) ---
+
+
+@pytest.mark.parametrize("own", [{}, {"first_name": "Anita", "last_name": "Pérez"}])
+def test_display_name_is_the_employee_name_when_linked(own):
+    user = User.objects.create_user("alopez", **own)
+    Employee.objects.create(
+        user=user,
+        employee_number="E-0001",
+        first_name="Ana",
+        last_name="López",
+        position="Analista",
+        email="ana.lopez@lopezcastro.com",
+        phone="555",
+        birth_date=date(1990, 5, 17),
+        hire_date=date(2020, 1, 6),
+    )
+
+    assert User.objects.get(pk=user.pk).display_name == "Ana López"
+    # Las listas lo traen con la cuenta: sin consultas aparte.
+    assert User.objects.select_related("employee").get(pk=user.pk).display_name == "Ana López"
+
+
+@pytest.mark.parametrize(
+    ("own", "expected"),
+    [
+        ({"first_name": "Ana", "last_name": "López Castro"}, "Ana López Castro"),
+        ({"first_name": "Ana"}, "Ana"),
+        ({"last_name": "López"}, "López"),
+        ({}, "alopez"),
+    ],
+)
+def test_display_name_without_employee(own, expected):
+    user = User.objects.create_user("alopez", **own)
+
+    assert User.objects.get(pk=user.pk).display_name == expected
+    assert User.objects.select_related("employee").get(pk=user.pk).display_name == expected
