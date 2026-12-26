@@ -8,8 +8,9 @@
 
 Segunda pestaña de "Empleados/Usuarios": TI ve las cuentas y las administra con las ventanas de la 005. No
 hay tablas nuevas. `apps/accounts` gana una lista, cinco ventanas y cuatro servicios que envuelven a los de la
-consola, que no cambia. `apps/authz` gana el permiso `users.manage` y la primera regla de bloqueo real (B6),
-que lo limita al rol TI. La barra lateral pasa a mostrar el nombre del empleado. Decisiones en
+consola, que solo cambia en que también registra el nombre. `apps/authz` gana el permiso `users.manage` y la
+primera regla de bloqueo real (B6), que lo limita al rol TI. La barra lateral pasa a mostrar el nombre del
+empleado. Decisiones en
 [research.md](research.md); estados, auditoría y parámetros en [data-model.md](data-model.md).
 
 **Riesgo alto**: quien use estas ventanas puede dar acceso total (ítem 2); se cambia la función que decide
@@ -106,8 +107,9 @@ y siguen igual.
   ese cambio, dar `users.manage` a otro rol abriría la pantalla. Con él, la vista, el servicio, la plantilla y
   el listado niegan sin código propio.
 - **La migración da el permiso** ([R1](research.md)): no depende de recordar `sync_permissions`.
-- **La consola no cambia** ([R4](research.md)): los servicios de la intranet envuelven a los suyos. FR-037 y
-  las negaciones auditadas van en la envoltura.
+- **La consola solo cambia en un registro** ([R4](research.md)): al modificar el nombre de una
+  cuenta. Por lo demás, los servicios de la intranet envuelven a los suyos. FR-037 y las negaciones auditadas van
+  en la envoltura.
 - **Cambio de empleado** ([R4](research.md)): el vínculo, la contraseña nueva y sus dos registros van en una
   transacción. Si algo falla, la cuenta queda como estaba.
 - **La contraseña existe en una sola respuesta** ([R5](research.md), [R6](research.md)): no usa los avisos de
@@ -121,12 +123,15 @@ y siguen igual.
 ## Verificación y riesgo
 
 - **Risk: ítems 2, 3 y 4.** Cada parte sensible va en su propio commit, para poder revisarla sola:
-  (a) permiso, regla B6, recurso `user`, migración, tabla de decisión y `docs/PERMISOS.md`; (b) `load_access`
+  (a) permiso, regla B6, recurso `user`, migración, tabla de decisión y `docs/PERMISOS.md`, en dos commits:
+  primero las reglas sin registro y después el permiso con B6, para que nunca exista sin ella; (b) `load_access`
   y el nombre en la barra lateral, que afectan a todas las páginas; (c) extracción de lo compartido, que toca
-  la pantalla de la 005; (d) servicios de la intranet; (e) la ventana que no se cierra, en `app.js`.
-- **Revisión independiente** (constitución, art. IV) de (a) y (d) contra FR-012, FR-018 y FR-020 a FR-031 y
-  FR-037, con las lentes risk y reliability. En (b) y (c), comprobar además que las pantallas actuales y la
-  consola no cambian.
+  la pantalla de la 005; (d) servicios de la intranet, un commit por servicio, y en otro el
+  nombre en la auditoría de `update_user`, que también usa la consola; (e) la ventana que no se cierra,
+  en `app.js`.
+- **Revisión independiente** (constitución, art. IV) de (a), (b) y (d), y al final de (e) y de las vistas que
+  muestran una contraseña o niegan, contra FR-012, FR-018, FR-020 a FR-032 y FR-037, con las lentes risk y reliability.
+  En (b) y (c), comprobar además que las pantallas actuales y la consola no cambian, salvo el nombre.
 - **Orden**: (a), (b) y (c) antes de la historia 1; (d) y (e) antes de la 2. Las historias 3, 4 y 5 no dependen
   entre sí.
 - **Prueba de B6 de punta a punta**: con `users.manage` dado a RH desde `/admin`, RH no ve las opciones, los

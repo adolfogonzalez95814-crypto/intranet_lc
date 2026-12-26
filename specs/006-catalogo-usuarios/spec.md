@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft
+**Status**: Aprobada (2026-12-25)
 
 **Input**: User description: "para la 006. La rama nueva sale de main. realiza las preguntas necesarias para desarrollar a detalle la spec"
 
@@ -33,6 +33,8 @@
 - Q: ¿Qué pasa con la pantalla de usuarios de `/admin`? → A: Se conserva igual, como respaldo.
 - Q: TI corrige el empleado de una cuenta y la persona anterior ya conoce la contraseña. ¿Qué hace el sistema al guardar? → A: Genera una contraseña nueva, que se muestra una sola vez, y cierra las sesiones: la persona anterior ya no puede entrar.
 - Q: ¿La búsqueda encuentra también por número de empleado? → A: No: solo por nombre de usuario, nombre de la persona y correo.
+- Q: Si TI cambia solo el nombre de una cuenta sin empleado, ¿queda en la auditoría? → A: Sí, con el nombre anterior y el nuevo, en la intranet y también en `/admin`, que hoy no lo registra.
+- Q: Otra persona de TI cambió el empleado, el usuario o el nombre de la cuenta mientras yo la tenía abierta. ¿Qué pasa al guardar? → A: No se guarda nada y se avisa, igual que con los roles y el estado. Vale en la intranet; `/admin` sigue comparando solo roles y estado.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -133,8 +135,8 @@ opciones de RH, quitárselo y comprobar que las pierde.
 4. **Given** la cuenta propia de quien edita, **When** abre "Editar", **Then** ve sus roles sin poder
    cambiarlos, y un envío manipulado se rechaza y no guarda nada.
 5. **Given** dos personas de TI con la misma cuenta abierta, **When** la segunda guarda después de que
-   la primera cambió los roles o el estado, **Then** no se guarda nada y se le avisa que los datos
-   cambiaron.
+   la primera cambió el usuario, el empleado, el nombre, los roles o el estado, **Then** no se guarda
+   nada y se le avisa que los datos cambiaron; la cuenta sigue como la dejó la primera.
 6. **Given** la edición abierta, **When** TI guarda sin cambiar nada, **Then** la ventana se cierra y
    no queda registro de auditoría.
 
@@ -291,12 +293,16 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
   todas las cuentas y no se quita. *Inferido:* junto al rol TI se avisa que da acceso total, también a
   la consola.
 - **FR-018**: Nadie DEBE poder cambiar sus propios roles (B2): en la cuenta propia se ven sin poder
-  editarse, y un envío manipulado se rechaza sin guardar nada y queda en la auditoría (FR-030).
+  editarse, y un envío manipulado se rechaza sin guardar nada y queda en la auditoría (FR-030). Su
+  propio nombre de usuario sí puede cambiarlo.
 - **FR-019**: Con errores, la ventana DEBE seguir abierta, conservar lo escrito y mostrar cada mensaje
   bajo su campo; no se guarda nada. Al guardar bien, la lista se actualiza conservando la búsqueda,
-  los filtros y la página.
-- **FR-020**: Si los roles o el estado de la cuenta cambiaron mientras la edición estaba abierta, NO DEBE
-  guardarse nada y DEBE avisarse, como en la consola (004).
+  los filtros y la página; si la cuenta guardada no los cumple, no aparece en ella.
+- **FR-020**: Si el nombre de usuario, el empleado, el nombre propio, los roles o el estado de la cuenta
+  cambiaron mientras la edición estaba abierta, NO DEBE guardarse nada y DEBE avisarse: "Los datos de esta
+  cuenta cambiaron mientras la editaba. No se guardó nada: revise los datos actuales y vuelva a
+  intentarlo.". Para seguir, se vuelve a abrir la edición. La consola conserva su regla, que solo compara
+  roles y estado (004).
 - **FR-037**: Cuando una cuenta deja de ser de su empleado, porque TI elige a otro, guardar DEBE además
   generar una contraseña nueva, mostrarla como en FR-021 y cerrar las sesiones de la cuenta: ocurre todo o
   nada. La ventana DEBE advertirlo junto al campo "Empleado" antes de guardar. *Inferido:* también al
@@ -335,7 +341,8 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
   cambiar ningún otro rol, permiso, cuenta ni vínculo.
 - **FR-029**: Cada alta, edición, activación, desactivación y restablecimiento DEBE dejar exactamente un
   registro de auditoría de la cuenta, con las mismas acciones y valores que en la consola (quién,
-  cuándo, valor anterior y nuevo; los roles elegidos van en el registro del alta). El cambio y su
+  cuándo, valor anterior y nuevo; los roles elegidos van en el registro del alta). Cambiar el
+  nombre o los apellidos propios de la cuenta también se registra, aunque no cambie nada más. El cambio y su
   registro se guardan juntos o ninguno; guardar sin cambios no registra nada. Si un cambio de empleado
   restableció la contraseña (FR-037), queda además el registro de ese restablecimiento.
 - **FR-030**: Cada escritura negada DEBE quedar en la auditoría, como define la 004. Las consultas no se
@@ -349,7 +356,8 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
   nombre del empleado, se ve en el siguiente clic. Sustituye el supuesto de la 003 de que ambos nombres
   no se relacionan.
 - **FR-033**: La administración de usuarios en `/admin` DEBE conservarse como está, con sus mismas reglas y
-  auditoría, incluida la pantalla donde TI escribe una contraseña. Ahí, cambiar el empleado no restablece la
+  auditoría, incluida la pantalla donde TI escribe una contraseña. Solo cambia que modificar el
+  nombre o los apellidos de una cuenta también queda en la auditoría (FR-029). Ahí, cambiar el empleado no restablece la
   contraseña (FR-037 vale solo en la intranet).
 - **FR-034**: El enlace "Ver el sitio" de `/admin` DEBE llevar a la pestaña "Usuarios en sistema".
 - **FR-035**: `seed_dev` DEBE agregar cuentas de prueba suficientes para llenar al menos dos páginas de

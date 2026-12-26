@@ -53,7 +53,9 @@ Cuentas `ti`, `rh`, `jefe` y `empleado` de `seed_dev`. Usa dos navegadores para 
    navegador, entrar con esa contraseña y ver nombre y rol en la barra lateral.
 3. **Edición** (`ti`, con `empleado` abierto en el otro navegador): agregar RH y ver sus opciones en el
    siguiente clic. Cambiar el empleado de una cuenta: aparece una contraseña nueva, y la sesión y la contraseña
-   anteriores dejan de servir. En la cuenta propia, roles y empleado se ven deshabilitados.
+   anteriores dejan de servir. En la cuenta propia, roles y empleado se ven deshabilitados. Con la
+   misma cuenta abierta en dos ventanas de TI, cambiar el empleado en una y un rol en la otra: la segunda no guarda
+   y avisa.
 4. **Contraseña** (`ti`): restablecer la de `empleado` con su sesión abierta: la pierde, la anterior no entra y
    la nueva sí. "Cancelar" no cambia nada. La tarjeta propia no ofrece la opción.
 5. **Activar y desactivar** (`ti`): desactivar a `empleado` corta su sesión y lo deja en el directorio; al
@@ -70,7 +72,7 @@ Cuentas `ti`, `rh`, `jefe` y `empleado` de `seed_dev`. Usa dos navegadores para 
 - **Contraseña**: buscarla en la auditoría, en `/admin` → historial y en la salida del servidor: no aparece.
 - **Sesión vencida con la ventana abierta**: se abre la pantalla de acceso completa.
 - **Consola**: en `/admin`, alta, edición, restablecimiento y desactivación funcionan como antes, y "Ver el
-  sitio" abre la pestaña.
+  sitio" abre la pestaña. Cambiar solo el nombre de una cuenta deja ahora un `users.update`.
 
 ## 6. Rendimiento con 2,000 cuentas (SC-008)
 

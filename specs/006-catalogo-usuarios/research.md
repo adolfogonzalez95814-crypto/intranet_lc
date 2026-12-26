@@ -48,8 +48,10 @@ un parcial (R9), ventanas (R10) y sesión vencida (R11) están en
 
 ## R4. Servicios: la intranet envuelve a los de la consola
 
-- **Decisión**: `create_user`, `update_user` y `reset_password` siguen siendo la única escritura y la consola
-  no cambia (FR-033). La intranet usa cuatro funciones nuevas en `apps/accounts/services.py`:
+- **Decisión**: `create_user`, `update_user` y `reset_password` siguen siendo la única escritura. La consola
+  solo cambia en un punto (FR-033): `update_user` guarda hoy `first_name` y `last_name` sin registrarlos, y pasa
+  a incluirlos en `changes` cuando cambian (FR-029). El alta sigue igual: el registro de la primera edición ya
+  trae el nombre anterior. La intranet usa cuatro funciones nuevas en `apps/accounts/services.py`:
 
   | Función | Hace, en una sola transacción | Devuelve |
   |---|---|---|
@@ -66,6 +68,10 @@ un parcial (R9), ventanas (R10) y sesión vencida (R11) están en
     se borraría, y ahora ese dato se ve en la tarjeta.
   - "Dejó de ser de su empleado" se decide con el vínculo leído dentro de la transacción (FR-037). Se guarda
     todo o nada; quedan `users.update` y `users.reset_password`.
+  - `seen_state` de la intranet resume usuario, empleado, nombre propio, roles y estado, y `update_account` lo
+    compara con la cuenta ya bloqueada (FR-020). El de la consola (`access_state`) solo lleva roles y estado y no
+    cambia. Sin esto, guardar una ventana vieja devolvería la cuenta al empleado anterior y, por FR-037, dejaría
+    sin acceso al nuevo.
 - **B2, B7 y el empleado propio**: las comprueban estas funciones con `actor.pk == account.pk`, después de
   `require()`, porque `users.manage` también sirve para editar la cuenta propia.
 - **Negaciones auditadas**: el middleware solo registra `AccessDenied`, y los servicios de cuentas lanzan
@@ -175,6 +181,7 @@ un parcial (R9), ventanas (R10) y sesión vencida (R11) están en
 | `authz/tests/test_permissions.py`, `test_initial_roles.py`, `test_sync_permissions.py`, `test_admin.py` | siete permisos; TI con `users.manage` |
 | `authz/tests/test_scope_filter.py` | la equivalencia se repite con el recurso `user` y con la regla sin tipo |
 | `authz/tests/test_decision_table.py` | filas 31 a 36 de `docs/PERMISOS.md` §12 |
+| `accounts/tests/test_services.py`, `test_admin.py` | cambiar solo el nombre deja un registro (R4) |
 | `core/tests/test_layout_auth.py` | nombre del empleado en la barra lateral (R10) |
 | `core/tests/test_views.py`, `employees/tests/test_directory.py` | pestañas; sin `users.view`, igual que en la 005 |
 
