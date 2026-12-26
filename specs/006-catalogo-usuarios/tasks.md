@@ -42,7 +42,12 @@ ventanas salen de la sección 006 de `design/mockups/README.md`; los mensajes nu
 
 **Purpose**: sacar de `apps/employees` lo que las dos pantallas usan igual. Nada cambia a la vista.
 
-- [ ] T601 Tests RED en `apps/core/tests/test_listing.py` y `apps/core/tests/test_windows.py` (nuevos) y extracción según research R11: los tamaños de página y `ListedChoiceField` pasan de `apps/employees/forms.py` a `apps/core/listing.py`; `_saved` pasa de `apps/employees/views.py` a `apps/core/windows.py`, con el nombre del evento como parámetro; `_paginacion.html`, `_campo.html` y `_encabezado.html` pasan de `apps/employees/templates/employees/` a `templates/partials/`. Las vistas, los formularios y las plantillas de empleados usan los nuevos sitios y no queda copia en los anteriores. La red de seguridad son las pruebas de `apps/employees/tests/`: siguen en verde sin cambiar lo que esperan (solo pueden cambiar un import). Commit `refactor(core): T601 …`
+- [X] T601 Tests RED en `apps/core/tests/test_listing.py` y `apps/core/tests/test_windows.py` (nuevos) y extracción según research R11: los tamaños de página y `ListedChoiceField` pasan de `apps/employees/forms.py` a `apps/core/listing.py`; `_saved` pasa de `apps/employees/views.py` a `apps/core/windows.py`, con el nombre del evento como parámetro; `_paginacion.html`, `_campo.html` y `_encabezado.html` pasan de `apps/employees/templates/employees/` a `templates/partials/`. Las vistas, los formularios y las plantillas de empleados usan los nuevos sitios y no queda copia en los anteriores. La red de seguridad son las pruebas de `apps/employees/tests/`: siguen en verde sin cambiar lo que esperan (solo pueden cambiar un import). Commit `refactor(core): T601 …`
+  - **Resultado (2026-12-25)**: 1313 pruebas en verde (1303 antes, más 10 nuevas) y cobertura del 99.88 %. Las
+    pruebas de empleados no cambiaron. El HTML del directorio (tres páginas, completas y con HTMX), de las cuatro
+    ventanas y de la respuesta al guardar es idéntico byte a byte al anterior. La función se llama
+    `saved(request, text, event, level)`. `_paginacion.html` recibe `url_name`, `filters_id` y `list_id`: T609
+    debe pasarle los suyos.
 - [ ] T602 Comprobar con `ui-verifier` que el directorio de empleados y sus ventanas de alta y edición coinciden con `specs/005-empleados/capturas/` (`directorio-ti.png`, `directorio-paginacion.png`, `ventana-alta.png`, `ventana-alta-errores.png`, `ventana-edicion.png`) después de T601 (quickstart §7). No se reemplaza ninguna captura; el resultado se anota aquí
 
 **Checkpoint**: "Empleados/Usuarios" se ve y funciona igual que en la 005.

@@ -1,6 +1,6 @@
 {# Contenido de la ventana de reactivación. Con `block_reason` solo explica y deja cerrar. #}
 <div class="window" data-ui="reactivate-modal">
-  {% include "employees/_encabezado.html" %}
+  {% include "partials/_encabezado.html" %}
   {% if block_reason %}
     <div class="window__body">
       <p class="window__lead">{{ employee.first_name }} {{ employee.last_name }}</p>

@@ -1,6 +1,6 @@
 {# Contenido de la ventana de baja. Con `block_reason` solo explica y deja cerrar. El foco empieza en "Cancelar" o "Cerrar": la acción destructiva nunca es la de por omisión. #}
 <div class="window" data-ui="deactivate-modal">
-  {% include "employees/_encabezado.html" %}
+  {% include "partials/_encabezado.html" %}
   {% if block_reason %}
     <div class="window__body">
       <p class="window__lead">{{ employee.first_name }} {{ employee.last_name }}</p>

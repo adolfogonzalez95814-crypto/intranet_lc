@@ -17,7 +17,7 @@
         {% include "employees/_tarjeta.html" %}
       {% endfor %}
     </ul>
-    {% include "employees/_paginacion.html" %}
+    {% include "partials/_paginacion.html" with url_name="employees:directory" filters_id="directory-filters" list_id="employee-list" %}
   {% else %}
     <p class="employee-list__empty" data-ui="list-empty">No se encontraron empleados con esos filtros.</p>
     {# Sin paginación no hay "Mostrar": el tamaño elegido no debe perderse al ampliar la búsqueda. #}
