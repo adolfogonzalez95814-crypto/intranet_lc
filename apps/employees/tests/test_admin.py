@@ -1,7 +1,9 @@
 import datetime
+import re
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.employees.models import Employee
@@ -122,6 +124,57 @@ def test_changing_email_to_another_employees_is_rejected_and_nothing_changes(ti_
     assert "Ese correo ya pertenece a otro empleado." in response.content.decode()
     assert Employee.objects.get(pk=luis.pk).email == "luis@lopezcastro.com"
     assert not AuditLog.objects.filter(action="employees.update").exists()
+
+
+# --- 005 FR-014: los límites de fechas valen también aquí ---
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        (
+            "hire_date",
+            "2008-05-16",
+            "La persona debe tener al menos 18 años en su fecha de ingreso.",
+        ),
+        (
+            "hire_date",
+            "2027-12-25",
+            "La fecha de ingreso puede ser como máximo dentro de un año.",
+        ),
+        (
+            "birth_date",
+            "1926-12-23",
+            "La fecha de nacimiento no puede ser de hace más de 100 años.",
+        ),
+    ],
+)
+def test_dates_out_of_limits_are_rejected(ti_client, monkeypatch, field, value, message):
+    monkeypatch.setattr(timezone, "localdate", lambda *a, **k: datetime.date(2026, 12, 24))
+    ana = make_employee()
+
+    for url, data in ((ADD, form_data(employee_number="E-9")), (change_url(ana), form_data(ana))):
+        response = ti_client.post(url, {**data, field: value})
+        assert response.status_code == 200
+        assert response.context["adminform"].form.errors == {field: [message]}
+
+    assert list(Employee.objects.values_list("birth_date", "hire_date")) == [
+        (datetime.date(1990, 5, 17), datetime.date(2020, 1, 6))
+    ]
+    assert not AuditLog.objects.filter(action__startswith="employees.").exists()
+
+
+@pytest.mark.parametrize("field", ["birth_date", "hire_date"])
+def test_a_missing_date_is_an_error_of_its_field(ti_client, field):
+    response = ti_client.post(ADD, form_data(**{field: ""}))
+    assert response.status_code == 200
+    assert list(response.context["adminform"].form.errors) == [field]
+
+
+def test_console_keeps_its_date_field(ti_client):
+    html = ti_client.get(ADD).content.decode()
+    for field in ("birth_date", "hire_date"):
+        assert re.search(rf'<input type="text" name="{field}" class="vDateField"', html)
 
 
 # --- US3-5/6: jefe directo ---
@@ -356,3 +409,42 @@ def test_account_without_console_access_cannot_open_employees(client):
         assert client.get(url).status_code == 302
     client.post(ADD, form_data())
     assert Employee.objects.count() == 0
+
+
+# --- T528: otra persona guarda antes, con el formulario ya validado (FR-013) ---
+
+
+@pytest.mark.parametrize("form", ["alta", "edicion"])
+def test_a_rejection_of_the_service_is_shown_and_saves_nothing(ti_client, monkeypatch, form):
+    from django.contrib.admin.models import LogEntry
+
+    from apps.employees import services
+
+    save = services.save_employee
+    ana = make_employee("E-0001")
+    luis = make_employee("E-0002", first="Luis")
+
+    def save_late(actor, employee):
+        if form == "alta":
+            make_employee("E-0003", first="Otra")
+        else:
+            Employee.objects.filter(pk=luis.pk).update(manager=ana)
+        return save(actor, employee)
+
+    monkeypatch.setattr(services, "save_employee", save_late)
+    if form == "alta":
+        url, expected = ADD, "Ya existe un empleado con ese número."
+        data = form_data(employee_number="E-0003", email="nueva@lopezcastro.com")
+    else:
+        url, expected = change_url(ana), "Ese jefe forma un ciclo de jefes."
+        data = form_data(ana, manager=luis.pk, position="Otro")
+
+    response = ti_client.post(url, data, follow=True)
+
+    assert response.redirect_chain == [(url, 302)]
+    assert [str(message) for message in response.context["messages"]] == [expected]
+    ana.refresh_from_db()
+    assert (ana.manager_id, ana.position) == (None, "Analista")
+    assert not Employee.objects.filter(email="nueva@lopezcastro.com").exists()
+    assert not AuditLog.objects.exists()
+    assert not LogEntry.objects.exists()

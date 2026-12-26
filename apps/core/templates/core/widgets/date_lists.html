@@ -1,0 +1,3 @@
+<div class="date-lists"{% if widget.data_ui %} data-ui="{{ widget.data_ui }}"{% endif %}>
+{% for widget in widget.subwidgets %}<span class="date-lists__list">{% include widget.template_name %}<span class="material-symbols-outlined date-lists__arrow" aria-hidden="true">expand_more</span></span>
+{% endfor %}</div>

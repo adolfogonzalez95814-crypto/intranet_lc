@@ -84,29 +84,47 @@ def login_with_roles(client, *names, username="ana.lopez"):
         ((), "Sin rol"),
     ],
 )
-def test_sidebar_shows_the_real_role_and_only_home(client, names, expected):
+def test_sidebar_shows_the_real_role_and_the_entries_of_its_permissions(client, names, expected):
     login_with_roles(client, *names)
 
     html = client.get(reverse("core:home")).content.decode()
 
     assert user_role(html) == expected
     assert "Rol del usuario" not in html
-    assert "Empleados/Usuarios" not in html
-    (home,) = nav_items(html)
+    home, *others = nav_items(html)
     assert "Home" in home
     assert 'aria-current="page"' in home
+    # Sin roles no hay `employees.view`: ni la entrada ni su texto.
+    assert len(others) == (1 if names else 0)
+    assert ("Empleados/Usuarios" in html) == bool(names)
+    for entry in others:
+        assert "Empleados/Usuarios" in entry
+        assert f'href="{reverse("employees:directory")}"' in entry
+        assert "aria-current" not in entry
 
 
-def test_home_is_not_marked_on_another_page(client):
+def test_employees_entry_is_the_active_one_in_the_directory(client):
+    login_with_roles(client, "Empleado")
+
+    html = client.get(reverse("employees:directory")).content.decode()
+
+    home, employees = nav_items(html)
+    assert "aria-current" not in home
+    assert "Empleados/Usuarios" in employees
+    assert 'aria-current="page"' in employees
+
+
+def test_no_entry_is_marked_on_another_page(client):
     login_with_roles(client, "TI")
 
     html = client.get(reverse("accounts:password_change")).content.decode()
 
-    (home,) = nav_items(html)
+    home, employees = nav_items(html)
     assert "aria-current" not in home
+    assert "Empleados/Usuarios" in employees
+    assert "aria-current" not in employees
     assert user_role(html) == "TI"
     assert "Rol del usuario" not in html
-    assert "Empleados/Usuarios" not in html
 
 
 @pytest.mark.urls("tests.urls_authz")
@@ -116,8 +134,9 @@ def test_module_entry_and_role_follow_the_roles_on_the_next_click(client):
     html = client.get("/modulo/").content.decode()
     assert 'data-ui="test-module"' in html
     assert user_role(html) == "RH"
-    (home,) = nav_items(html)
+    home, employees = nav_items(html)
     assert "aria-current" not in home
+    assert "aria-current" not in employees
 
     set_user_roles(user, [])
     html = client.get("/modulo/").content.decode()

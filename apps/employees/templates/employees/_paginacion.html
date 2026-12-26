@@ -1,0 +1,41 @@
+<nav class="pagination-bar" data-ui="pagination" aria-label="Paginación">
+  <div class="pagination-bar__size">
+    <label for="page-size">Mostrar:</label>
+    {# Se redibuja con la lista, así que pide por su cuenta; `form` lo suma a los filtros. #}
+    <select class="pagination-bar__select" id="page-size" name="mostrar" form="directory-filters" data-ui="page-size" hx-get="{% url 'employees:directory' %}" hx-trigger="change" hx-include="#directory-filters">
+      {% for size in page_sizes %}
+        <option value="{{ size }}"{% if size == filters.page_size %} selected{% endif %}>{{ size }}</option>
+      {% endfor %}
+    </select>
+    <span class="material-symbols-outlined pagination-bar__arrow" aria-hidden="true">expand_more</span>
+  </div>
+  {# Los `id` permiten a htmx devolver el foco al mismo control tras cambiar la lista. `show` lleva la vista al inicio de la lista; sin nombrarla, htmx iría al contador, que llega aparte. #}
+  <ul class="pagination-bar__pages" hx-swap="outerHTML show:#employee-list:top">
+    <li>
+      {% if page.has_previous %}
+        {% querystring link_params pagina=page.previous_page_number as query %}
+        <a class="pagination-bar__step" id="page-previous" href="{% url 'employees:directory' %}{{ query }}" hx-get="{% url 'employees:directory' %}{{ query }}"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span><span>Anterior</span></a>
+      {% else %}
+        <span class="pagination-bar__step pagination-bar__step--disabled" aria-disabled="true"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span><span>Anterior</span></span>
+      {% endif %}
+    </li>
+    {% for number in page_range %}
+      <li>
+        {% if number == page.paginator.ELLIPSIS %}
+          <span class="pagination-bar__gap">…</span>
+        {% else %}
+          {% querystring link_params pagina=number as query %}
+          <a class="pagination-bar__item" id="page-{{ number }}" data-ui="page-item" href="{% url 'employees:directory' %}{{ query }}" hx-get="{% url 'employees:directory' %}{{ query }}"{% if number == page.number %} aria-current="page"{% endif %}>{{ number }}</a>
+        {% endif %}
+      </li>
+    {% endfor %}
+    <li>
+      {% if page.has_next %}
+        {% querystring link_params pagina=page.next_page_number as query %}
+        <a class="pagination-bar__step" id="page-next" href="{% url 'employees:directory' %}{{ query }}" hx-get="{% url 'employees:directory' %}{{ query }}"><span>Siguiente</span><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+      {% else %}
+        <span class="pagination-bar__step pagination-bar__step--disabled" aria-disabled="true"><span>Siguiente</span><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></span>
+      {% endif %}
+    </li>
+  </ul>
+</nav>

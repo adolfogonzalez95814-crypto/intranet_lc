@@ -1,17 +1,17 @@
 {% load static %}<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": true, "error": true, "select": ".error-card", "swapOverride": "afterbegin", "ignoreTitle": true}]}'>
 <script>
   (function () {
+    var saved = null;
     try {
-      var saved = window.localStorage.getItem("sidebar");
-      if (saved === "open" || saved === "closed") {
-        document.documentElement.setAttribute("data-sidebar", saved);
-      } else if (window.matchMedia("(min-width:1280px)").matches) {
-        document.documentElement.setAttribute("data-sidebar", "open");
-      } else {
-        document.documentElement.setAttribute("data-sidebar", "closed");
-      }
+      saved = window.localStorage.getItem("sidebar");
     } catch (e) {}
+    var state = window.matchMedia("(min-width: 1280px)").matches ? "open" : "closed";
+    if (saved === "open" || saved === "closed") state = saved;
+    // En el teléfono tapa el contenido: cada página empieza con ella cerrada.
+    if (window.matchMedia("(max-width: 767.98px)").matches) state = "closed";
+    document.documentElement.setAttribute("data-sidebar", state);
   })();
 </script>
 <link rel="stylesheet" href="{% static 'css/tokens.css' %}">

@@ -49,7 +49,7 @@ def test_row_02_a_retired_code_still_in_the_database_is_denied(org):
     ).exists()
 
 
-def test_row_11_department_scope_without_department_is_denied(org):
+def test_row_11_department_scope_without_department_is_denied(base_role_004, org):
     assert not can(org, "boss_nodept", record="no_department")
     assert not can(org, "boss_no_employee", record="no_department")
 
@@ -70,19 +70,19 @@ def test_row_20_boss_views_an_employee_of_the_department(org):
     assert can(org, "boss_a", record="luis")
 
 
-def test_row_21_boss_cannot_view_another_department(org):
-    assert not can(org, "boss_a", record="ana")
+def test_row_21_boss_views_another_department_through_the_base_role(org):
+    assert can(org, "boss_a", record="ana")
 
 
 def test_row_22_employee_views_their_own_record(org):
     assert can(org, "luis", record="luis")
 
 
-def test_row_23_employee_cannot_view_someone_else(org):
-    assert not can(org, "luis", record="eva")
+def test_row_23_employee_views_someone_else(org):
+    assert can(org, "luis", record="eva")
 
 
-def test_row_24_direct_manager_views_a_report_of_another_department(org):
+def test_row_24_direct_manager_views_a_report_of_another_department(base_role_004, org):
     assert can(org, "ana", record="luis")
 
 
@@ -112,7 +112,25 @@ def test_row_26_a_block_rule_also_beats_a_grant_rule(org, monkeypatch):
     assert not can(org, "ana", record="luis")
 
 
-def test_direct_manager_rule_only_grants_viewing_direct_reports(org):
+def test_row_27_department_scope_on_another_department_is_denied(base_role_004, org):
+    assert not can(org, "boss_a", record="ana")
+    assert can(org, "boss_a", record="luis")  # paso 9: el suyo sí
+
+
+def test_row_28_own_scope_on_someone_else_is_denied(base_role_004, org):
+    assert not can(org, "luis", record="eva")
+
+
+def test_row_29_own_scope_on_the_own_record_is_allowed(base_role_004, org):
+    assert can(org, "luis", record="luis")
+
+
+def test_row_30_employee_cannot_view_their_own_documents(org):
+    assert not can(org, "luis", "documents.view", "luis")
+    assert not can(org, "luis", "documents.view")
+
+
+def test_direct_manager_rule_only_grants_viewing_direct_reports(base_role_004, org):
     assert not can(org, "ana", "employees.manage", "luis")
     assert not can(org, "ana", "documents.view", "luis")
     # boss_a es jefe de boss_b, que es de Sistemas; no de quien le reporte a boss_b.
@@ -120,12 +138,12 @@ def test_direct_manager_rule_only_grants_viewing_direct_reports(org):
     assert not can(org, "boss_a", record="pepe")
 
 
-def test_department_scope_includes_the_own_record(org):
+def test_department_scope_includes_the_own_record(base_role_004, org):
     assert can(org, "boss_a", record="boss_a")
     assert can(org, "boss_nodept", record="boss_nodept")
 
 
-def test_account_without_employee_only_meets_own_and_all(org):
+def test_account_without_employee_only_meets_own_and_all(base_role_004, org):
     assert not can(org, "boss_no_employee", record="no_account_a")
     assert can(org, "technical", record="no_department")
 
@@ -174,7 +192,7 @@ def test_a_user_read_from_the_database_is_loaded_once(org, django_assert_num_que
 def test_the_loaded_attributes_describe_the_person(org):
     user = org.users["boss_a"]
     authorize(user, VIEW)
-    assert user.perms == {VIEW: "department", "documents.view": "own"}
+    assert user.perms == {VIEW: "all"}
     assert user.employee_id == org.employees["boss_a"].pk
     assert user.department_id == org.finance.pk
     technical = org.users["technical"]
@@ -182,12 +200,13 @@ def test_the_loaded_attributes_describe_the_person(org):
     assert (technical.employee_id, technical.department_id) == (None, None)
 
 
-def test_a_record_of_an_undeclared_type_fails_loudly(org):
+def test_a_record_of_an_undeclared_type_fails_loudly(base_role_004, org):
+    """Solo con alcance propio o departamento: *todos* concede en el paso 8, sin ver el registro."""
     with pytest.raises(TypeError, match="Department"):
         authorize(org.users["luis"], VIEW, org.finance)
 
 
-def test_an_unknown_scope_in_the_database_grants_nothing(org):
+def test_an_unknown_scope_in_the_database_grants_nothing(base_role_004, org):
     """La BD no lo impide si alguien escribe sin pasar por `clean()`."""
     permission = Permission.objects.get(code=VIEW)
     role = Role.objects.create(name="Dañado")

@@ -117,7 +117,7 @@ from django.test.utils import CaptureQueriesContext  # noqa: E402
 
 from apps.audit.models import AuditLog  # noqa: E402
 from apps.authz.authorize import authorize  # noqa: E402
-from apps.authz.models import Role  # noqa: E402
+from apps.authz.models import Role, RolePermission  # noqa: E402
 from apps.authz.services import set_user_roles  # noqa: E402
 from apps.employees.models import Employee  # noqa: E402
 from apps.org.models import Department  # noqa: E402
@@ -501,6 +501,10 @@ def colleague(mruiz):
     other = make_employee("E-0011", "Pedro", "Soto", "pedro.soto@lopezcastro.com")
     Employee.objects.filter(pk__in=[own.pk, other.pk]).update(department=department)
     Employee.objects.filter(pk=own.pk).update(user=mruiz)
+    # El rol inicial ya ve a todos (005, FR-028): vuelve a "propio" para que Jefe aporte algo.
+    RolePermission.objects.filter(
+        role__system_key=Role.BASE, permission__code="employees.view"
+    ).update(scope="own")
     return Employee.objects.get(pk=other.pk)
 
 
@@ -952,3 +956,179 @@ def test_list_orders_role_names_by_name_not_by_creation(ti_client, mruiz):
     cells = role_cells(ti_client.get(LIST_URL).content.decode())
 
     assert cells["mruiz"] == "Auditor, Empleado"
+
+
+# --- FR-025 de la 005: la baja de un empleado no se deshace desde su cuenta (T525) ---
+
+
+def leave(employee):
+    """Como queda tras una baja: el empleado y, si la tiene, su cuenta."""
+    Employee.objects.filter(pk=employee.pk).update(is_active=False)
+    User.objects.filter(employee=employee).update(is_active=False)
+
+
+def assert_nothing_recorded():
+    from django.contrib.admin.models import LogEntry
+
+    assert not AuditLog.objects.exists()
+    assert not LogEntry.objects.exists()
+
+
+@pytest.mark.parametrize("left", ["antes", "con-el-formulario-abierto"])
+def test_the_account_of_an_employee_who_left_is_not_activated(ti_client, client, ana, alopez, left):
+    """US5-5. En el segundo caso la cuenta ya estaba inactiva: su estado no delata la baja."""
+    User.objects.filter(pk=alopez.pk).update(is_active=False)
+    if left == "antes":
+        leave(ana)
+    data = change_data(ti_client, alopez, username="otro", roles=[role("RH").pk])
+    leave(ana)
+    before = account_state(alopez)
+
+    response = ti_client.post(change_url(alopez), data, follow=True)
+
+    assert response.redirect_chain == [(change_url(alopez), 302)]
+    assert messages_of(response) == [
+        "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."
+    ]
+    assert account_state(alopez) == before
+    assert not can_enter(client, "alopez")
+    assert_nothing_recorded()
+
+
+def test_who_left_is_offered_only_in_their_own_account(ti_client, ana, luis, alopez, mruiz):
+    leave(ana)
+    leave(luis)
+
+    assert employee_options(ti_client.get(ADD_URL).content.decode()) == []
+    assert employee_options(ti_client.get(change_url(mruiz)).content.decode()) == []
+    html = ti_client.get(change_url(alopez)).content.decode()
+    assert employee_options(html) == [str(ana.pk)]
+    assert f'<option value="{ana.pk}" selected>' in html
+
+
+@pytest.mark.parametrize("form", ["alta", "edicion"])
+def test_linking_who_left_with_a_forged_post_is_rejected(ti_client, luis, mruiz, form):
+    leave(luis)
+    before = account_state(mruiz)
+
+    if form == "alta":
+        response = _add(ti_client, username="nueva", employee=luis.pk)
+    else:
+        data = change_data(ti_client, mruiz, username="otro", employee=luis.pk)
+        response = ti_client.post(change_url(mruiz), data)
+
+    assert response.status_code == 200
+    assert list(response.context["adminform"].form.errors) == ["employee"]
+    assert account_state(mruiz) == before
+    assert set(User.objects.values_list("username", flat=True)) == {"ti", "mruiz"}
+    assert_nothing_recorded()
+
+
+@pytest.mark.parametrize("operation", ["create_user", "update_user"])
+def test_an_employee_who_leaves_while_saving_is_not_linked(
+    ti_client, luis, mruiz, monkeypatch, operation
+):
+    """La baja se confirma cuando el formulario ya aceptó al empleado."""
+    from apps.accounts import services
+
+    save = getattr(services, operation)
+
+    def save_late(*args, **kwargs):
+        leave(luis)
+        return save(*args, **kwargs)
+
+    before = account_state(mruiz)
+    monkeypatch.setattr(services, operation, save_late)
+    if operation == "create_user":
+        response = _add(ti_client, username="nueva", employee=luis.pk)
+    else:
+        data = change_data(ti_client, mruiz, username="otro", employee=luis.pk)
+        response = ti_client.post(change_url(mruiz), data, follow=True)
+
+    assert messages_of(response) == [
+        "Ese empleado está dado de baja; reactívalo primero en el directorio."
+    ]
+    assert account_state(mruiz) == before
+    assert set(User.objects.values_list("username", flat=True)) == {"ti", "mruiz"}
+    assert_nothing_recorded()
+
+
+def test_the_account_of_who_left_still_admits_other_changes(ti_client, ana, alopez):
+    leave(ana)
+    data = change_data(ti_client, alopez, username="ana.lopez", roles=[role("RH").pk])
+    del data["is_active"]
+
+    ti_client.post(change_url(alopez), data)
+
+    state = ("ana.lopez", False, False, False, ["Empleado", "RH"], ana.pk)
+    assert account_state(alopez) == state
+    [event] = update_events()
+    assert set(event.data["changes"]) == {"username", "roles"}
+
+
+# --- T532: desactivar una cuenta cierra sus sesiones (005 FR-037) ---
+
+
+def is_inside(visitor):
+    return visitor.get("/").status_code == 200
+
+
+def set_active(client, user, active):
+    data = change_data(client, user)
+    if not active:
+        del data["is_active"]
+    assert client.post(change_url(user), data).status_code == 302
+
+
+def test_a_session_from_before_the_deactivation_does_not_come_back(ti_client, mruiz):
+    visitors = [session_of(mruiz), session_of(mruiz)]
+    colleague = session_of(make_account("otra"))
+    assert all(is_inside(visitor) for visitor in (*visitors, colleague))
+
+    set_active(ti_client, mruiz, False)
+    # Sin una petición intermedia: el navegador se quedó abierto y nadie lo usó.
+    set_active(ti_client, mruiz, True)
+
+    assert not any(is_inside(visitor) for visitor in visitors)
+    assert is_inside(colleague) and is_inside(ti_client)
+    assert is_inside(session_of(mruiz))
+
+
+def test_a_session_opened_while_the_account_was_being_deactivated_does_not_come_back(
+    ti_client, mruiz
+):
+    """Entró con la cuenta aún activa y su sesión se guardó después de la desactivación."""
+    set_active(ti_client, mruiz, False)
+    late = session_of(mruiz)
+    assert not is_inside(late)
+
+    set_active(ti_client, mruiz, True)
+
+    assert not is_inside(late)
+
+
+def test_other_changes_to_an_account_keep_its_sessions(ti_client, mruiz):
+    visitor = session_of(mruiz)
+
+    data = change_data(ti_client, mruiz, username="otro", roles=[role("RH").pk])
+    assert ti_client.post(change_url(mruiz), data).status_code == 302
+
+    assert account_state(mruiz)[0] == "otro"
+    assert is_inside(visitor)
+
+
+def test_if_the_deactivation_fails_the_session_stays(ti_client, mruiz, monkeypatch):
+    from apps.accounts import services
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    visitor = session_of(mruiz)
+    data = change_data(ti_client, mruiz)
+    del data["is_active"]
+    monkeypatch.setattr(services, "log_event", boom)
+
+    with pytest.raises(RuntimeError):
+        ti_client.post(change_url(mruiz), data)
+
+    assert is_inside(visitor)

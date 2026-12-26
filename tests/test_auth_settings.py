@@ -1,9 +1,12 @@
 """Ajustes de acceso y sesión (FR-009, FR-011)."""
 
 from django.conf import settings
+from django.contrib.auth.middleware import LoginRequiredMiddleware
+from django.utils.module_loading import import_string
 
 AUTH_MIDDLEWARE = "django.contrib.auth.middleware.AuthenticationMiddleware"
-LOGIN_REQUIRED = "django.contrib.auth.middleware.LoginRequiredMiddleware"
+DJANGO_LOGIN_REQUIRED = "django.contrib.auth.middleware.LoginRequiredMiddleware"
+LOGIN_REQUIRED = "apps.core.middleware.HtmxLoginRequiredMiddleware"
 PERMISSIONS = "apps.authz.middleware.PermissionsMiddleware"
 
 
@@ -11,6 +14,12 @@ def test_login_required_middleware_runs_right_after_authentication():
     middleware = list(settings.MIDDLEWARE)
     assert LOGIN_REQUIRED in middleware
     assert middleware.index(LOGIN_REQUIRED) == middleware.index(AUTH_MIDDLEWARE) + 1
+
+
+def test_own_middleware_replaces_the_one_from_django():
+    """Spec 005 R11: la subclase conserva el acceso obligatorio y ocupa su lugar, no se suma."""
+    assert DJANGO_LOGIN_REQUIRED not in settings.MIDDLEWARE
+    assert issubclass(import_string(LOGIN_REQUIRED), LoginRequiredMiddleware)
 
 
 def test_permissions_middleware_runs_right_after_login_required():

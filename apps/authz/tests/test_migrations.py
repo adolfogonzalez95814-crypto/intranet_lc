@@ -1,6 +1,8 @@
 """Roles de las cuentas que ya existían (spec 004, US3; FR-018, SC-003; research R7)."""
 
 import datetime
+from importlib import import_module
+from unittest.mock import Mock
 
 import pytest
 from django.contrib.auth import authenticate
@@ -13,6 +15,11 @@ pytestmark = pytest.mark.django_db(transaction=True)
 EMPTY = [("authz", "0001_initial"), ("audit", "0001_initial")]
 BEFORE = [("authz", "0002_initial_roles"), ("audit", "0001_initial")]
 AFTER = [("authz", "0003_assign_roles"), ("audit", "0001_initial")]
+
+DIRECTORY = [("authz", "0004_directory_for_everyone"), ("audit", "0001_initial")]
+
+OLD_DESCRIPTION = "Rol base de todas las cuentas: ve su propio registro y sus documentos"
+NEW_DESCRIPTION = "Rol base de todas las cuentas: ve el directorio de empleados"
 
 PASSWORD = "clave-Segura-123"
 NO_CONSOLE = "Sin acceso a la consola:"
@@ -220,3 +227,156 @@ def test_a_missing_role_changes_nothing_and_the_migration_can_run_again(before):
         ("ti", "Sistemas"),
         ("eva", "RH"),
     }
+
+
+# --- 0004: el directorio para todos (spec 005; FR-028 a FR-030, SC-009; research R1) ---
+
+
+@pytest.fixture
+def before_directory():
+    """Estado previo a la 0004, con los roles recién cargados."""
+    _migrate(EMPTY)
+    yield _migrate(AFTER)
+    _migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+
+
+def _base_grants(apps, code):
+    return apps.get_model("authz", "RolePermission").objects.filter(
+        role__system_key="base", permission__code=code
+    )
+
+
+def _base(apps):
+    """Permisos y alcances del rol base."""
+    items = apps.get_model("authz", "RolePermission").objects.filter(role__system_key="base")
+    return dict(items.values_list("permission__code", "scope"))
+
+
+def _description(apps):
+    return apps.get_model("authz", "Role").objects.get(system_key="base").description
+
+
+def _rest(apps):
+    """Todo lo que la 0004 no puede tocar: otros roles, el catálogo y la auditoría."""
+
+    def rows(app, model, queryset=None):
+        objects = apps.get_model(app, model).objects
+        return list((queryset or objects.all()).order_by("pk").values())
+
+    roles = apps.get_model("authz", "Role").objects.all()
+    grants = apps.get_model("authz", "RolePermission").objects.all()
+    return {
+        "roles": rows("authz", "Role", roles.exclude(system_key="base")),
+        "grants": rows("authz", "RolePermission", grants.exclude(role__system_key="base")),
+        "permissions": rows("authz", "Permission"),
+        "audit": rows("audit", "AuditLog"),
+    }
+
+
+def _role_created_by_it(apps):
+    """Un rol propio con los mismos valores que tenía el base: no se le puede tocar."""
+    role = apps.get_model("authz", "Role").objects.create(name="Auditor")
+    permissions = apps.get_model("authz", "Permission").objects
+    for code in ("employees.view", "documents.view"):
+        apps.get_model("authz", "RolePermission").objects.create(
+            role=role, permission=permissions.get(code=code), scope="own"
+        )
+
+
+def _untouched(apps):
+    pass
+
+
+def _view_in_department(apps):
+    _base_grants(apps, "employees.view").update(scope="department")
+
+
+def _documents_for_all(apps):
+    _base_grants(apps, "documents.view").update(scope="all")
+
+
+def _both_removed(apps):
+    _base_grants(apps, "employees.view").delete()
+    _base_grants(apps, "documents.view").delete()
+
+
+# (ajuste de TI, rol base después de la 0004, rol base tras la reversa)
+CASES = {
+    "untouched": (
+        _untouched,
+        {"employees.view": "all"},
+        {"employees.view": "own", "documents.view": "own"},
+    ),
+    "view-in-department": (
+        _view_in_department,
+        {"employees.view": "department"},
+        {"employees.view": "department", "documents.view": "own"},
+    ),
+    "documents-for-all": (
+        _documents_for_all,
+        {"employees.view": "all", "documents.view": "all"},
+        {"employees.view": "own", "documents.view": "all"},
+    ),
+    "both-removed": (_both_removed, {}, {"documents.view": "own"}),
+}
+
+
+@pytest.mark.parametrize(("adjust", "forward", "backward"), CASES.values(), ids=CASES)
+def test_only_the_initial_values_of_the_base_role_change(
+    before_directory, adjust, forward, backward
+):
+    apps = before_directory
+    _role_created_by_it(apps)
+    apps.get_model("audit", "AuditLog").objects.create(action="roles.update", entity="role")
+    adjust(apps)
+    rest = _rest(apps)
+    assert len(rest["audit"]) == 1
+
+    after = _migrate(DIRECTORY)
+
+    assert _base(after) == forward
+    assert _description(after) == NEW_DESCRIPTION
+    assert _rest(after) == rest
+
+    back = _migrate(AFTER)
+
+    assert _base(back) == backward
+    assert _description(back) == OLD_DESCRIPTION
+    assert _rest(back) == rest
+
+    again = _migrate(DIRECTORY)
+
+    assert _base(again) == forward
+    assert _description(again) == NEW_DESCRIPTION
+    assert _rest(again) == rest
+
+
+def test_a_description_changed_by_hand_is_kept(before_directory):
+    roles = before_directory.get_model("authz", "Role").objects
+    roles.filter(system_key="base").update(description="Texto de TI")
+
+    for target in (DIRECTORY, AFTER, DIRECTORY):
+        assert _description(_migrate(target)) == "Texto de TI"
+
+
+def test_a_failure_halfway_leaves_the_directory_migration_unapplied(before_directory, monkeypatch):
+    """MySQL no deshace cambios de tablas, pero sí estos datos: todo o nada, y se puede repetir."""
+    module = import_module("apps.authz.migrations.0004_directory_for_everyone")
+    initial = _base(before_directory)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "_describe", Mock(side_effect=RuntimeError("a la mitad")))
+        with pytest.raises(RuntimeError, match="a la mitad"):
+            _migrate(DIRECTORY)
+
+    assert _base(before_directory) == initial
+    assert _base(_migrate(DIRECTORY)) == {"employees.view": "all"}
+
+
+def test_the_directory_migration_tolerates_an_emptied_database(before_directory):
+    """Sin rol base ni permisos (una BD vaciada) no hay nada que cambiar en ningún sentido."""
+    for name in ("RolePermission", "Role", "Permission"):
+        before_directory.get_model("authz", name).objects.all().delete()
+
+    for target in (DIRECTORY, AFTER):
+        assert not _migrate(target).get_model("authz", "RolePermission").objects.exists()

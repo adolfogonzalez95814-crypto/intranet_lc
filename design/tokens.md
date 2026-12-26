@@ -50,6 +50,10 @@ Los bocetos usan **Material Symbols Outlined**. Se sirve como fuente local en `s
 | `--space-xs/sm/md/lg/xl` | `0.25 / 0.5 / 1 / 1.5 / 2 rem` | Ritmo de 4 px |
 | `--sidebar-width` | `256px` | Barra lateral fija en escritorio |
 | `--content-max` | `1600px` | Ancho máximo del contenido |
+| `--shadow-sm` | `0 1px 2px rgb(0 0 0 / 5%)` | Campos y página actual (spec 005) |
+| `--shadow` | `0 2px 12px rgb(15 23 42 / 4%)` | Franjas: filtros, paginación, lista vacía (spec 005) |
+| `--shadow-md` | `0 4px 20px -2px rgb(0 0 0 / 5%)` | Tarjetas y pestaña activa (spec 005) |
+| `--shadow-lg` | `0 20px 50px rgb(5 23 79 / 22%)` | Ventanas (spec 005) |
 
 ## Imagen de marca (los temas las sobrescriben)
 
@@ -64,5 +68,5 @@ Tomado de los bocetos de empleados:
 - **Barra superior** azul marino (`--color-primary`), de 64 px de alto, que empieza en el borde derecho de la barra lateral; a la izquierda, el logo en un cuadro redondeado y el nombre de la empresa.
 - **Barra lateral** de 256 px y alto completo, fondo blanco: bloque superior con degradado azul marino, avatar circular de 64 px, nombre y rol; lista de módulos (ícono de 20 px + texto) con el activo como píldora azul marino y texto blanco; "Cerrar sesión" abajo en `--color-danger`.
 - **Contenido** sobre `--color-bg`, con tarjetas blancas.
-- **Clic en el logo** esconde o muestra la barra lateral, en cualquier tamaño de pantalla (comportamiento propio, no está en el boceto); al esconderla, la barra superior y el contenido ocupan todo el ancho.
+- **Clic en el logo** esconde o muestra la barra lateral, en cualquier tamaño de pantalla (comportamiento propio, no está en el boceto); al esconderla, la barra superior y el contenido ocupan todo el ancho. Entra y sale con una transición de 180 ms. En el teléfono (menos de 768 px) va encima del contenido, con el resto oscurecido, y se cierra también tocando fuera.
 - Las medidas exactas no se copian aquí: se miden del `.html` del boceto (ver `design/mockups/README.md`).

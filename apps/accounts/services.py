@@ -1,5 +1,8 @@
+from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
 from apps.audit.services import log_event
@@ -7,6 +10,7 @@ from apps.authz.models import Role
 from apps.authz.selectors import has_it_role, roles_of
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
+from apps.employees.selectors import lock_employees
 
 from .models import User
 from .passwords import generate_password
@@ -17,7 +21,10 @@ def _employee_value(employee):
 
 
 def _move_link(user, old, new):
-    """Quita el usuario de su empleado anterior y lo pone en el nuevo (research R7)."""
+    """Quita el usuario de su empleado anterior y lo pone en el nuevo (research R7).
+
+    El nuevo debe estar activo y sin usuario (005 FR-025).
+    """
     old_pk = old.pk if old is not None else None
     new_pk = new.pk if new is not None else None
     if old_pk == new_pk:
@@ -25,9 +32,16 @@ def _move_link(user, old, new):
     if old_pk is not None:
         Employee.objects.filter(pk=old_pk).update(user=None)
     if new_pk is not None:
-        # Solo si sigue libre: otro TI pudo vincularlo después de abrir el formulario.
-        if not Employee.objects.filter(pk=new_pk, user__isnull=True).update(user=user):
-            raise ValidationError({"employee": "Ese empleado ya tiene usuario."})
+        # Se comprueba al escribir: después de abrir el formulario, otro TI pudo vincularlo o RH
+        # pudo darlo de baja.
+        free = Employee.objects.filter(pk=new_pk, user__isnull=True)
+        if not free.filter(is_active=True).update(user=user):
+            message = (
+                "Ese empleado está dado de baja; reactívalo primero en el directorio."
+                if free.exists()
+                else "Ese empleado ya tiene usuario."
+            )
+            raise ValidationError({"employee": message})
         new.user = user
 
 
@@ -46,21 +60,44 @@ def access_state(is_active, roles):
     return f"{int(is_active)}:{ids}"
 
 
+def lock_accounts(pks):
+    """Bloquea las cuentas indicadas y las devuelve como `{id: cuenta}`, leídas de la BD.
+
+    Siempre en orden de id: dos operaciones que cruzan las mismas cuentas piden las filas en el
+    mismo orden, así que la segunda espera sin interbloqueo y ve lo que confirmó la primera. Quien
+    necesite además un empleado lo bloquea después. Solo dentro de una transacción.
+    """
+    pks = {pk for pk in pks if pk is not None}
+    rows = User.objects.select_for_update().filter(pk__in=pks).order_by("pk")
+    return {row.pk: row for row in rows}
+
+
 def _lock_accounts_as_it_actor(actor, user):
     """Bloquea las cuentas de quien actúa y la editada, y devuelve la editada como está en la BD.
 
     En un alta `user` aún no existe: solo se bloquea a quien actúa y devuelve `None`.
 
-    Siempre en orden de id: dos personas de TI que se editan una a la otra piden las mismas filas
-    en el mismo orden, así que la segunda espera sin interbloqueo y ve lo que confirmó la primera
-    (research R9). `PermissionDenied` si quien actúa ya no está activo o perdió el rol TI.
+    Dos personas de TI que se editan una a la otra se esperan (`lock_accounts`, 004 research R9).
+    `PermissionDenied` si quien actúa ya no está activo o perdió el rol TI.
     """
-    pks = {pk for pk in (actor.pk, user.pk) if pk is not None}
-    rows = User.objects.select_for_update().filter(pk__in=pks).order_by("pk")
-    locked = {row.pk: row for row in rows}
+    locked = lock_accounts([actor.pk, user.pk])
     if not (locked[actor.pk].is_active and has_it_role(actor, for_update=True)):
         raise PermissionDenied("Solo una persona de TI activa puede cambiar cuentas.")
     return locked.get(user.pk)
+
+
+def _close_sessions(user):
+    """Borra las sesiones vigentes de la cuenta (005 FR-037).
+
+    Una cuenta inactiva no entra, pero su sesión sigue guardada y volvería a servir al activarla.
+    De quién es cada sesión solo se sabe al leer sus datos, así que se revisan todas las vigentes.
+    """
+    own = [
+        session.pk
+        for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator()
+        if session.get_decoded().get(SESSION_KEY) == str(user.pk)
+    ]
+    Session.objects.filter(pk__in=own).delete()
 
 
 def _forget_console_flags(user):
@@ -107,8 +144,12 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
     """Guarda `user`, cambia o quita su empleado y deja en él los `roles` más el base.
 
     Solo una persona de TI activa (004 FR-022), y nunca sobre sus propios roles ni su estado (B2,
-    FR-034). Audita nombre de usuario, empleado, roles y estado en un solo evento y solo si algo
-    cambió; el cambio y su registro se guardan juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
+    FR-034). Cambiar el estado cierra las sesiones de la cuenta. Audita nombre de usuario, empleado,
+    roles y estado en un solo evento y solo si algo cambió; el cambio y su registro se guardan
+    juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
+
+    No activa la cuenta de un empleado dado de baja ni la vincula a uno: una baja solo se deshace
+    reactivando al empleado (005 FR-025).
 
     `seen_state` es el `access_state` que mostró el formulario: si ya no es el de la BD, no se
     guarda nada. Se compara con las cuentas bloqueadas, sin hueco hasta el guardado.
@@ -125,9 +166,24 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
         if actor.pk == user.pk and (roles_changed or state_changed):
             raise PermissionDenied("Nadie cambia sus propios roles ni el estado de su cuenta.")
 
-        old = Employee.objects.select_for_update().filter(user_id=user.pk).first()
+        # Con la cuenta bloqueada nadie más cambia su empleado: basta leer cuál es y bloquearlo
+        # junto con el nuevo, en orden.
+        old_pk = Employee.objects.filter(user_id=user.pk).values_list("pk", flat=True).first()
+        new_pk = employee.pk if employee is not None else None
+        old = lock_employees([old_pk, new_pk]).get(old_pk)
+        if old is not None and old.user_id != user.pk:
+            old = None  # la lectura sin bloqueo era vieja: ese empleado ya no es de esta cuenta
+        # `old` ya está bloqueado y leído de la BD; si la cuenta pasa a otro, decide `_move_link`.
+        activated = state_changed and user.is_active
+        if activated and old is not None and old == employee and not old.is_active:
+            raise ValidationError(
+                "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."
+            )
         old_roles = _role_names(user)
         user.save(update_fields=EDITED_FIELDS)
+        if state_changed:
+            # También al activar: alguien pudo entrar justo mientras se desactivaba la cuenta.
+            _close_sessions(user)
         _move_link(user, old, employee)
         if roles_changed:
             set_user_roles(user, roles)
@@ -145,6 +201,20 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
         if changes:
             log_event(actor, "users.update", "user", user.pk, "ALLOW", {"changes": changes})
     return user
+
+
+def deactivate_account(actor, account):
+    """Desactiva la cuenta de un empleado dado de baja y cierra sus sesiones, con su registro.
+
+    Es lo único que RH puede hacer con una cuenta (005 FR-019). No comprueba permisos: solo la
+    llama `employees.services.deactivate_employee`, que ya decidió con la cuenta bloqueada y activa.
+    """
+    with transaction.atomic():
+        account.is_active = False
+        account.save(update_fields=["is_active"])
+        _close_sessions(account)
+        changes = {"is_active": {"old": True, "new": False}}
+        log_event(actor, "users.update", "user", account.pk, "ALLOW", {"changes": changes})
 
 
 def _save_password(actor, user, data=None):

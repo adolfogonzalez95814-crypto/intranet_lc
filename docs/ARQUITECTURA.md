@@ -176,7 +176,7 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 
 - Se entra con el **nombre de usuario** o con el **correo del empleado vinculado** (spec 003; hasta la 002 se entraba solo con el correo). No se verifica ni se envía nada. Sin Active Directory.
 - `AUTH_USER_MODEL = "accounts.User"` desde el día 1. Desde la 003: `USERNAME_FIELD = "username"` (obligatorio y único), `email = None` y `legacy_email` (correo anterior de las cuentas migradas, solo lectura); en la 001 y la 002 era `username = None` y `USERNAME_FIELD = "email"`. El único backend es `UsernameOrEmailBackend`.
-- Vistas nativas de Django: `LoginView`, `LogoutView` (solo POST), `PasswordChangeView`. `LoginRequiredMiddleware`: todo es privado por defecto; las únicas vistas públicas son el login y el endpoint de salud del contenedor (`login_not_required`).
+- Vistas nativas de Django: `LoginView`, `LogoutView` (solo POST), `PasswordChangeView`. `LoginRequiredMiddleware` (desde la 005, su subclase para HTMX, §9.1): todo es privado por defecto; las únicas vistas públicas son el login y el endpoint de salud del contenedor (`login_not_required`).
 - **Sin cambio obligatorio de contraseña** (decisión del usuario, 2026-11-30): la contraseña inicial sigue válida. El empleado puede cambiarla cuando quiera con `PasswordChangeView`. Costo asumido: TI conoce la contraseña inicial, así que la auditoría no prueba por sí sola quién actuó.
 - Sesión de 9 horas, expira al cerrar el navegador; cookies `Secure` en producción.
 - **Descartado** (intranet detrás de WatchGuard): bloqueo por intentos, "recordarme", Argon2, servicio de login propio.
@@ -186,11 +186,11 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 - Acción "Restablecer contraseña" (spec 002): genera una contraseña nueva, la muestra una sola vez y registra `log_event("users.reset_password")` (`apps/audit` nace en la 002). TI también puede escribirla en la pantalla de contraseña de la cuenta, que deja el mismo registro (spec 004).
 - El alta y la edición pasan por `services.create_user` / `services.update_user` (spec 003), que guardan el vínculo en `Employee.user` y auditan `users.create` / `users.update`.
 - Los roles se asignan con casillas en la edición del usuario (spec 004); los propios no se pueden cambiar (regla B2). Si los roles o el estado cambiaron mientras la edición estaba abierta, no se guarda y se avisa. El rol `TI` es el único control del acceso a `/admin`: asignarlo lo da y quitarlo lo retira.
-- Las cuentas no se borran, solo se desactivan, y nadie puede desactivar la suya (spec 004).
+- Las cuentas no se borran, solo se desactivan, y nadie puede desactivar la suya (spec 004). Desactivar una cuenta, en `/admin` o con la baja del empleado, cierra sus sesiones: al activarla de nuevo hay que volver a entrar (spec 005).
 
-**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña y, desde la 004, crea la cuenta con los roles `Empleado` y `TI`.
+**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados activos y sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña y, desde la 004, crea la cuenta con los roles `Empleado` y `TI`.
 
-**Flujo de alta:** RH registra al empleado (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con un nombre de usuario y elige a ese empleado → el empleado entra con la contraseña inicial usando su nombre de usuario o su correo (puede cambiar la contraseña si quiere). Baja: RH da de baja al empleado; propuesta (pendiente P14): la cuenta vinculada se desactiva en la misma operación.
+**Flujo de alta:** RH registra al empleado (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con un nombre de usuario y elige a ese empleado → el empleado entra con la contraseña inicial usando su nombre de usuario o su correo (puede cambiar la contraseña si quiere). Baja: RH o TI da de baja al empleado en el directorio y su cuenta se desactiva en la misma operación (spec 005). Mientras siga dado de baja, TI no puede activar su cuenta ni vincularlo a otra; si regresa, RH o TI lo reactiva en el directorio y después TI activa la cuenta en `/admin`. Si TI le quita ese empleado a la cuenta, esta deja de ser la de quien se fue y sí puede activarse; antes conviene restablecer su contraseña.
 
 ---
 
@@ -211,6 +211,15 @@ Todo el detalle está en **`docs/PERMISOS.md`** (vinculante). En resumen:
 - **Un parcial por componente** (`_fila.html`, `_formulario.html`) en `apps/<modulo>/templates/<modulo>/`. Todos son `.html`.
 - **La página completa incluye sus parciales** con `{% include %}`: el HTML de un componente existe en un solo lugar.
 - **Una vista, dos respuestas:** si la petición trae `HX-Request`, devuelve el parcial; si no, la página completa. La cabecera se lee directamente (sin `django-htmx`).
+- **Un parcial por pantalla, y el navegador elige** (spec 005): la vista devuelve siempre el mismo parcial y cada control toma su parte con `hx-select` (y `hx-select-oob` para lo que queda fuera de su destino). No se crea un parcial ni una rama en la vista por cada control.
+- **Configuración** (`<meta name="htmx-config">` en `templates/partials/_head.html`): `historyCacheSize: 0` y `refreshOnHistoryMiss: true`. htmx no guarda copias de las páginas en el navegador, porque llevan datos personales; al volver atrás se piden de nuevo.
+- **Errores:** `responseHandling` reemplaza la lista completa de htmx. Con 403, 404 o 500 toma la `.error-card` de la página de error y la pone al inicio del destino, sin borrar lo que la persona estaba usando. El servidor responde lo mismo con y sin HTMX, así que toda página de error debe conservar una `.error-card`.
+- **Sesión vencida o cuenta desactivada:** `HtmxLoginRequiredMiddleware` (`apps/core/middleware.py`), subclase de `LoginRequiredMiddleware`, responde a las peticiones con `HX-Request` un 204 con `HX-Redirect` al acceso, nunca un 302: el navegador seguiría el 302 por dentro y el acceso aparecería dentro de la lista o la ventana. `next` es la ruta de `HX-Current-URL` (la pantalla, no el parcial, y nunca su dominio). Sin HTMX, el 302 de siempre. Ninguna vista tiene que ocuparse de esto.
+- **Mensajes:** `templates/partials/_messages.html` (`#messages`) está siempre en la página, aunque vaya vacío: HTMX lo actualiza y el lector de pantalla lo anuncia. Queda a la vista al desplazarse.
+- **Ventanas** (spec 005): `base.html` lleva una sola, vacía (`#modal`, un modal de Bootstrap). El control pide su contenido con `hx-target="#modal-content"`, y `static/js/app.js` la abre al llegar, la vacía al cerrarla y pone y devuelve el foco (al primer campo con error o al que lleve `autofocus`). Escape, la X y "Cancelar" (`data-bs-dismiss="modal"`) cierran sin guardar; un clic fuera, no. El foco vuelve por `id`, porque al guardar la lista se redibuja: quien abre una ventana lleva `id` y, si es una opción de un menú, el `.dropdown-menu` lleva `aria-labelledby` con el `id` de su botón.
+- **El contenido de una ventana no tiene página propia:** pedido sin `HX-Request`, la vista redirige a su pantalla. Es la excepción a "una vista, dos respuestas".
+- **Al guardar en una ventana:** con errores, 200 con el mismo parcial. Si se guardó, 200 con `HX-Reswap: none`, el mensaje como fragmento de `#messages` y `HX-Trigger-After-Swap` con el evento que actualiza la pantalla **antes** de `modal-close` (p. ej., `employees-changed, modal-close`): al cerrar se vacía la ventana, y con ella el formulario que lanza los eventos.
+- `htmx.min.js` y `bootstrap.bundle.min.js` se cargan en `base.html`, antes de `app.js`; las páginas públicas (`base_public.html`) no los cargan.
 - `{% if_can "perm" %}` solo oculta o muestra botones; la protección real está en el backend.
 - **Si una pantalla necesita más interactividad** (en orden, justificado en `plan.md`): Alpine.js → componente JS aislado → Django REST Framework.
 
@@ -248,7 +257,15 @@ Una pantalla sin boceto se construye solo con tokens, el layout base y patrones 
 
 **Convención `data-ui`:** cada elemento que aparece en un mapa de elementos se marca en la plantilla con `data-ui="<nombre>"` (p. ej. `topbar`, `sidebar`, `nav-item`); el ítem activo además con `aria-current="page"`. Los nombres no se cambian sin actualizar el mapa.
 
-`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios con contraseñas solo de desarrollo y datos de ejemplo (hoy `ti` y `empleado`); **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003: departamentos, sucursales y empleados vinculados, con TI como jefe directo; 004: roles).
+`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios con contraseñas solo de desarrollo y datos de ejemplo (hoy `ti` y `empleado`); **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003: departamentos, sucursales y empleados vinculados, con TI como jefe directo; 004: roles; 005: 36 empleados activos sin cuenta y uno dado de baja).
+
+### 9.5 Fechas
+
+- **Toda fecha se captura con tres listas: día, mes con su nombre y año**, con la lista de años limitada a los posibles. Se elige o se teclea.
+- **Se usa `DateListsWidget`** (`apps/core/widgets.py`), **no el `SelectDateWidget` de Django directamente**: ese pone primero el mes si el idioma activo es inglés y deja vacío un año guardado que no esté en su lista. Ninguno de los dos valida los límites: eso va en el modelo.
+- **No se usa `<input type="date">`**: su orden depende del idioma del navegador (en inglés, mes/día) y hay equipos en inglés, Mac y iPhone.
+- **No se usa una librería de calendario**: Flatpickr 4.6.13, al teclear, convierte 31/02/1990 en 03/03/1990 sin avisar. Si una spec necesita un calendario (p. ej., rangos de vacaciones), se justifica en su `plan.md`.
+- `/admin` conserva el campo de fecha de Django.
 
 ---
 
@@ -277,7 +294,7 @@ Implementado; la fuente es el código:
 - [`backends.py`](../apps/accounts/backends.py) y [`selectors.py`](../apps/accounts/selectors.py): quién entra lo decide un único backend, `UsernameOrEmailBackend` (nombre de usuario o correo del empleado vinculado), también en `/admin/login/`.
 - [`forms.py`](../apps/accounts/forms.py), [`urls.py`](../apps/accounts/urls.py) y [`templates/accounts/login.html`](../templates/accounts/login.html): acceso con la etiqueta "Usuario o correo" y el error genérico "Usuario o contraseña incorrectos", cambio voluntario de contraseña y salida por POST. Los mensajes se muestran también en el acceso, para que TI vea su propia clave al restablecerla.
 - [`services.py`](../apps/accounts/services.py), [`passwords.py`](../apps/accounts/passwords.py) y [`admin.py`](../apps/accounts/admin.py): alta sin contraseña (clave inicial generada y mostrada una vez), vínculo con el empleado y acción "Restablecer contraseña" con permiso `change`; auditan `users.create`, `users.update` y `users.reset_password`.
-- [`config/settings/base.py`](../config/settings/base.py): `AUTH_USER_MODEL`, `AUTHENTICATION_BACKENDS`, `LoginRequiredMiddleware`, rutas de acceso y sesión de 9 horas que termina al cerrar el navegador. `apps.authz.middleware.PermissionsMiddleware` va justo después de `LoginRequiredMiddleware` (spec 004).
+- [`config/settings/base.py`](../config/settings/base.py): `AUTH_USER_MODEL`, `AUTHENTICATION_BACKENDS`, `HtmxLoginRequiredMiddleware`, rutas de acceso y sesión de 9 horas que termina al cerrar el navegador. `apps.authz.middleware.PermissionsMiddleware` va justo después de `LoginRequiredMiddleware` (spec 004).
 
 ### 11.2 Organización y empleados (`apps/org`, `apps/employees`, spec 003)
 

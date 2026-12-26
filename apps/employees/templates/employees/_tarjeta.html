@@ -1,0 +1,77 @@
+{% load authz %}
+<li class="employee-card" data-ui="employee-card">
+  <div class="employee-card__avatar" data-ui="card-avatar"><span class="material-symbols-outlined" aria-hidden="true">person</span></div>
+  {# `title`: el CSS recorta los textos largos. #}
+  <h3 class="employee-card__name" data-ui="card-name" title="{{ employee.first_name }} {{ employee.last_name }}">{{ employee.first_name }} {{ employee.last_name }}</h3>
+  <span class="employee-card__position" data-ui="card-position" title="{{ employee.position }}">{{ employee.position }}</span>
+  {% if_can "employees.manage" employee %}
+    {# El `id` del botón nombra al menú y es adonde vuelve el foco al cerrar la ventana (`app.js`). Cada opción pide para la ventana común: no hereda nada de lo que `#directory` usa en la lista. #}
+    <div class="employee-card__menu dropdown">
+      <button type="button" class="employee-card__menu-button" id="employee-{{ employee.pk }}-menu" data-ui="card-menu" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Opciones de {{ employee.first_name }} {{ employee.last_name }}">
+        <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="employee-{{ employee.pk }}-menu">
+        <li>
+          <button type="button" class="dropdown-item" data-ui="card-edit" hx-get="{% url 'employees:update' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            <span>Editar</span>
+          </button>
+        </li>
+        <li>
+          {% if employee.is_active %}
+          <button type="button" class="dropdown-item" data-ui="card-deactivate" hx-get="{% url 'employees:deactivate' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+            <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+            <span>Dar de baja</span>
+          </button>
+          {% else %}
+          <button type="button" class="dropdown-item" data-ui="card-reactivate" hx-get="{% url 'employees:reactivate' employee.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+            <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
+            <span>Reactivar</span>
+          </button>
+          {% endif %}
+        </li>
+      </ul>
+    </div>
+  {% endif_can %}
+  <div class="employee-card__data" data-ui="card-data">
+    <div class="employee-card__line" data-ui="card-birth">
+      <span class="material-symbols-outlined" aria-hidden="true">cake</span>
+      <span class="visually-hidden">Fecha de nacimiento:</span>
+      <span class="employee-card__value">{{ employee.birth_date|date:"d F Y"|lower }} ({{ employee.age }} años)</span>
+    </div>
+    <div class="employee-card__line" data-ui="card-email">
+      <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+      <span class="visually-hidden">Correo:</span>
+      <span class="employee-card__value" title="{{ employee.email }}"><a href="mailto:{{ employee.email }}">{{ employee.email }}</a></span>
+    </div>
+    <div class="employee-card__line" data-ui="card-phone">
+      <span class="material-symbols-outlined" aria-hidden="true">call</span>
+      <span class="visually-hidden">Teléfono:</span>
+      <span class="employee-card__value">{{ employee.phone }}</span>
+    </div>
+    <div class="employee-card__line" data-ui="card-department">
+      <span class="material-symbols-outlined" aria-hidden="true">corporate_fare</span>
+      <span class="visually-hidden">Departamento:</span>
+      <span class="employee-card__value employee-card__value--strong" title="{{ employee.department.name|default:"Sin departamento" }}">{{ employee.department.name|default:"Sin departamento" }}</span>
+    </div>
+    <div class="employee-card__line" data-ui="card-branch">
+      <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+      <span class="visually-hidden">Sucursal:</span>
+      <span class="employee-card__value" title="{{ employee.branch.name|default:"Sin sucursal" }}">{{ employee.branch.name|default:"Sin sucursal" }}</span>
+    </div>
+  </div>
+  <div class="employee-card__footer">
+    <span class="employee-card__number" data-ui="card-number">ID: {{ employee.employee_number }}</span>
+    {% if not employee.is_active %}<span class="employee-card__status" data-ui="card-status">Dado de baja</span>{% endif %}
+    {% if_can "documents.view" employee %}
+      {# Los documentos llegan con la spec 007. El botón deshabilitado no recibe el foco: el aviso va aparte. #}
+      <span class="employee-card__record" title="Disponible próximamente">
+        <button type="button" class="employee-card__record-button" data-ui="card-record" disabled>
+          <span>Ver expediente</span>
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+        </button>
+        <span class="visually-hidden">Disponible próximamente</span>
+      </span>
+    {% endif_can %}
+  </div>
+</li>

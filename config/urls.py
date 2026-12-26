@@ -8,5 +8,6 @@ handler500 = "apps.core.views.server_error"
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("cuenta/", include("apps.accounts.urls")),
+    path("empleados/", include("apps.employees.urls")),
     path("", include("apps.core.urls")),
 ]

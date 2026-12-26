@@ -1,3 +1,4 @@
+{% load authz %}
 <aside class="sidebar" id="sidebar" data-ui="sidebar" aria-label="Menú principal">
   <div class="sidebar__user" data-ui="user-block">
     <div class="sidebar__avatar" data-ui="avatar"><span class="material-symbols-outlined" aria-hidden="true">person</span></div>
@@ -11,6 +12,11 @@
     <a class="sidebar__item" data-ui="nav-item" href="{% url 'core:home' %}"{% if request.resolver_match.view_name == "core:home" %} aria-current="page"{% endif %}>
       <span class="material-symbols-outlined" aria-hidden="true">home</span><span>Home</span>
     </a>
+    {% if_can "employees.view" %}
+    <a class="sidebar__item" data-ui="nav-item" href="{% url 'employees:directory' %}"{% if request.resolver_match.view_name == "employees:directory" %} aria-current="page"{% endif %}>
+      <span class="material-symbols-outlined" aria-hidden="true">badge</span><span>Empleados/Usuarios</span>
+    </a>
+    {% endif_can %}
   </nav>
   <div class="sidebar__footer">
     <a class="sidebar__item" data-ui="password-change-link" href="{% url 'accounts:password_change' %}">

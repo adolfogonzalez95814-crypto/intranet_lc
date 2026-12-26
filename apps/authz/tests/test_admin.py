@@ -115,7 +115,9 @@ def assert_saved(response):
 # --- US7.1: crear un rol y asignarlo ---
 
 
-def test_new_role_is_assignable_and_its_holder_sees_everyone(ti_client, org_two_departments):
+def test_new_role_is_assignable_and_its_holder_sees_everyone(
+    base_role_004, ti_client, org_two_departments
+):
     response = ti_client.post(
         ADD, form_data(ti_client, add=[("employees.view", "all")], description="Revisa")
     )
@@ -161,7 +163,7 @@ def test_change_add_and_remove_permissions_in_one_save(ti_client):
     assert set(event.data["changes"]) == {"name", "permissions"}
 
 
-def test_a_role_change_is_noticed_on_the_next_click(ti_client):
+def test_a_role_change_is_noticed_on_the_next_click(base_role_004, ti_client):
     auditor = make_role("Auditor", {"employees.view": "department"})
     other = Client()
     other.force_login(account("mruiz", "Auditor"))

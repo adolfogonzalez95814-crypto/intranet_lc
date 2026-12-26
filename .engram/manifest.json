@@ -88,6 +88,118 @@
       "sessions": 19,
       "memories": 4,
       "prompts": 0
+    },
+    {
+      "id": "e30657a5",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T01:56:15.4339024Z",
+      "sessions": 2,
+      "memories": 3,
+      "prompts": 0
+    },
+    {
+      "id": "7401eaea",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T02:43:38.7175668Z",
+      "sessions": 3,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "edc719af",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T03:10:57.8471248Z",
+      "sessions": 3,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "79429187",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T03:32:34.6298989Z",
+      "sessions": 3,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "6089005a",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T04:07:07.3126937Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "de9778c8",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T05:10:20.3833145Z",
+      "sessions": 4,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "0f015aaa",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T18:40:30.9700566Z",
+      "sessions": 6,
+      "memories": 3,
+      "prompts": 0
+    },
+    {
+      "id": "bb5367c8",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T19:38:47.3823672Z",
+      "sessions": 3,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "9235087f",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T20:21:23.2350252Z",
+      "sessions": 6,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "b82e386e",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T20:44:47.8460094Z",
+      "sessions": 3,
+      "memories": 1,
+      "prompts": 0
+    },
+    {
+      "id": "793440e4",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T21:47:13.6860506Z",
+      "sessions": 7,
+      "memories": 3,
+      "prompts": 0
+    },
+    {
+      "id": "30b175bd",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-25T23:05:54.7417571Z",
+      "sessions": 7,
+      "memories": 3,
+      "prompts": 0
+    },
+    {
+      "id": "63fc48fa",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-26T00:14:46.6018752Z",
+      "sessions": 5,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "953c94b5",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-26T00:58:22.3797909Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
     }
   ]
 }

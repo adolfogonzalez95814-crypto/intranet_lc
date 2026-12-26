@@ -2,6 +2,7 @@
 FR-031, FR-032; research R7–R8)."""
 
 import datetime
+from functools import partial
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -517,3 +518,160 @@ def test_create_user_rejects_an_actor_without_it_role_or_inactive(actor, lost):
 
     assert not User.objects.filter(username="lperez").exists()
     assert not AuditLog.objects.exists()
+
+
+# --- desactivar la cuenta en la baja de su empleado (005 FR-019, research R2) ---
+
+
+def test_lock_accounts_returns_the_stored_accounts_by_id(actor, mruiz):
+    mruiz.is_active = False  # lo que traiga la instancia no cuenta
+
+    with transaction.atomic():
+        locked = services.lock_accounts([mruiz.pk, None, actor.pk])
+
+    assert list(locked) == sorted([actor.pk, mruiz.pk])
+    assert locked[mruiz.pk].is_active is True
+
+
+def test_deactivate_account_only_changes_the_state_and_logs_it(actor, mruiz):
+    before = User.objects.values().get(pk=mruiz.pk)
+    roles = account_state(mruiz)[5]
+    mruiz.username = "otro"
+    mruiz.is_staff = True
+
+    services.deactivate_account(actor, mruiz)
+
+    assert User.objects.values().get(pk=mruiz.pk) == {**before, "is_active": False}
+    assert account_state(mruiz)[5] == roles
+    [event] = AuditLog.objects.all()
+    assert (event.user, event.action, event.entity, event.entity_id, event.result, event.data) == (
+        actor,
+        "users.update",
+        "user",
+        str(mruiz.pk),
+        "ALLOW",
+        {"changes": {"is_active": {"old": True, "new": False}}},
+    )
+
+
+def test_if_logging_fails_the_account_stays_active(actor, mruiz, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    monkeypatch.setattr(services, "log_event", boom)
+
+    with pytest.raises(RuntimeError):
+        services.deactivate_account(actor, mruiz)
+
+    assert User.objects.get(pk=mruiz.pk).is_active is True
+
+
+# --- FR-025 de la 005: nadie activa ni vincula la cuenta de un empleado dado de baja (T525) ---
+
+ACTIVATION_BLOCKED = (
+    "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."
+)
+LINK_BLOCKED = "Ese empleado está dado de baja; reactívalo primero en el directorio."
+
+
+def leave(employee):
+    """Como queda tras una baja: el empleado y, si la tiene, su cuenta."""
+    Employee.objects.filter(pk=employee.pk).update(is_active=False)
+    User.objects.filter(employee=employee).update(is_active=False)
+
+
+def rejected_messages(change):
+    """Errores del servicio, tras comprobar que no quedó nada guardado."""
+
+    def saved():
+        return [list(model.objects.order_by("pk").values()) for model in (User, Employee)]
+
+    before = saved()
+    with pytest.raises(ValidationError) as error:
+        change()
+    assert saved() == before
+    assert not AuditLog.objects.exists()
+    return error.value.messages
+
+
+def test_linkable_employees_leaves_out_who_left_except_the_current_one(ana, luis, alopez):
+    leave(ana)
+    leave(luis)
+    zoe = make_employee("E-0003", "Zoe", "Zapata", "zoe@lopezcastro.com")
+
+    assert list(linkable_employees(None)) == [zoe]
+    assert list(linkable_employees(alopez)) == [ana, zoe]
+
+
+def test_the_account_of_an_employee_who_left_cannot_be_activated(actor, ana, alopez):
+    shown = Employee.objects.get(pk=ana.pk)  # leído antes de la baja: decide la BD, no esto
+    leave(ana)
+    user = User.objects.get(pk=alopez.pk)
+    user.is_active, user.username = True, "otro"
+
+    change = partial(services.update_user, actor, user, shown, [role("RH")])
+
+    assert rejected_messages(change) == [ACTIVATION_BLOCKED]
+    assert account_state(alopez) == ("alopez", "", False, False, False, [], ana.pk)
+
+
+@pytest.mark.parametrize("activate", [False, True], ids=["cuenta-activa", "activandola"])
+def test_an_employee_who_left_cannot_be_linked_to_an_account(actor, ana, luis, alopez, activate):
+    shown = Employee.objects.get(pk=luis.pk)
+    leave(luis)
+    if activate:
+        User.objects.filter(pk=alopez.pk).update(is_active=False)
+
+    change = partial(services.update_user, actor, alopez, shown, [])
+
+    assert rejected_messages(change) == [LINK_BLOCKED]
+
+
+def test_an_account_cannot_be_created_for_an_employee_who_left(actor, luis):
+    shown = Employee.objects.get(pk=luis.pk)
+    leave(luis)
+
+    change = partial(services.create_user, actor, User(username="nuevo"), shown)
+
+    assert rejected_messages(change) == [LINK_BLOCKED]
+
+
+def test_other_changes_to_the_account_of_who_left_are_saved(actor, ana, alopez):
+    leave(ana)
+    user = User.objects.get(pk=alopez.pk)
+    user.username = "ana.lopez"
+
+    services.update_user(actor, user, ana, [role("Jefe")])
+
+    state = ("ana.lopez", "", False, False, False, ["Empleado", "Jefe"], ana.pk)
+    assert account_state(alopez) == state
+    [event] = events("users.update")
+    assert set(event.data["changes"]) == {"username", "roles"}
+
+
+@pytest.mark.parametrize("target", ["ninguno", "activo"])
+def test_an_account_released_from_who_left_can_be_activated(actor, ana, luis, alopez, target):
+    """La cuenta ya no es de quien se fue: se decide por el empleado con el que queda."""
+    leave(ana)
+    new = luis if target == "activo" else None
+    user = User.objects.get(pk=alopez.pk)
+    user.is_active = True
+
+    services.update_user(actor, user, new, [])
+
+    assert (account_state(alopez)[2], account_state(alopez)[6]) == (True, new.pk if new else None)
+    ana.refresh_from_db()
+    assert (ana.is_active, ana.user_id) == (False, None)
+
+
+def test_after_reactivating_the_employee_the_account_can_be_activated(actor, ana, alopez):
+    leave(ana)
+    Employee.objects.filter(pk=ana.pk).update(is_active=True)
+    user = User.objects.get(pk=alopez.pk)
+    user.is_active = True
+
+    services.update_user(actor, user, ana, [])
+
+    assert account_state(alopez)[2] is True
+    [event] = events("users.update")
+    assert event.data == {"changes": {"is_active": {"old": False, "new": True}}}

@@ -1,4 +1,6 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
+from django.http import HttpResponseRedirect
 
 from . import selectors, services
 from .forms import EmployeeAdminForm
@@ -59,6 +61,18 @@ class EmployeeAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         # Sin borrado ni en lote: sacar a alguien es una baja de la 005 (FR-011).
         return False
+
+    def changeform_view(self, request, *args, **kwargs):
+        """Si otra persona tomó el número, el correo o el jefe con el formulario abierto, avisa.
+
+        El admin no captura el `ValidationError` del servicio; aquí el guardado ya se deshizo.
+        """
+        try:
+            return super().changeform_view(request, *args, **kwargs)
+        except ValidationError as error:
+            for message in error.messages:
+                messages.error(request, message)
+            return HttpResponseRedirect(request.get_full_path())
 
     def save_model(self, request, obj, form, change):
         services.save_employee(request.user, obj)
