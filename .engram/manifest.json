@@ -248,6 +248,14 @@
       "sessions": 9,
       "memories": 2,
       "prompts": 0
+    },
+    {
+      "id": "54226a3d",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-26T13:51:35.9870008Z",
+      "sessions": 1,
+      "memories": 2,
+      "prompts": 0
     }
   ]
 }
