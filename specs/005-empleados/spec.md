@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft
+**Status**: Implementada (2026-12-25)
 
 **Input**: User description: "005-empleados: directorio de empleados visible para todos, con alta, edición y baja solo para RH y TI. Antes de escribir, comprueba que la rama es 005-empleados, lee la memoria handoff/spec-005-empleados, la decisión 30 de CONTEXTO_PROYECTO.md y la sección 005 de design/mockups/README.md. aparte la pantalla de edicion de un empleado para RH y TI tambien puede ser la misma que se uso para registrarlos, lo comento por si no estaba definido"
 

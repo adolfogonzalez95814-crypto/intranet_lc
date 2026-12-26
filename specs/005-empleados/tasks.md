@@ -244,7 +244,18 @@ puede activar o vincular la cuenta de alguien dado de baja en `/admin`.
     parecidos (hasta 36 ms) y también son 9 consultas.
   - **Límite de la medición**: no incluye la red ni el procesador del NAS. El formulario es lo que más pesa en el
     servidor: conviene repetir esa medida después de desplegar.
-- [ ] T531 Recorrido completo de `specs/005-empleados/quickstart.md` (§ 1 a 5), con el teléfono de un compañero encontrado en menos de 15 segundos y un alta en menos de 2 minutos (SC-001, SC-004); ruff y cobertura (`apps/authz` 100 %, resto ≥ 80 %); capturas completas; estado de la 005 en `CONTEXTO_PROYECTO.md` §4 y casillas de este archivo
+- [X] T531 Recorrido completo de `specs/005-empleados/quickstart.md` (§ 1 a 5), con el teléfono de un compañero encontrado en menos de 15 segundos y un alta en menos de 2 minutos (SC-001, SC-004); ruff y cobertura (`apps/authz` 100 %, resto ≥ 80 %); capturas completas; estado de la 005 en `CONTEXTO_PROYECTO.md` §4 y casillas de este archivo
+  - **Recorrido (2026-12-25)**: § 2 a § 5 en el navegador, con dos sesiones a la vez y una BD nueva; todo como dice
+    la guía, sin corregir nada. La migración respeta los cuatro casos de ajustes de TI. Cada alta, edición, baja y
+    reactivación dejó un solo registro, más el de la cuenta en la baja; los dos intentos sin permiso, un `DENY` cada
+    uno y ningún cambio.
+  - **SC-001**: 3.7 s desde el menú hasta ver el teléfono de alguien de otra sucursal. **SC-004**: 43 s para un alta con
+    todos los campos y sin tocar el ratón entre ellos. Las dos las hizo el agente al ritmo de una persona (220 ms por
+    tecla y, en el alta, 1 s de pausa por campo); no son mediciones con personal de RH.
+  - **Capturas**: se agregan `directorio-ti.png` y `ventana-sin-permiso.png`; las demás siguen vigentes, porque
+    ninguna plantilla ni estilo cambió desde T529.
+  - **Pruebas**: 1303 en verde con la configuración real; cobertura 99.88 % en total y 100 % en `apps/authz` (347
+    pruebas). Ruff sin observaciones.
 
 ---
 
