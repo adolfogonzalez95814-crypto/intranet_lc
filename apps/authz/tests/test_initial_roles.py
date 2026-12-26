@@ -24,6 +24,7 @@ MATRIX = {
         "documents.manage": "all",
         "module.rh.access": "all",
         "users.view": "all",
+        "users.manage": "all",
     },
 }
 

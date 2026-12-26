@@ -5,8 +5,10 @@ import logging
 import pytest
 from django.db.models import Q
 
+from apps.accounts.models import User
 from apps.authz import rules
 from apps.authz.authorize import authorize
+from apps.authz.models import Permission, Role, RolePermission
 from apps.authz.permissions import PERMISSIONS
 from apps.authz.scope_filter import scope_filter
 from apps.employees.models import Employee
@@ -14,12 +16,33 @@ from apps.employees.models import Employee
 pytestmark = pytest.mark.django_db
 
 VIEW = "employees.view"
+ACCOUNTS = "users.view"
+MODELS = {"employee": Employee, "user": User}
 
 
-def listed(user, perm=VIEW):
-    """Claves de prueba de los empleados que trae el filtro."""
-    records = Employee.objects.filter(scope_filter(user, perm, "employee"))
-    return sorted(record.first_name for record in records)
+def key(record):
+    """Clave de prueba: el nombre del empleado o el usuario de la cuenta."""
+    return record.first_name if isinstance(record, Employee) else record.username
+
+
+def listed(user, perm=VIEW, resource_type="employee"):
+    """Claves de prueba de los registros que trae el filtro."""
+    records = MODELS[resource_type].objects.filter(scope_filter(user, perm, resource_type))
+    return sorted(key(record) for record in records)
+
+
+def compare(org, resource_type):
+    """Donde el filtro y `authorize()` no coinciden, y cuántos registros da cada pregunta."""
+    records = list(MODELS[resource_type].objects.all())
+    differences, results = [], set()
+    for who, user in org.users.items():
+        for perm in [*PERMISSIONS, "tickets.delete"]:
+            expected = sorted(key(r) for r in records if authorize(user, perm, r))
+            found = listed(user, perm, resource_type)
+            if found != expected:
+                differences.append((who, perm, expected, found))
+            results.add(len(expected))
+    return differences, results, len(records)
 
 
 def block_systems(org):
@@ -34,26 +57,68 @@ def block_systems(org):
 
 
 @pytest.mark.parametrize("base", ["initial", "004"])
-@pytest.mark.parametrize("blocked", [False, True], ids=["without_block", "with_block"])
-def test_equivalence_with_authorize(request, org, monkeypatch, blocked, base):
+@pytest.mark.parametrize("block", ["real", "by_record", "without_type"])
+def test_equivalence_with_authorize(request, org, monkeypatch, only_it, block, base):
     if base == "004":  # con los alcances propio y departamento del rol base
         request.getfixturevalue("base_role_004")
-    if blocked:
+    if block == "by_record":
         monkeypatch.setattr(rules, "BLOCK_RULES", [block_systems(org)])
-    records = list(Employee.objects.all())
-    differences, results = [], set()
-    for who, user in org.users.items():
-        for perm in [*PERMISSIONS, "tickets.delete"]:
-            expected = sorted(r.first_name for r in records if authorize(user, perm, r))
-            found = listed(user, perm)
-            if found != expected:
-                differences.append((who, perm, expected, found))
-            results.add(len(expected))
+    elif block == "without_type":
+        only_it("documents.view")
+    differences, results, total = compare(org, "employee")
     assert differences == []
     # Los datos deben ejercitar los tres casos: nada, una parte y todo.
     assert 0 in results
-    assert any(0 < total < len(records) for total in results)
-    assert blocked or len(records) in results
+    assert any(0 < found < total for found in results)
+    assert block == "by_record" or total in results
+
+
+@pytest.fixture
+def narrow_account_scopes(org):
+    """Alcances que el catálogo no admite en `users.view`, escritos a mano en la BD."""
+    permission = Permission.objects.get(code=ACCOUNTS)
+    for name, scope in (("Empleado", "own"), ("Jefe", "department")):
+        RolePermission.objects.create(
+            role=Role.objects.get(name=name), permission=permission, scope=scope
+        )
+
+
+@pytest.mark.usefixtures("narrow_account_scopes")
+@pytest.mark.parametrize("block", ["real", "by_record", "without_type"])
+def test_equivalence_with_authorize_on_accounts(org, monkeypatch, only_it, block):
+    if block == "by_record":  # una regla de empleados no toca las cuentas
+        monkeypatch.setattr(rules, "BLOCK_RULES", [block_systems(org)])
+    elif block == "without_type":
+        only_it(VIEW)
+    differences, results, total = compare(org, "user")
+    assert differences == []
+    assert {0, 1, total} <= results
+
+
+def test_accounts_are_listed_only_with_the_permission(org):
+    everyone = sorted(User.objects.values_list("username", flat=True))
+    assert listed(org.users["ti"], ACCOUNTS, "user") == everyone
+    for who in ("rh", "boss_a", "luis", "no_roles", "ti_inactive"):
+        assert listed(org.users[who], ACCOUNTS, "user") == []
+
+
+@pytest.mark.usefixtures("narrow_account_scopes")
+def test_a_scope_narrower_than_all_leaves_only_the_own_account(org):
+    """Las cuentas no tienen departamento: el alcance de más no falla, niega (research R3)."""
+    for who in ("luis", "boss_a", "boss_no_employee"):
+        assert listed(org.users[who], ACCOUNTS, "user") == [who]
+    assert authorize(org.users["boss_a"], ACCOUNTS, org.users["boss_a"])
+    assert not authorize(org.users["boss_a"], ACCOUNTS, org.users["luis"])  # mismo departamento
+
+
+@pytest.mark.parametrize("resource_type", MODELS)
+def test_a_rule_without_type_empties_every_listing(org, only_it, resource_type):
+    everything = sorted(key(record) for record in MODELS[resource_type].objects.all())
+    assert listed(org.users["rh"], VIEW, resource_type) == everything
+    only_it(VIEW)
+    assert listed(org.users["rh"], VIEW, resource_type) == []
+    assert listed(org.users["roleless_boss"], VIEW, resource_type) == []  # gana a la concesión
+    assert listed(org.users["ti"], VIEW, resource_type) == everything
 
 
 def test_the_base_role_lists_every_employee(org):

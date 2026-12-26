@@ -5,18 +5,23 @@ import logging
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
+from django.template import Context, Template
+from django.test import RequestFactory
 
 from apps.accounts.models import User
 from apps.authz import rules
-from apps.authz.authorize import authorize
+from apps.authz.authorize import AccessDenied, authorize, require
+from apps.authz.decorators import require_perm
 from apps.authz.models import Permission, Role, RolePermission, UserRole
 from apps.authz.permissions import PERMISSIONS
 from apps.authz.scope_filter import scope_filter
+from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
 
 pytestmark = pytest.mark.django_db
 
 VIEW = "employees.view"
+MANAGE = "users.manage"
 
 
 def can(org, who, perm=VIEW, record=None):
@@ -128,6 +133,82 @@ def test_row_29_own_scope_on_the_own_record_is_allowed(base_role_004, org):
 def test_row_30_employee_cannot_view_their_own_documents(org):
     assert not can(org, "luis", "documents.view", "luis")
     assert not can(org, "luis", "documents.view")
+
+
+def doors(user, record):
+    """Las cuatro puertas de `users.manage`: vista, `require()`, plantilla y listado."""
+
+    @require_perm(MANAGE)
+    def view(request):
+        return "hecho"
+
+    def passes(call):
+        try:
+            call()
+        except AccessDenied as error:
+            assert error.perm == MANAGE
+            return False
+        return True
+
+    request = RequestFactory().get("/")
+    request.user = user
+    source = '{% load authz %}{% if_can "users.manage" %}sí{% else %}no{% endif_can %}'
+    listed = User.objects.filter(scope_filter(user, MANAGE, "user"))
+    return {
+        "view": passes(lambda: view(request)),
+        "require": passes(lambda: require(user, MANAGE)),
+        "require_record": passes(lambda: require(user, MANAGE, record)),
+        "if_can": Template(source).render(Context({"request": request})),
+        "listed": sorted(listed.values_list("username", flat=True)),
+    }
+
+
+CLOSED = {"view": False, "require": False, "require_record": False, "if_can": "no", "listed": []}
+
+
+def opened():
+    everyone = sorted(User.objects.values_list("username", flat=True))
+    return {"view": True, "require": True, "require_record": True, "if_can": "sí"} | {
+        "listed": everyone
+    }
+
+
+def test_row_31_it_can_manage_accounts(org):
+    assert can(org, "ti", MANAGE)
+    assert doors(org.users["ti"], org.users["ana"]) == opened()
+
+
+def test_row_32_rh_cannot_manage_accounts(org, caplog):
+    with caplog.at_level(logging.ERROR):
+        assert not can(org, "rh", MANAGE)
+        assert doors(org.users["rh"], org.users["ana"]) == CLOSED
+    assert not caplog.records  # el permiso está en el catálogo: niega la regla, no el paso 2
+
+
+def test_row_33_the_permission_given_to_another_role_does_not_work(org):
+    rh = Role.objects.get(name="RH")
+    permission = Permission.objects.get(code=MANAGE)
+    RolePermission.objects.create(role=rh, permission=permission, scope="all")
+    user = User.objects.get(username="rh")
+
+    assert not authorize(user, MANAGE)
+    assert user.perms[MANAGE] == "all"  # el permiso sí le llega: lo niega B6
+    assert doors(user, org.users["ana"]) == CLOSED
+    assert doors(user, user) == CLOSED  # tampoco sobre la cuenta propia
+    # La regla no cambia nada de sus demás permisos.
+    allowed = {perm for perm in PERMISSIONS if perm != MANAGE and authorize(user, perm)}
+    assert allowed == {
+        "employees.view",
+        "employees.manage",
+        "documents.view",
+        "documents.manage",
+        "module.rh.access",
+    }
+
+    set_user_roles(user, Role.objects.filter(name__in=["RH", "TI"]))
+    again = User.objects.get(username="rh")
+
+    assert doors(again, org.users["ana"]) == opened()
 
 
 def test_direct_manager_rule_only_grants_viewing_direct_reports(base_role_004, org):

@@ -1,6 +1,6 @@
 {# Contenido de la ventana de alta y de edición: la vista pone título, descripción, botón y dirección. #}
 <div class="window" data-ui="employee-modal">
-  {% include "employees/_encabezado.html" %}
+  {% include "partials/_encabezado.html" %}
   {# `novalidate`: que salgan los mensajes del servidor y no los del navegador. #}
   <form class="window__form" id="employee-form" data-ui="employee-form" method="post" novalidate hx-post="{{ action }}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="find [data-ui='modal-submit']">
     {% csrf_token %}
@@ -13,17 +13,17 @@
         </div>
       {% endif %}
       <div class="form-grid" data-ui="form-fields">
-        {% include "employees/_campo.html" with field=form.employee_number ui="employee-number" icon="tag" only %}
-        {% include "employees/_campo.html" with field=form.position ui="position" icon="work" only %}
-        {% include "employees/_campo.html" with field=form.first_name ui="first-name" icon="person" only %}
-        {% include "employees/_campo.html" with field=form.last_name ui="last-name" icon="badge" only %}
-        {% include "employees/_campo.html" with field=form.email ui="email" icon="mail" only %}
-        {% include "employees/_campo.html" with field=form.phone ui="phone" icon="call" only %}
-        {% include "employees/_campo.html" with field=form.birth_date ui="birth-date" only %}
-        {% include "employees/_campo.html" with field=form.hire_date ui="hire-date" only %}
-        {% include "employees/_campo.html" with field=form.department ui="department" icon="corporate_fare" select=True only %}
-        {% include "employees/_campo.html" with field=form.branch ui="branch" icon="location_on" select=True only %}
-        {% include "employees/_campo.html" with field=form.manager ui="manager" icon="supervisor_account" select=True wide=True only %}
+        {% include "partials/_campo.html" with field=form.employee_number ui="employee-number" icon="tag" only %}
+        {% include "partials/_campo.html" with field=form.position ui="position" icon="work" only %}
+        {% include "partials/_campo.html" with field=form.first_name ui="first-name" icon="person" only %}
+        {% include "partials/_campo.html" with field=form.last_name ui="last-name" icon="badge" only %}
+        {% include "partials/_campo.html" with field=form.email ui="email" icon="mail" only %}
+        {% include "partials/_campo.html" with field=form.phone ui="phone" icon="call" only %}
+        {% include "partials/_campo.html" with field=form.birth_date ui="birth-date" only %}
+        {% include "partials/_campo.html" with field=form.hire_date ui="hire-date" only %}
+        {% include "partials/_campo.html" with field=form.department ui="department" icon="corporate_fare" select=True only %}
+        {% include "partials/_campo.html" with field=form.branch ui="branch" icon="location_on" select=True only %}
+        {% include "partials/_campo.html" with field=form.manager ui="manager" icon="supervisor_account" select=True wide=True only %}
       </div>
     </div>
     <div class="window__footer" data-ui="modal-footer">

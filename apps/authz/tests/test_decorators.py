@@ -46,6 +46,30 @@ def test_decorated_view_runs_only_with_the_permission(org):
     assert calls == [2]
 
 
+@pytest.mark.django_db
+def test_a_rule_without_type_blocks_when_there_is_no_record(org, only_it):
+    """Una vista pregunta en general: sin esto, la regla solo actuaría sobre un registro."""
+
+    @require_perm("module.rh.access")
+    def view(request):
+        return "hecho"
+
+    request = RequestFactory().get("/")
+    request.user = org.users["rh"]
+    assert view(request) == "hecho"
+    only_it("module.rh.access")
+    with pytest.raises(AccessDenied) as error:
+        view(request)
+    assert (error.value.perm, error.value.resource) == ("module.rh.access", None)
+    for record in (org.employees["ana"], org.users["ana"]):
+        with pytest.raises(AccessDenied):
+            require(org.users["rh"], "module.rh.access", record)
+    request.user = org.users["ti"]
+    assert view(request) == "hecho"
+    assert require(org.users["ti"], "module.rh.access", org.users["ana"]) is None
+    assert require(org.users["rh"], "employees.manage") is None  # solo toca su permiso
+
+
 def test_marks_the_view_and_keeps_its_name():
     @require_perm("users.view")
     def accounts(request):

@@ -3,10 +3,13 @@
 from datetime import date
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.accounts.tests.users_helpers import counted, tabs
 from apps.authz.models import Role, RolePermission
 from apps.employees.tests.helpers import (
     PASSWORD,
@@ -334,3 +337,77 @@ def test_empty_list_shows_a_message_instead_of_the_grid(client):
     assert page.all("employee-card") == []
     assert page.one("directory-count").text == "0 empleados"
     assert page.one("list-count").text == "Mostrando 0 de 0"
+
+
+# --- barra de pestañas (spec 006, FR-001 y FR-002) ---
+
+
+def assert_link_tab(tab, ui, href, icon, text):
+    assert tab.tag == "a"
+    assert tab.attrs == {
+        "class": "directory__tab directory__tab--link",
+        "data-ui": ui,
+        "href": href,
+    }
+    assert tab.text == text
+    symbol = tab.by_tag("span")[0]
+    assert symbol.children == [icon]
+    assert symbol.attrs["aria-hidden"] == "true"
+
+
+@pytest.mark.parametrize("headers", [{}, {"HX-Request": "true"}])
+@pytest.mark.parametrize("query", ["", "?q=nadie&estado=bajas&mostrar=6&pagina=2"])
+def test_who_can_see_accounts_has_both_tabs(client, query, headers):
+    employee("0001")
+    employee("0002", is_active=False)
+    User.objects.create_user("apagada", is_active=False)
+    User.objects.create_user("otra")
+
+    page = page_of(get_directory(client, account("lector", "TI"), query, **headers))
+
+    active, other = tabs(page)
+    assert active.tag == "h1"
+    assert active.attrs == {
+        "class": "directory__tab",
+        "data-ui": "directory-tab",
+        "aria-current": "page",
+    }
+    assert active.text == "Directorio de Empleados 1 empleado"
+    assert_link_tab(
+        other, "users-tab", "/usuarios/", "manage_accounts", "Usuarios en sistema 2 usuarios"
+    )
+    count = other.one("users-count")
+    assert (count.attrs["id"], count.text) == ("users-count", "2 usuarios")
+
+
+@pytest.mark.parametrize("headers", [{}, {"HX-Request": "true"}])
+@pytest.mark.parametrize("role", ["RH", "Jefe", "Empleado"])
+def test_without_users_view_there_is_one_tab_and_no_extra_query(client, role, headers):
+    employee("0001")
+    client.force_login(account("lector", role))
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(reverse("employees:directory"), headers=headers)
+
+    page = page_of(response)
+    (tab,) = tabs(page)
+    assert tab.tag == "h1"
+    assert tab.attrs == {"class": "directory__tab", "data-ui": "directory-tab"}
+    assert page.all("users-tab") == page.all("users-count") == []
+    assert "/usuarios/" not in response.content.decode()
+    assert counted(queries, "users") == []
+    assert client.get(reverse("users:directory")).status_code == 403
+
+
+@pytest.mark.parametrize("headers", [{}, {"HX-Request": "true"}])
+def test_queries_with_both_tabs(client, headers):
+    for index in range(48):
+        employee(f"{index:04}", branch=None)
+    client.force_login(account("lector", "TI"))
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(reverse("employees:directory") + "?mostrar=48", headers=headers)
+
+    assert len(page_of(response).all("employee-card")) == 48
+    assert len(counted(queries, "users")) == 1
+    assert len(queries) <= 10, len(queries)

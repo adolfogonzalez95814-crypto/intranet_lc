@@ -68,6 +68,7 @@ def test_createsuperuser_creates_nothing_if_the_roles_cannot_be_assigned():
 from io import StringIO  # noqa: E402
 
 from django.core.management.base import CommandError  # noqa: E402
+from django.utils import timezone  # noqa: E402
 
 
 def _seed():
@@ -146,7 +147,8 @@ def test_seed_dev_creates_organization_employees_and_links(settings):
     )
     assert employee.manager == boss
     people = {
-        person.user.username: person for person in Employee.objects.filter(user__isnull=False)
+        person.user.username: person
+        for person in Employee.objects.filter(user__username__in=PASSWORDS)
     }
     # `jefe` y `empleado` comparten departamento, para probar ese alcance en la 005 (FR-031).
     assert people["jefe"].department == people["rh"].department == employee.department
@@ -181,9 +183,10 @@ def test_seed_dev_twice_does_not_duplicate_or_change_anything(settings):
     _seed()
     before = (_counts(), list(Employee.objects.order_by("pk").values()))
     out = _seed()
-    assert _counts() == [4, 2, 2, 41]
+    assert _counts() == [27, 2, 2, 41]
     assert (_counts(), list(Employee.objects.order_by("pk").values())) == before
-    assert not get_user_model().objects.filter(employee__isnull=True).exists()
+    unlinked = get_user_model().objects.filter(employee__isnull=True)
+    assert [user.username for user in unlinked] == ["respaldos"]
     assert out.count("ya existía") == 4
     assert "creada" not in out
 
@@ -260,7 +263,7 @@ def test_seed_dev_reuses_organization_and_employee_captured_by_hand(settings):
     Branch.objects.create(name="matriz")
     _employee("100", "ti@dev.local")
     _seed()
-    assert _counts() == [4, 2, 2, 41]
+    assert _counts() == [27, 2, 2, 41]
     assert _links() == {"100": "ti", "E-0002": "empleado", "E-0003": "rh", "E-0004": "jefe"}
     assert Employee.objects.get(employee_number="E-0002").manager.employee_number == "100"
 
@@ -275,9 +278,11 @@ ROLES = {
 }
 
 
-def _roles():
+def _roles(usernames=ROLES):
+    """Roles de las cuentas pedidas; por defecto, las cuatro principales."""
     result = {}
-    for username, name in UserRole.objects.values_list("user__username", "role__name"):
+    rows = UserRole.objects.filter(user__username__in=usernames)
+    for username, name in rows.values_list("user__username", "role__name"):
         result.setdefault(username, set()).add(name)
     return result
 
@@ -322,7 +327,7 @@ def _directory_people():
     return Employee.objects.filter(employee_number__startswith="E-01").order_by("employee_number")
 
 
-def test_seed_dev_adds_a_directory_of_employees_without_account(settings):
+def test_seed_dev_adds_a_directory_of_employees(settings):
     settings.DEBUG = True
     _seed()
     people = list(_directory_people())
@@ -330,7 +335,7 @@ def test_seed_dev_adds_a_directory_of_employees_without_account(settings):
     assert [p.employee_number for p in people] == [f"E-{n:04d}" for n in range(101, 138)]
     assert [p.employee_number for p in people if not p.is_active] == ["E-0137"]
     assert Employee.objects.filter(is_active=True).count() == 40  # más de tres páginas de 12
-    assert {(p.user_id, p.manager_id) for p in people} == {(None, None)}
+    assert {p.manager_id for p in people} == {None}
     for person in people:
         person.full_clean()  # se pueden volver a guardar en la consola
 
@@ -375,3 +380,218 @@ def test_seed_dev_reuses_a_directory_email_captured_by_hand(settings):
 
     assert Employee.objects.count() == 41
     assert Employee.objects.get(email=email).employee_number == "100"
+
+
+# --- T607: cuentas de prueba del catálogo de usuarios (006 FR-035, research R14) ---
+
+EXTRA_PASSWORD = "Dev-Cuenta-1234"
+BOTH, BOSS, STAFF = {"Jefe", "RH"}, {"Jefe"}, {"RH"}
+# Usuario → (empleado, roles además de Empleado, activa, ya entró alguna vez).
+EXTRA = {
+    "adriana.cantu": ("E-0101", set(), True, True),
+    "alberto.garza": ("E-0102", set(), True, True),
+    "ana.maria.lopez": ("E-0103", set(), True, True),
+    "andres.nunez": ("E-0104", set(), True, False),
+    "beatriz.elizondo": ("E-0105", STAFF, True, True),
+    "carlos.eduardo.ramirez": ("E-0106", BOSS, True, True),
+    "cecilia.zambrano": ("E-0107", set(), True, False),
+    "claudia.dominguez": ("E-0108", BOTH, True, True),
+    "daniel.quiroga": ("E-0109", set(), True, True),
+    "diana.laura.escamilla": ("E-0110", set(), True, False),
+    "eduardo.arizpe": ("E-0111", BOSS, True, True),
+    "fernanda.guemes": ("E-0112", STAFF, True, True),
+    "fernando.lopez": ("E-0113", set(), True, True),
+    "gabriela.ibanez": ("E-0114", set(), True, False),
+    "gerardo.lozano": ("E-0115", set(), True, True),
+    "guadalupe.del.carmen.villarreal": ("E-0116", set(), True, True),
+    "hector.salazar": ("E-0117", set(), True, False),
+    "hugo.benavides": ("E-0118", set(), False, True),
+    "marcela.osuna": ("E-0127", set(), True, True),
+    "oscar.tijerina": ("E-0131", set(), True, False),
+    "sofia.lopez": ("E-0134", set(), True, True),
+    "ximena.alvarado": ("E-0137", set(), False, True),
+    "respaldos": (None, set(), True, False),
+}
+DEACTIVATED = {"hugo.benavides", "ximena.alvarado"}
+
+
+def _extra_users():
+    return get_user_model().objects.exclude(username__in=PASSWORDS)
+
+
+def _employee_of(username):
+    return Employee.objects.filter(user__username=username).first()
+
+
+def _state():
+    """Lo que se ve de cada cuenta: empleado, roles, estado y si ya entró."""
+    roles = _roles(list(EXTRA) + list(PASSWORDS))
+    result = {}
+    for user in get_user_model().objects.all():
+        employee = _employee_of(user.username)
+        result[user.username] = (
+            employee and employee.employee_number,
+            roles[user.username],
+            user.is_active,
+            user.last_login is not None,
+        )
+    return result
+
+
+def _rows():
+    models = (get_user_model(), Employee, UserRole)
+    return [list(model.objects.order_by("pk").values()) for model in models]
+
+
+def test_seed_dev_leaves_25_active_and_2_deactivated_accounts(settings):
+    settings.DEBUG = True
+    _seed()
+    User = get_user_model()
+
+    assert User.objects.filter(is_active=True).count() == 25
+    assert {u.username for u in User.objects.filter(is_active=False)} == DEACTIVATED
+    linked = {u.username: _employee_of(u.username) for u in _extra_users()}
+    assert {name: e and e.employee_number for name, e in linked.items()} == {
+        name: row[0] for name, row in EXTRA.items()
+    }
+    for name, employee in linked.items():
+        if employee is not None:
+            assert employee.email == f"{name}@dev.local"
+    for user in _extra_users():
+        user.full_clean()  # se pueden volver a guardar en la consola
+
+
+def test_seed_dev_accounts_cover_the_cases_the_screen_must_show(settings):
+    settings.DEBUG = True
+    _seed()
+    active = list(Employee.objects.filter(user__is_active=True))
+
+    assert any(e.department_id is None for e in active)
+    assert any(e.branch_id is None for e in active)
+    assert any(len(f"{e.first_name} {e.last_name}") > 40 for e in active)
+    assert sum(e.last_name.startswith("López ") for e in active) == 3
+
+
+def test_seed_dev_gives_the_extra_accounts_their_roles(settings):
+    """Una sola con Jefe y RH, y ninguna con TI."""
+    settings.DEBUG = True
+    _seed()
+    assert _roles(EXTRA) == {name: {"Empleado"} | row[1] for name, row in EXTRA.items()}
+
+
+def test_seed_dev_gives_last_access_only_to_some_extra_accounts(settings):
+    settings.DEBUG = True
+    _seed()
+    accesses = {u.username: u.last_login for u in _extra_users()}
+
+    assert {name: when is not None for name, when in accesses.items()} == {
+        name: row[3] for name, row in EXTRA.items()
+    }
+    assert all(when < timezone.now() for when in accesses.values() if when)
+    assert len({when.date() for when in accesses.values() if when}) > 1
+
+
+def test_seed_dev_adds_a_technical_account_without_employee(settings):
+    settings.DEBUG = True
+    _seed()
+    user = get_user_model().objects.get(username="respaldos")
+    assert (user.first_name, user.last_name) == ("Respaldos", "Automáticos")
+    assert user.is_active and user.login_email is None
+
+
+def test_seed_dev_deactivates_one_account_of_each_kind_of_employee(settings):
+    """Una de un empleado dado de baja y otra de uno activo, que TI puede activar."""
+    settings.DEBUG = True
+    _seed()
+    assert not _employee_of("ximena.alvarado").is_active
+    assert _employee_of("hugo.benavides").is_active
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    ["adriana.cantu", "adriana.cantu@dev.local", "respaldos"],
+    ids=["usuario", "correo", "técnica"],
+)
+def test_seeded_extra_accounts_log_in(client, settings, identifier):
+    settings.DEBUG = True
+    _seed()
+    response = client.post(
+        reverse("accounts:login"), {"username": identifier, "password": EXTRA_PASSWORD}
+    )
+    assert response.status_code == 302
+    username = identifier.split("@")[0]
+    assert client.session[SESSION_KEY] == str(get_user_model().objects.get(username=username).pk)
+
+
+@pytest.mark.parametrize("username", sorted(DEACTIVATED))
+@pytest.mark.parametrize("suffix", ["", "@dev.local"], ids=["usuario", "correo"])
+def test_seeded_deactivated_accounts_cannot_log_in(client, settings, username, suffix):
+    settings.DEBUG = True
+    _seed()
+    response = client.post(
+        reverse("accounts:login"), {"username": username + suffix, "password": EXTRA_PASSWORD}
+    )
+    assert response.status_code == 200
+    assert SESSION_KEY not in client.session
+
+
+def test_seed_dev_prints_one_summary_line_for_the_extra_accounts(settings):
+    settings.DEBUG = True
+    first, second = _seed().splitlines(), _seed().splitlines()
+
+    for lines, new in ((first, 23), (second, 0)):
+        assert len(lines) == 5
+        assert EXTRA_PASSWORD in lines[-1]
+        assert lines[-1].endswith(f"nuevas: {new}")
+
+
+def test_seed_dev_twice_leaves_every_row_as_it_was(settings):
+    settings.DEBUG = True
+    _seed()
+    before = _rows()
+    _seed()
+    assert _rows() == before
+
+
+def test_seed_dev_completes_a_database_seeded_before_the_accounts(settings):
+    """BD de la 005: el directorio ya está, con E-0137 dado de baja, y faltan las cuentas."""
+    settings.DEBUG = True
+    _seed()
+    expected = _state()
+    Employee.objects.filter(user__in=_extra_users()).update(user=None)
+    _extra_users().delete()
+    employees = list(Employee.objects.order_by("pk").values_list("pk", "is_active"))
+
+    _seed()
+
+    assert _state() == expected
+    assert list(Employee.objects.order_by("pk").values_list("pk", "is_active")) == employees
+    assert not Employee.objects.get(employee_number="E-0137").is_active
+
+
+def test_seed_dev_respects_the_changes_made_to_the_extra_accounts(settings):
+    settings.DEBUG = True
+    _seed()
+    User = get_user_model()
+    User.objects.filter(username="adriana.cantu").update(is_active=False, last_login=None)
+    User.objects.filter(username="hugo.benavides").update(is_active=True)
+    set_user_roles(User.objects.get(username="claudia.dominguez"), [])
+    Employee.objects.filter(employee_number="E-0102").update(user=None)
+    before = _rows()
+
+    _seed()
+
+    assert _rows() == before
+
+
+def test_seed_dev_skips_an_employee_that_already_has_another_account(settings):
+    settings.DEBUG = True
+    other = get_user_model().objects.create_user("otra", "otra-Clave-123")
+    _employee("100", "adriana.cantu@dev.local", user=other)
+
+    out = _seed()
+
+    assert not get_user_model().objects.filter(username="adriana.cantu").exists()
+    assert _employee_of("otra").employee_number == "100"
+    assert _roles(["otra"]) == {}
+    assert out.splitlines()[-1].endswith("nuevas: 22")

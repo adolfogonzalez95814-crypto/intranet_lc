@@ -5,6 +5,9 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory
 from django.urls import URLResolver, get_resolver
 
+from apps.authz.models import Role
+from apps.authz.services import set_user_roles
+
 # Actúan solo sobre la cuenta de quien las usa. No se agregan más.
 OWN_ACCOUNT = {"accounts:login", "accounts:logout", "accounts:password_change"}
 WRITE_METHODS = ("post", "put", "patch", "delete")
@@ -78,9 +81,12 @@ def test_views_with_require_perm_count_as_protected():
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("path", ["/", "/salud/"])
+@pytest.mark.parametrize("path", ["/", "/salud/", "/usuarios/"])
 def test_read_only_pages_reject_post_and_keep_answering(client, django_user_model, path):
-    client.force_login(django_user_model.objects.create_user("ana"))
+    user = django_user_model.objects.create_user("ana")
+    # `/usuarios/` pide `users.view`, que es del rol TI.
+    set_user_roles(user, [Role.objects.get(system_key=Role.IT)])
+    client.force_login(user)
     assert client.post(path).status_code == 405
     assert client.get(path).status_code == 200
     assert client.head(path).status_code == 200

@@ -137,12 +137,12 @@ apps/<modulo>/
 | | Consola de TI (`/admin` de Django) | Intranet |
 |---|---|---|
 | Quién | Solo personal de TI (rol `TI`) | Todos los empleados |
-| Para qué | Cuentas, contraseñas, roles, permisos de rol, departamentos, sucursales, temas, correcciones | Operación diaria: empleados (RH), expedientes y documentos, vacaciones, tickets… |
+| Para qué | Roles, permisos de rol, departamentos, sucursales, temas, correcciones; cuentas y contraseñas como respaldo (desde la 006) | Operación diaria: empleados (RH), cuentas y contraseñas (TI, spec 006), expedientes y documentos, vacaciones, tickets… |
 | Protección | El rol `TI` da y quita el acceso completo; `is_staff` / `is_superuser` no se marcan a mano (spec 004) | `authorize()` según `docs/PERMISOS.md` |
 
 - `authorize()` nunca mira `is_superuser`/`is_staff`.
 - Lo que se edita en `/admin` no pasa por `authorize()`. Cuentas, roles, departamentos, sucursales y empleados se guardan con sus `services` y su auditoría (`docs/PERMISOS.md` §10); el resto solo queda en `django_admin_log`. La operación diaria va en la intranet; `/admin` es para configuración y correcciones.
-- **Catálogo de cuentas en la intranet** (spec 006): vista de solo lectura con el permiso `users.view` (solo TI). "Nuevo usuario" y "Configurar" son enlaces a las páginas de `/admin`; `admin.site.site_url` apunta de regreso al catálogo.
+- **Cuentas en la intranet** (spec 006): pestaña "Usuarios en sistema" de "Empleados/Usuarios". `users.view` la muestra y `users.manage` permite crear, editar, restablecer la contraseña, activar y desactivar (los dos, solo TI). La administración de usuarios de `/admin` se conserva como respaldo; `admin.site.site_url` ("Ver el sitio") apunta a la pestaña de usuarios.
 - Opcional: restringir `/admin` a la subred de TI.
 
 ---
@@ -181,16 +181,20 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 - Sesión de 9 horas, expira al cerrar el navegador; cookies `Secure` en producción.
 - **Descartado** (intranet detrás de WatchGuard): bloqueo por intentos, "recordarme", Argon2, servicio de login propio.
 
-**Consola de TI** (`apps/accounts/admin.py`):
+**Intranet y consola.** Desde la spec 006, TI crea y administra las cuentas en la intranet (pestaña "Usuarios en sistema", permiso `users.manage`): usuario, empleado y roles en una sola ventana; restablecer contraseña, desactivar y activar desde el menú ⋮. La contraseña generada se muestra una sola vez. Cambiar o quitar el empleado de una cuenta en la intranet genera otra contraseña y cierra sus sesiones, para que la persona anterior no siga entrando; en la consola, TI la restablece aparte. Aplican las mismas reglas y la misma auditoría que en la consola, y nadie cambia sus roles, se desactiva ni restablece su contraseña desde ahí (`docs/PERMISOS.md` §6.1).
+
+**Consola de TI** (`apps/accounts/admin.py`; se conserva como respaldo):
 - Alta sin contraseña (spec 002): se genera una contraseña inicial (`secrets.token_urlsafe(9)`) y se muestra una sola vez. Desde la spec 004 además se asigna el rol `Empleado` automáticamente.
 - Acción "Restablecer contraseña" (spec 002): genera una contraseña nueva, la muestra una sola vez y registra `log_event("users.reset_password")` (`apps/audit` nace en la 002). TI también puede escribirla en la pantalla de contraseña de la cuenta, que deja el mismo registro (spec 004).
 - El alta y la edición pasan por `services.create_user` / `services.update_user` (spec 003), que guardan el vínculo en `Employee.user` y auditan `users.create` / `users.update`.
-- Los roles se asignan con casillas en la edición del usuario (spec 004); los propios no se pueden cambiar (regla B2). Si los roles o el estado cambiaron mientras la edición estaba abierta, no se guarda y se avisa. El rol `TI` es el único control del acceso a `/admin`: asignarlo lo da y quitarlo lo retira.
+- Los roles se asignan con casillas en la edición del usuario (spec 004); los propios no se pueden cambiar (regla B2). Si los roles o el estado (en la intranet, también el usuario, el empleado o el nombre) cambiaron mientras la edición estaba abierta, no se guarda y se avisa. El rol `TI` es el único control del acceso a `/admin`: asignarlo lo da y quitarlo lo retira.
 - Las cuentas no se borran, solo se desactivan, y nadie puede desactivar la suya (spec 004). Desactivar una cuenta, en `/admin` o con la baja del empleado, cierra sus sesiones: al activarla de nuevo hay que volver a entrar (spec 005).
 
-**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado en `/admin` eligiéndolo al crear o editar la cuenta (solo se ofrecen empleados activos y sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña y, desde la 004, crea la cuenta con los roles `Empleado` y `TI`.
+**Nombre de usuario y correo** (spec 003, P22, decisión 28): toda cuenta tiene un nombre de usuario único (sin distinguir mayúsculas) que TI define al crearla; la cuenta no tiene correo propio. TI la vincula a su empleado eligiéndolo al crear o editar la cuenta, en la intranet (spec 006) o en `/admin` (solo se ofrecen empleados activos y sin cuenta); tener el mismo correo no vincula nada. Se entra con el nombre de usuario o con el correo del empleado vinculado; si cambia el correo del empleado, cambia el de acceso. Un empleado sin cuenta no entra; una cuenta sin empleado (técnica de TI) entra solo con su nombre de usuario. TI puede cambiar o quitar el empleado de una cuenta, y queda en la auditoría. Las cuentas anteriores a la 003 reciben como nombre de usuario la parte antes de la @ de su correo y conservan el acceso. `createsuperuser` pide nombre de usuario y contraseña y, desde la 004, crea la cuenta con los roles `Empleado` y `TI`.
 
-**Flujo de alta:** RH registra al empleado (con su correo) → pide la cuenta a TI → TI la crea en `/admin` con un nombre de usuario y elige a ese empleado → el empleado entra con la contraseña inicial usando su nombre de usuario o su correo (puede cambiar la contraseña si quiere). Baja: RH o TI da de baja al empleado en el directorio y su cuenta se desactiva en la misma operación (spec 005). Mientras siga dado de baja, TI no puede activar su cuenta ni vincularlo a otra; si regresa, RH o TI lo reactiva en el directorio y después TI activa la cuenta en `/admin`. Si TI le quita ese empleado a la cuenta, esta deja de ser la de quien se fue y sí puede activarse; antes conviene restablecer su contraseña.
+**Nombre de la persona** (spec 006): con empleado vinculado, la barra lateral muestra el nombre y apellidos del empleado, y una corrección de RH se ve en el siguiente clic; sin empleado, el nombre de la cuenta o, si no tiene, el nombre de usuario.
+
+**Flujo de alta:** RH registra al empleado (con su correo) → pide la cuenta a TI → TI la crea en la intranet (o en `/admin`) con un nombre de usuario, elige a ese empleado y le da sus roles → el empleado entra con la contraseña inicial usando su nombre de usuario o su correo (puede cambiar la contraseña si quiere). Baja: RH o TI da de baja al empleado en el directorio y su cuenta se desactiva en la misma operación (spec 005). Mientras siga dado de baja, TI no puede activar su cuenta ni vincularlo a otra; si regresa, RH o TI lo reactiva en el directorio y después TI activa la cuenta en la intranet o en `/admin`. Si TI le quita ese empleado a la cuenta, esta deja de ser la de quien se fue y sí puede activarse; antes conviene restablecer su contraseña.
 
 ---
 
@@ -257,7 +261,7 @@ Una pantalla sin boceto se construye solo con tokens, el layout base y patrones 
 
 **Convención `data-ui`:** cada elemento que aparece en un mapa de elementos se marca en la plantilla con `data-ui="<nombre>"` (p. ej. `topbar`, `sidebar`, `nav-item`); el ítem activo además con `aria-current="page"`. Los nombres no se cambian sin actualizar el mapa.
 
-`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios con contraseñas solo de desarrollo y datos de ejemplo (hoy `ti` y `empleado`); **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003: departamentos, sucursales y empleados vinculados, con TI como jefe directo; 004: roles; 005: 36 empleados activos sin cuenta y uno dado de baja).
+`seed_dev` (comando de gestión, spec 002 en adelante): crea usuarios ficticios con contraseñas solo de desarrollo y datos de ejemplo (las cuentas principales son `ti`, `rh`, `jefe` y `empleado`); **se niega a correr si `DEBUG` es falso**. Cada spec lo amplía con sus datos (003: departamentos, sucursales y empleados vinculados, con TI como jefe directo; 004: roles; 005: 36 empleados activos para el directorio y uno dado de baja; 006: cuentas para 21 de esos empleados activos, una de ellas desactivada, para el dado de baja, también desactivada, y la técnica `respaldos`: con las cuatro principales, 25 activas y 2 desactivadas).
 
 ### 9.5 Fechas
 
@@ -290,7 +294,7 @@ Puntos de partida acordados para las specs. La spec y sus tests mandan. **Al cer
 
 Implementado; la fuente es el código:
 
-- [`models.py`](../apps/accounts/models.py): `User` con nombre de usuario único y sin correo propio (desde la 003); `legacy_email` guarda el correo anterior de las cuentas migradas.
+- [`models.py`](../apps/accounts/models.py): `User` con nombre de usuario único y sin correo propio (desde la 003); `legacy_email` guarda el correo anterior de las cuentas migradas. `display_name` es el nombre que se muestra de la persona (spec 006, §7): el del empleado vinculado; sin empleado, el de la cuenta; sin nombre, el de usuario. La consola sigue mostrando el de la cuenta.
 - [`backends.py`](../apps/accounts/backends.py) y [`selectors.py`](../apps/accounts/selectors.py): quién entra lo decide un único backend, `UsernameOrEmailBackend` (nombre de usuario o correo del empleado vinculado), también en `/admin/login/`.
 - [`forms.py`](../apps/accounts/forms.py), [`urls.py`](../apps/accounts/urls.py) y [`templates/accounts/login.html`](../templates/accounts/login.html): acceso con la etiqueta "Usuario o correo" y el error genérico "Usuario o contraseña incorrectos", cambio voluntario de contraseña y salida por POST. Los mensajes se muestran también en el acceso, para que TI vea su propia clave al restablecerla.
 - [`services.py`](../apps/accounts/services.py), [`passwords.py`](../apps/accounts/passwords.py) y [`admin.py`](../apps/accounts/admin.py): alta sin contraseña (clave inicial generada y mostrada una vez), vínculo con el empleado y acción "Restablecer contraseña" con permiso `change`; auditan `users.create`, `users.update` y `users.reset_password`.

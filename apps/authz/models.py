@@ -9,7 +9,7 @@ from .permissions import ALL, DEPARTMENT, OWN, PERMISSIONS
 
 
 class Permission(models.Model):
-    """Copia del catálogo en la BD. La escriben la migración inicial y `sync_permissions`."""
+    """Copia del catálogo en la BD. La escriben las migraciones de datos y `sync_permissions`."""
 
     code = models.CharField("código", max_length=64, unique=True)
     description = models.CharField("descripción", max_length=255)

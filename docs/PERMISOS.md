@@ -2,7 +2,7 @@
 
 > Documento de referencia para todo el desarrollo. Si el código y esta guía no coinciden, **se corrige uno de los dos en el mismo commit**. Ningún módulo inventa su propio esquema de permisos.
 >
-> **Versión 2.4 (2026-12-24).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1 (2026-11-30): sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas. v2.2 (2026-12-17): «empleado» es el registro de la persona y «expediente» sus documentos (spec 007); specs renumeradas por orden de desarrollo. Spec 003 (2026-12-17): la cuenta tiene nombre de usuario y no tiene correo propio; TI la vincula a su empleado en la consola y se entra con el nombre de usuario o el correo del empleado vinculado. v2.3 (2026-12-24, spec 004): cada permiso, rol y regla entra en el código con la spec de su módulo (columna "Desde"); el rol `TI` da y quita el acceso a la consola; las cuentas no se borran; los cambios de roles y de estado de una cuenta van a `audit_log`. v2.4 (2026-12-24, spec 005): el rol `Empleado` ve a todos los empleados y deja de tener `documents.view`; la baja de un empleado desactiva su cuenta, con las reglas B4 y B5.
+> **Versión 2.5 (2026-12-25).** v2 (2026-11-29): adaptada a Django y a la separación cuenta/expediente. v2.1 (2026-11-30): sucursales, campos de contacto del expediente (el correo es el de acceso) y permiso `users.view` para el catálogo de cuentas. v2.2 (2026-12-17): «empleado» es el registro de la persona y «expediente» sus documentos (spec 007); specs renumeradas por orden de desarrollo. Spec 003 (2026-12-17): la cuenta tiene nombre de usuario y no tiene correo propio; TI la vincula a su empleado en la consola y se entra con el nombre de usuario o el correo del empleado vinculado. v2.3 (2026-12-24, spec 004): cada permiso, rol y regla entra en el código con la spec de su módulo (columna "Desde"); el rol `TI` da y quita el acceso a la consola; las cuentas no se borran; los cambios de roles y de estado de una cuenta van a `audit_log`. v2.4 (2026-12-24, spec 005): el rol `Empleado` ve a todos los empleados y deja de tener `documents.view`; la baja de un empleado desactiva su cuenta, con las reglas B4 y B5. v2.5 (2026-12-25, spec 006): TI administra las cuentas también desde la intranet, con el permiso `users.manage` y las reglas B6 y B7.
 
 ---
 
@@ -29,7 +29,7 @@
 | **Regla de dominio** | Relación que da o quita acceso sin depender de roles (por ejemplo, el solicitante de un ticket siempre lo ve). Lista cerrada en código. |
 | **Audiencia** | A quién va dirigido un contenido (curso o anuncio). Es visibilidad, no permiso. |
 | **Recurso** | El registro concreto sobre el que se actúa (un ticket, un documento…). |
-| **Cuenta** | Registro de `users`: credenciales de acceso (nombre de usuario único y contraseña, sin correo propio). La administra TI, que la vincula a su empleado en la consola. No se borra, solo se desactiva. |
+| **Cuenta** | Registro de `users`: credenciales de acceso (nombre de usuario único y contraseña, sin correo propio). La administra TI (desde la intranet o, como respaldo, en la consola), que la vincula a su empleado. No se borra, solo se desactiva. |
 | **Empleado** | Registro de `employees`: datos laborales y de contacto, departamento, sucursal y jefe. Lo mantiene RH. Si tiene cuenta vinculada, su correo también sirve para entrar; sin cuenta, no da acceso. (No confundir con el rol `Empleado`.) |
 | **Expediente** | Documentos del empleado (spec 007); no existe sin un empleado. |
 | **Consola de TI** | El `/admin` de Django. Solo para personal de TI: entra quien tiene el rol `TI`. |
@@ -49,7 +49,7 @@ users (id, username UNIQUE, password, first_name, last_name,   -- sin correo pro
 
 -- Empleado (RH)
 employees (id,
-           user_id NULL UNIQUE      → users.id,   -- lo elige TI en la consola (spec 003)
+           user_id NULL UNIQUE      → users.id,   -- lo elige TI: consola (spec 003) o intranet (006)
            employee_number UNIQUE,
            first_name, last_name, position,
            email UNIQUE,            -- correo empresarial; sirve para entrar solo si hay cuenta vinculada
@@ -74,9 +74,9 @@ audit_log (id, user_id, action, entity, entity_id, result, data_json, created_at
 Reglas de datos:
 - `department_id` y `manager_id` **no** están en `users`: salen del empleado vinculado. El usuario actual recibe `department_id` y `employee_id` por petición (sección 9.3). Una cuenta sin empleado vinculado no tiene departamento.
 - Un permiso aparece **una sola vez** por rol (restricción única), así que no hay alcances duplicados ni contradictorios dentro de un rol.
-- La tabla `permissions` la llenan **solo** la migración inicial de la 004 y `sync_permissions`, que sale del catálogo en código. No se edita a mano.
-- Toda cuenta, activa o inactiva, tiene el rol base `Empleado`. La consola de TI lo asigna al crear la cuenta y no permite quitarlo.
-- `Empleado` y `TI` son los roles de sistema: no se borran ni se renombran. El código los reconoce por `system_key`, nunca por su nombre, y solo para administrar roles y para escribir el rol en la barra lateral; `authorize()` y `scope_filter()` no lo leen. Los permisos de `TI` no se editan a mano. Un rol asignado a alguien no se puede borrar.
+- La tabla `permissions` la llenan **solo** la migración inicial de la 004, la de `users.manage` (`authz/0005_users_manage`, spec 006) y `sync_permissions`, que sale del catálogo en código. No se edita a mano.
+- Toda cuenta, activa o inactiva, tiene el rol base `Empleado`. Toda alta de cuenta, en la consola o en la intranet (spec 006), lo asigna, y no se puede quitar.
+- `Empleado` y `TI` son los roles de sistema: no se borran ni se renombran. El código los reconoce por `system_key`, nunca por su nombre, y solo para administrar cuentas y roles, para escribir el rol en la barra lateral y para las reglas B5 y B6. En B6, `authorize()` y `scope_filter()` reconocen al rol `TI` por su clave a través de `user.is_it` (§9.3). Los permisos de `TI` no se editan a mano. Un rol asignado a alguien no se puede borrar.
 - El rol `TI` recibe de `sync_permissions` **cada permiso del catálogo con su alcance más amplio**.
 - **Solo el personal de TI tiene `is_staff = True`.** El rol `TI` es el único control: asignarlo da acceso a toda la consola y quitarlo lo retira. `is_staff` e `is_superuser` no se editan a mano, y ningún otro rol abre la consola.
 - `createsuperuser` crea la cuenta con los roles `Empleado` y `TI`; sin eso, en una instalación nueva nadie podría recibir `TI` (B2).
@@ -95,7 +95,7 @@ Convención: `<modulo>.<accion>`, en minúsculas y en inglés. La columna "Alcan
 | Código | Descripción | Alcances válidos | Desde |
 |---|---|---|---|
 | `employees.view` | Ver empleados | own, department, all | 004 |
-| `employees.manage` | Crear, editar y dar de baja empleados; cambiar departamento, sucursal y jefe. No vincula cuentas: eso lo hace TI en la consola (spec 003) | all | 004 |
+| `employees.manage` | Crear, editar y dar de baja empleados; cambiar departamento, sucursal y jefe. No vincula cuentas: eso lo hace TI, en la consola (spec 003) o en la intranet (006) | all | 004 |
 | `vacations.request` | Solicitar vacaciones | own | Vacaciones |
 | `vacations.view` | Ver solicitudes de vacaciones | own, department, all | Vacaciones |
 | `vacations.approve` | Aprobar o rechazar solicitudes | department, all | Vacaciones |
@@ -110,9 +110,10 @@ Convención: `<modulo>.<accion>`, en minúsculas y en inglés. La columna "Alcan
 | `contents.view` | Ver cursos y anuncios (según su audiencia) | own | Contenidos |
 | `contents.publish` | Publicar cursos y anuncios | all | Contenidos |
 | `module.<nombre>.access` | Acceso a un módulo especializado (`module.rh.access`, …) | all | 004 (`module.rh.access`) |
-| `users.view` | Ver el catálogo de cuentas de acceso en la intranet (solo lectura; crear y configurar se hace en `/admin`) | all | 004 |
+| `users.view` | Ver el catálogo de cuentas de acceso en la intranet | all | 004 |
+| `users.manage` | Crear y editar cuentas (usuario, empleado y roles), restablecer su contraseña, activarlas y desactivarlas en la intranet. Solo surte efecto con el rol `TI` (B6) | all | 006 |
 
-Fuera del catálogo (se hacen en la consola de TI, protegidas por `is_staff`): crear, editar y desactivar cuentas, contraseñas, roles y permisos de rol, departamentos, sucursales, temas, y consultar la bitácora. Única excepción: la baja de un empleado, con `employees.manage`, desactiva también su cuenta (spec 005).
+Fuera del catálogo (se hacen en la consola de TI, protegidas por `is_staff`): roles y permisos de rol, departamentos, sucursales, temas, y consultar la bitácora. Las cuentas y sus contraseñas, desde la 006, se administran en la intranet con `users.manage`; `/admin` se conserva como respaldo. Además, la baja de un empleado, con `employees.manage`, desactiva también su cuenta (spec 005).
 
 > **Pendiente (P5):** si el registro del empleado incluye datos sensibles (salario, NSS, CURP, cuenta bancaria, domicilio), se agrega `employees.view_sensitive` (all) solo para RH y TI.
 
@@ -124,16 +125,17 @@ Este catálogo vive en `apps/authz/permissions.py` y es la **única fuente de ve
 
 Orden fijo de amplitud: **`own` < `department` < `all`**.
 
-Cada tipo de recurso declara **un** campo de dueño y **un** campo de departamento (`apps/authz/resources.py`). El alcance se evalúa contra esos campos y contra ningún otro.
+Cada tipo de recurso declara **un** campo de dueño y, si lo tiene, **un** campo de departamento (`apps/authz/resources.py`). El alcance se evalúa contra esos campos y contra ningún otro.
 
 | Recurso | Campo dueño (`own`) | Campo departamento (`department`) |
 |---|---|---|
 | Empleado | `employee.user_id` | `employee.department_id` |
+| Cuenta (`user`, desde la 006) | `user.id`: la propia cuenta | no tiene |
 | Solicitud de vacaciones | `request.user_id` | departamento del empleado solicitante |
 | Documento | `document.owner_user_id` | departamento del empleado dueño |
 | Ticket | `ticket.requester_id` | `ticket.department_id` (área que lo atiende) |
 
-La 004 declara solo Empleado; cada uno de los demás recursos se declara con su módulo (Documento, en la 007).
+La 004 declara solo Empleado y la 006, Cuenta; cada uno de los demás recursos se declara con su módulo (Documento, en la 007).
 
 Evaluación:
 - `own` → `recurso.dueño == usuario.id`
@@ -142,6 +144,7 @@ Evaluación:
 
 Casos borde (definidos para que no haya ambigüedad):
 - Un usuario sin empleado vinculado, o con empleado sin departamento, nunca cumple `department`, solo `own` o `all`.
+- En un recurso sin campo de departamento, `department` no da más que `own`. Hoy no ocurre: `users.view` y `users.manage` solo admiten `all`.
 - No hay subdepartamentos: `department` compara igualdad exacta de `department_id`.
 - Acciones de creación (`tickets.create`, `vacations.request`) solo usan `own`: siempre se crean a nombre del usuario actual, y el backend ignora cualquier `user_id` que mande el cliente.
 
@@ -187,12 +190,16 @@ Definición de **jefe directo**: `solicitante.employee.manager.user_id == actor.
 | ID | Regla | Desde |
 |---|---|---|
 | B1 | Nadie aprueba ni rechaza **sus propias** vacaciones (`vacations.approve` cuando `request.user_id == user.id`). | Vacaciones |
-| B2 | Nadie modifica **sus propios** roles. Se aplica en la consola de TI: al editar la propia cuenta, los roles se ven pero no se pueden cambiar, y el servicio rechaza el cambio aunque se envíe a mano. | 004 |
+| B2 | Nadie modifica **sus propios** roles. Se aplica en la consola de TI y, desde la 006, en la intranet: al editar la propia cuenta, los roles se ven pero no se pueden cambiar, y el servicio rechaza el cambio aunque se envíe a mano. | 004 |
 | B3 | Nadie cambia el estado de un ticket ya `closed` (solo se reabre creando uno nuevo o con un permiso futuro `tickets.reopen`). | Tickets |
 | B4 | Nadie se da de baja a **sí mismo**. | 005 |
 | B5 | A un empleado cuya cuenta tiene el rol `TI` solo lo da de baja otra persona con el rol `TI`. Se reconoce por la clave del rol, no por su nombre. | 005 |
+| B6 | `users.manage` se niega a quien no tenga el rol `TI`, aunque otro rol lo reciba: quien administra cuentas puede dar el rol `TI`. Se reconoce por la clave del rol, no por su nombre. | 006 |
+| B7 | Nadie desactiva **su propia** cuenta (en la consola, desde la 004) ni restablece **su propia** contraseña desde la intranet; para la suya usa "Cambiar contraseña". | 006 |
 
-B4 y B5 no van en `BLOCK_RULES`, como la B2: la baja comparte `employees.manage` con la edición, y ahí impedirían también editar los datos propios o los de una persona de TI. Las aplica `deactivate_employee` (`apps/employees/services.py`) después de `require()`, y al negar lanza `AccessDenied`, así que el intento queda en la auditoría (§10).
+B6 es una regla de bloqueo de la puerta única: la evalúa `authorize()` en el paso 3, así que además oculta las opciones.
+
+B2, B4, B5 y B7 no van en `BLOCK_RULES`. En B2 y B7, `users.manage` también sirve para editar la cuenta propia, así que las aplican la consola y los servicios de cuentas. En B4 y B5, la baja comparte `employees.manage` con la edición, y ahí impedirían también editar los datos propios o los de una persona de TI. Las aplica `deactivate_employee` (`apps/employees/services.py`) después de `require()`, y al negar lanza `AccessDenied`, así que el intento queda en la auditoría (§10).
 
 ### 6.2 Reglas de concesión
 
@@ -228,14 +235,16 @@ Matriz rol × permiso. Celda vacía = no lo tiene. La columna `TI` **la genera `
 | contents.publish | | | | | all | all |
 | module.rh.access | | | all | | | all |
 | users.view | | | | | | all |
+| users.manage | | | | | | all |
 
 Notas:
 - **Desde la 004** existen los roles `Empleado`, `Jefe`, `RH` y `TI`, con las filas `employees.*`, `documents.*`, `module.rh.access` y `users.view`. `Soporte (área)` y `Comunicación` se crean con los módulos de tickets y de contenidos, porque antes estarían vacíos. Las demás filas entran con su módulo.
+- **Desde la 006**, `users.manage` lo tiene solo `TI`; dárselo a otro rol no surte efecto en quien no tenga el rol `TI` (B6).
 - Los roles iniciales se cargan una sola vez; después `sync_permissions` no toca los ajustes de TI en ellos, salvo quitarles los permisos que salieron del catálogo.
 - Los permisos se **suman**: un jefe de RH tiene `Empleado + Jefe + RH`.
 - `Empleado` es el rol base (sección 2) y no se puede quitar.
 - **Desde la 005**, `Empleado` ve a todos los empleados y no tiene `documents.view`: nadie ve su propio expediente, se pide a RH. Los dados de baja se excluyen en `visible_employees` (historia 1 de la 005), no con el alcance: solo los ve quien tiene `employees.manage`.
-- `TI` tiene todos los permisos, pero las reglas de bloqueo B1–B4 también le aplican. La B5 solo limita a quien no tiene el rol `TI`.
+- `TI` tiene todos los permisos, pero las reglas de bloqueo B1–B4 y B7 también le aplican. La B5 y la B6 solo limitan a quien no tiene el rol `TI`.
 
 ---
 
@@ -281,6 +290,7 @@ Todo vive en [`apps/authz/`](../apps/authz):
 | [`templatetags/authz.py`](../apps/authz/templatetags/authz.py) | `{% if_can %}` |
 | [`models.py`](../apps/authz/models.py), [`selectors.py`](../apps/authz/selectors.py), [`services.py`](../apps/authz/services.py), [`admin.py`](../apps/authz/admin.py) | Tablas (§2), lecturas, escrituras y consola |
 | [`sync_permissions`](../apps/authz/management/commands/sync_permissions.py) | Iguala los permisos de la BD al catálogo y da al rol `TI` todos |
+| [`migrations/`](../apps/authz/migrations) | Además de las tablas, cargan los permisos y roles iniciales (004), abren el directorio (005) y dan `users.manage` al rol `TI` (006) |
 
 ### 9.2 Catálogo
 
@@ -288,11 +298,13 @@ Todo vive en [`apps/authz/`](../apps/authz):
 
 ### 9.3 Permisos efectivos (sin caché)
 
-`load_access(user)` los calcula **en cada petición** con dos consultas (roles y empleado) y deja en `request.user`: `perms`, `role_label`, `employee_id` y `department_id`. El middleware la llama en las vistas privadas; en las públicas no consulta nada. Un cambio de rol se refleja en el siguiente clic.
+`load_access(user)` los calcula **en cada petición** con dos consultas (roles y empleado) y deja en `request.user`: `perms`, `is_it`, `role_label`, `employee_id`, `department_id` y `employee_name`. `employee_name` es el nombre y apellidos del empleado vinculado (`None` sin empleado) y lo lee `User.display_name`, así que mostrar el nombre no cuesta consultas. `is_it` dice si la persona tiene el rol `TI`, reconocido por su clave; solo lo consultan las reglas de §6, nunca una vista, un servicio ni una plantilla. El middleware la llama en las vistas privadas; en las públicas no consulta nada. Un cambio de rol se refleja en el siguiente clic.
 
 ### 9.4 Decisión
 
 `authorize(user, perm, resource=None)` sigue los 11 pasos de §5, numerados en el código. Cada regla de §6 es un objeto con dos caras obligatorias, una para decidir sobre un registro (`matches`) y otra para filtrar un listado (`query`), para que ambas no puedan contestar distinto.
+
+Una regla se declara para un tipo de recurso y entonces solo actúa sobre un registro de ese tipo. Con el tipo `None` decide por la persona: vale para cualquier recurso y también cuando no hay registro, que es como preguntan `@require_perm` y `{% if_can %}`.
 
 Al escribir una regla nueva:
 - `query` nunca devuelve un `Q()` vacío: en un listado no bloquea ni concede nada.
@@ -337,18 +349,20 @@ Se registra en `audit_log` (vía `log_event()` dentro de los `services`):
 - Altas de cuentas con su nombre de usuario, cambios de nombre de usuario y el vínculo, cambio o retiro del empleado de una cuenta, hechos por TI en la consola (spec 003): `users.create` y `users.update`. Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno.
 - Cambios que dan o quitan acceso, hechos por TI en la consola (spec 004): roles de un usuario y desactivación o reactivación de su cuenta (`users.update`), y alta, edición, borrado y permisos de un rol (`roles.create`, `roles.update` y `roles.delete`). Mismas reglas: valores anterior y nuevo, y el cambio y su registro juntos o ninguno. El registro del alta de una cuenta incluye sus roles iniciales.
 - Restablecimiento de contraseñas (`users.reset_password`): con la acción "Restablecer contraseña" o escribiéndola TI en la pantalla de la consola (spec 004). Nunca se guarda la contraseña.
+- Cuentas administradas en la intranet por TI (spec 006): altas, ediciones, activaciones, desactivaciones y restablecimientos dejan exactamente un registro, con las mismas acciones y valores que en la consola (`users.create`, `users.update` y `users.reset_password`). Los roles elegidos van en el registro del alta; cambiar o quitar el empleado restablece la contraseña y deja además su `users.reset_password`; el cambio y su registro se guardan juntos o ninguno; guardar sin cambios no registra nada. Cambiar el nombre o los apellidos propios de una cuenta también deja su `users.update`, en la intranet y en la consola.
 - Toda respuesta `DENY` en endpoints de escritura de la intranet (para detectar errores o abusos), aunque la operación no se guarde. La acción es el código del permiso que faltó y el resultado, `DENY`. No se registran las consultas denegadas ni las visitas sin sesión.
 
 Las migraciones y `sync_permissions` no registran eventos: no los ejecuta una persona de la intranet.
 
-Los cambios hechos en la consola de TI (cuentas, roles, permisos de rol, asignaciones de roles, departamentos, sucursales, empleados) quedan en `django_admin_log`. Departamentos, sucursales y empleados, los roles y sus permisos, y en las cuentas el nombre de usuario, el vínculo con el empleado, los roles y el estado, además, se registran en `audit_log` como se indica arriba (specs 003 y 004).
+Los cambios hechos en la consola de TI (cuentas, roles, permisos de rol, asignaciones de roles, departamentos, sucursales, empleados) quedan en `django_admin_log`. Departamentos, sucursales y empleados, los roles y sus permisos, y en las cuentas el nombre de usuario, el nombre y los apellidos (desde la spec 006), el vínculo con el empleado, los roles y el estado, además, se registran en `audit_log` como se indica arriba (specs 003 y 004).
 
 ---
 
 ## 11. Checklists
 
 Quién hace qué:
-- **TI, en la consola (`/admin`):** crear departamentos y sucursales, crear cuentas con su nombre de usuario y vincularlas a su empleado (solo se ofrecen empleados activos y sin cuenta), asignar roles. No puede activar la cuenta de un empleado dado de baja: primero se le reactiva en el directorio (spec 005).
+- **TI, en la intranet** (`users.manage`, spec 006): crear cuentas con su nombre de usuario y vincularlas a su empleado (solo se ofrecen empleados activos y sin cuenta), asignar roles, restablecer contraseñas, desactivar y activar. No puede activar la cuenta de un empleado dado de baja: primero se le reactiva en el directorio (spec 005).
+- **TI, en la consola (`/admin`):** crear departamentos y sucursales, y administrar roles y sus permisos. La administración de cuentas se conserva ahí como respaldo, con las mismas reglas.
 - **RH, en la intranet:** crear empleados; asignar departamento, sucursal y jefe. RH no vincula cuentas: un empleado sin cuenta no puede entrar hasta que TI le crea la cuenta y la vincula (P22, spec 003).
 
 ### 11.1 Agregar un departamento
@@ -423,6 +437,12 @@ Tabla de decisión (`apps/authz/tests/test_decision_table.py`). Cada fila es un 
 | 28 | Alcance *propio* | employees.view | registro de otra persona que no le reporta | DENY | paso 11 | 005 |
 | 29 | Alcance *propio* | employees.view | su propio registro | ALLOW | paso 10 | 005 |
 | 30 | Empleado | documents.view | su propio registro | DENY | paso 6 | 005 |
+| 31 | TI | users.manage | — (cuentas) | ALLOW | paso 7 | 006 |
+| 32 | RH (sin rol TI) | users.manage | — (cuentas) | DENY | B6 (paso 3) | 006 |
+| 33 | Sin rol TI, con un rol al que se le dio `users.manage` | users.manage | — (cuentas) | DENY | B6 (paso 3) | 006 |
+| 34 | TI (en la intranet) | desactivar su propia cuenta | su propio usuario | Rechazado | B7 | 006 |
+| 35 | TI (en la intranet) | restablecer su propia contraseña | su propio usuario | Rechazado | B7 | 006 |
+| 36 | TI (en la intranet) | modificar sus propios roles | su propio usuario | Rechazado | B2 | 006 |
 
 Las filas 11, 24 y 27 a 29 se prueban con el rol base devuelto a los alcances de la 004 (fixture `base_role_004`), porque los roles iniciales ya no recorren esas ramas.
 

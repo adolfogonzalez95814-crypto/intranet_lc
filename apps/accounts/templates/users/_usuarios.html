@@ -1,0 +1,6 @@
+{# Cada control toma de la respuesta solo lo que cambia (ARQUITECTURA.md §9.1). Los atributos se heredan, y `hx-sync` hace que la petición nueva cancele la anterior. #}
+<div class="directory" id="user-directory" hx-target="#user-list" hx-select="#user-list" hx-swap="outerHTML" hx-select-oob="#users-count" hx-push-url="true" hx-sync="this:replace">
+  {% include "partials/_pestanas.html" with active="users" %}
+  {% include "users/_filtros.html" %}
+  {% include "users/_lista.html" %}
+</div>

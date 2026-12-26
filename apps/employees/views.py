@@ -6,11 +6,17 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
-from apps.authz.authorize import AccessDenied, require
+from apps.accounts import selectors as account_selectors
+from apps.authz.authorize import AccessDenied, authorize, require
 from apps.authz.decorators import require_perm
+from apps.core.listing import PAGE_SIZES
+from apps.core.windows import saved
 
 from . import selectors, services
-from .forms import PAGE_SIZES, DirectoryFilterForm, EmployeeForm
+from .forms import DirectoryFilterForm, EmployeeForm
+
+# Lo escucha la lista del directorio para volver a pedirse.
+CHANGED_EVENT = "employees-changed"
 
 
 @require_safe
@@ -31,6 +37,10 @@ def directory(request):
     )
     # `get_page` devuelve la última página si se pide una que no existe.
     page = Paginator(employees, filters["page_size"]).get_page(request.GET.get("pagina"))
+    # La otra pestaña, y su consulta, solo para quien puede verla.
+    account_count = None
+    if authorize(request.user, "users.view"):
+        account_count = account_selectors.account_directory(request.user).count()
     context = {
         "filters": filters,
         # Las mismas listas con las que se validó, sin volver a leerlas.
@@ -41,23 +51,12 @@ def directory(request):
         "page_sizes": PAGE_SIZES,
         "link_params": form.link_params(),
         # El total es de todos los activos que la persona ve, sin importar los filtros (FR-008).
-        "total": selectors.directory(request.user).count(),
+        "employee_count": selectors.directory(request.user).count(),
+        "account_count": account_count,
     }
     partial = request.headers.get("HX-Request")
     template = "employees/_directorio.html" if partial else "employees/directorio.html"
     return render(request, template, context)
-
-
-def _saved(request, text, level=messages.SUCCESS):
-    """Respuesta de una ventana que guardó: el aviso va a `#messages`, la lista se vuelve a pedir
-    y la ventana se cierra (ARQUITECTURA.md §9.1)."""
-    messages.add_message(request, level, text)
-    response = render(request, "partials/_messages.html", {"oob": True})
-    response["HX-Reswap"] = "none"
-    # En este orden y con esta cabecera: cerrar vacía la ventana, y con ella el formulario que
-    # lanza los eventos.
-    response["HX-Trigger-After-Swap"] = "employees-changed, modal-close"
-    return response
 
 
 def _employee_window(request, texts, saved_text, employee=None):
@@ -73,7 +72,7 @@ def _employee_window(request, texts, saved_text, employee=None):
             # Otro registró ese número o correo después de validar: cada mensaje a su campo.
             form.add_error(None, error)
         else:
-            return _saved(request, saved_text)
+            return saved(request, saved_text, CHANGED_EVENT)
     return render(request, "employees/_formulario.html", {"form": form, **texts})
 
 
@@ -158,8 +157,10 @@ def deactivate(request, pk):
         employee = get_object_or_404(visible, pk=pk)
         return _deactivation_window(request, employee, error=" ".join(error.messages))
     if not deactivated:
-        return _saved(request, "Este empleado ya estaba dado de baja.", level=messages.WARNING)
-    return _saved(request, "Empleado dado de baja.")
+        return saved(
+            request, "Este empleado ya estaba dado de baja.", CHANGED_EVENT, level=messages.WARNING
+        )
+    return saved(request, "Empleado dado de baja.", CHANGED_EVENT)
 
 
 @require_perm("employees.manage")
@@ -174,8 +175,10 @@ def reactivate(request, pk):
         return redirect("employees:directory")
     if request.method == "POST":
         if not services.reactivate_employee(request.user, employee):
-            return _saved(request, "Este empleado ya estaba activo.", level=messages.WARNING)
-        return _saved(request, "Empleado reactivado.")
+            return saved(
+                request, "Este empleado ya estaba activo.", CHANGED_EVENT, level=messages.WARNING
+            )
+        return saved(request, "Empleado reactivado.", CHANGED_EVENT)
     reason = "Este empleado ya está activo." if employee.is_active else None
     context = {
         "employee": employee,

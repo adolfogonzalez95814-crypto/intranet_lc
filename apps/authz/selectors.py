@@ -8,6 +8,11 @@ def assignable_roles():
     return Role.objects.exclude(system_key=Role.BASE).order_by("name")
 
 
+def all_roles():
+    """Roles para el filtro de cuentas, el base incluido."""
+    return Role.objects.order_by("name")
+
+
 def roles_of(user):
     return Role.objects.filter(user_roles__user=user).order_by("name")
 

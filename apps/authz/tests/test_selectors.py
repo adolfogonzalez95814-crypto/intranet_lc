@@ -20,6 +20,12 @@ def test_assignable_roles_are_all_but_the_base_one_ordered_by_name():
     assert names(selectors.assignable_roles()) == ["Auditor", "Jefe", "RH", "TI"]
 
 
+def test_all_roles_includes_the_base_one_ordered_by_name():
+    Role.objects.create(name="Auditor")
+
+    assert names(selectors.all_roles()) == ["Auditor", "Empleado", "Jefe", "RH", "TI"]
+
+
 def test_roles_of_returns_only_the_roles_of_that_account():
     user = User.objects.create_user("mruiz")
     set_user_roles(user, [Role.objects.get(name="Jefe")])

@@ -8,8 +8,10 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
+from django.db.models import Q
 
 from apps.accounts.models import User
+from apps.authz import rules
 from apps.authz.models import Permission, Role, RolePermission
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
@@ -54,6 +56,22 @@ def base_role_004(db):
             permission=Permission.objects.get(code=code),
             defaults={"scope": "own"},
         )
+
+
+@pytest.fixture
+def only_it(monkeypatch):
+    """Deja como único bloqueo una regla de ejemplo sin tipo: `perm` solo le sirve a TI."""
+
+    def activate(perm):
+        rule = rules.Rule(
+            perm,
+            None,
+            lambda user, record: not user.is_it,
+            lambda user: Q(pk__in=[]) if user.is_it else Q(pk__isnull=False),
+        )
+        monkeypatch.setattr(rules, "BLOCK_RULES", [rule])
+
+    return activate
 
 
 @pytest.fixture

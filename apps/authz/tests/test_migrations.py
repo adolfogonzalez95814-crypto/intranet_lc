@@ -9,6 +9,10 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import make_password
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.models.query import QuerySet
+
+from apps.authz.permissions import PERMISSIONS
+from apps.authz.services import sync_catalog
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -380,3 +384,160 @@ def test_the_directory_migration_tolerates_an_emptied_database(before_directory)
 
     for target in (DIRECTORY, AFTER):
         assert not _migrate(target).get_model("authz", "RolePermission").objects.exists()
+
+
+# --- 0005: el permiso para administrar cuentas (spec 006; FR-026, FR-028; research R1) ---
+
+MANAGE = [("authz", "0005_users_manage"), ("audit", "0001_initial")]
+
+
+@pytest.fixture
+def before_manage():
+    """Estado previo a la 0005, con los roles recién cargados."""
+    _migrate(EMPTY)
+    yield _migrate(DIRECTORY)
+    _migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+
+
+def _rows(apps, app, model, **exclude):
+    objects = apps.get_model(app, model).objects
+    return (
+        list(objects.exclude(**exclude).order_by("pk").values())
+        if exclude
+        else list(objects.order_by("pk").values())
+    )
+
+
+def _everything(apps):
+    """Las tablas completas, con sus claves primarias."""
+    return {
+        "roles": _rows(apps, "authz", "Role"),
+        "grants": _rows(apps, "authz", "RolePermission"),
+        "permissions": _rows(apps, "authz", "Permission"),
+        "users": _rows(apps, "accounts", "User"),
+        "user_roles": _rows(apps, "authz", "UserRole"),
+        "links": _rows(apps, "employees", "Employee"),
+        "audit": _rows(apps, "audit", "AuditLog"),
+    }
+
+
+def _all_but_manage(apps):
+    """Lo que la 0005 no puede cambiar."""
+    return _everything(apps) | {
+        "grants": _rows(apps, "authz", "RolePermission", permission__code="users.manage"),
+        "permissions": _rows(apps, "authz", "Permission", code="users.manage"),
+    }
+
+
+def _manage_grants(apps):
+    items = apps.get_model("authz", "RolePermission").objects.filter(
+        permission__code="users.manage"
+    )
+    return list(items.order_by("pk").values_list("role__system_key", "scope"))
+
+
+def _manage_descriptions(apps):
+    items = apps.get_model("authz", "Permission").objects.filter(code="users.manage")
+    return list(items.values_list("description", flat=True))
+
+
+def _tuned_by_it(apps):
+    """Cuentas, vínculos, auditoría y roles ajustados a mano antes de aplicar la spec."""
+    _populate(apps)
+    grants = apps.get_model("authz", "RolePermission").objects
+    grants.filter(role__name="Jefe").update(scope="own")
+    grants.filter(role__name="RH", permission__code="documents.manage").delete()
+    _role_created_by_it(apps)
+    for username, name in (("ti", "TI"), ("eva", "RH"), ("eva", "Auditor")):
+        _assign(apps, username, name=name)
+
+
+@pytest.mark.parametrize("synced", [False, True], ids=["without", "with-sync"])
+def test_users_manage_forward_backward_and_forward_again(before_manage, synced):
+    apps = before_manage
+    _tuned_by_it(apps)
+    if synced:  # alguien ya corrió `sync_permissions` con el catálogo nuevo
+        sync_catalog()
+    rest = _all_but_manage(apps)
+    assert all(rest.values())
+    previous = _everything(apps)
+    description = PERMISSIONS["users.manage"].description
+
+    after = _migrate(MANAGE)
+
+    assert _manage_descriptions(after) == [description]
+    assert _manage_grants(after) == [("it", "all")]
+    assert _all_but_manage(after) == rest
+    if synced:  # las mismas filas, sin duplicar
+        assert _everything(after) == previous
+
+    # La reversa borra el permiso también de otro rol que lo hubiera recibido.
+    grants = after.get_model("authz", "RolePermission").objects
+    grants.create(
+        role=after.get_model("authz", "Role").objects.get(name="RH"),
+        permission=after.get_model("authz", "Permission").objects.get(code="users.manage"),
+        scope="all",
+    )
+
+    back = _migrate(DIRECTORY)
+
+    assert _manage_descriptions(back) == []
+    assert _manage_grants(back) == []
+    assert _everything(back) == rest
+
+    again = _migrate(MANAGE)
+
+    assert _manage_descriptions(again) == [description]
+    assert _manage_grants(again) == [("it", "all")]
+    assert _all_but_manage(again) == rest
+
+
+def test_users_manage_goes_to_the_it_role_even_if_renamed(before_manage):
+    """Por la clave: un rol llamado "TI" sin ella no lo recibe."""
+    roles = before_manage.get_model("authz", "Role").objects
+    roles.filter(system_key="it").update(name="Sistemas")
+    roles.create(name="TI")
+
+    after = _migrate(MANAGE)
+
+    items = after.get_model("authz", "RolePermission").objects
+    assert list(
+        items.filter(permission__code="users.manage").values_list("role__name", "scope")
+    ) == [("Sistemas", "all")]
+
+
+def test_a_failure_halfway_leaves_the_users_manage_migration_unapplied(before_manage, monkeypatch):
+    """El permiso no queda creado sin su asignación al rol TI: todo o nada, y se puede repetir."""
+    _tuned_by_it(before_manage)
+    initial = _everything(before_manage)
+    original = QuerySet.get_or_create
+
+    def fail_on_the_grant(self, *args, **kwargs):
+        if self.model.__name__ == "RolePermission":
+            raise RuntimeError("a la mitad")
+        return original(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(QuerySet, "get_or_create", fail_on_the_grant)
+        with pytest.raises(RuntimeError, match="a la mitad"):
+            _migrate(MANAGE)
+
+    assert _everything(before_manage) == initial
+    assert _manage_grants(_migrate(MANAGE)) == [("it", "all")]
+
+
+def test_the_users_manage_migration_tolerates_an_emptied_database(before_manage):
+    """Sin rol TI no hay a quién darlo: queda solo el permiso, y la reversa lo quita."""
+    for name in ("RolePermission", "Role", "Permission"):
+        before_manage.get_model("authz", name).objects.all().delete()
+
+    after = _migrate(MANAGE)
+
+    assert _manage_descriptions(after) == [PERMISSIONS["users.manage"].description]
+    assert not after.get_model("authz", "RolePermission").objects.exists()
+    assert not after.get_model("authz", "Role").objects.exists()
+
+    back = _migrate(DIRECTORY)
+
+    for name in ("RolePermission", "Role", "Permission"):
+        assert not back.get_model("authz", name).objects.exists()

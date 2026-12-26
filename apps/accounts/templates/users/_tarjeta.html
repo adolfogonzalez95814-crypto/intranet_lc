@@ -1,0 +1,44 @@
+<li class="employee-card" data-ui="user-card">
+  <div class="employee-card__avatar" data-ui="card-avatar"><span class="material-symbols-outlined" aria-hidden="true">person</span></div>
+  {# `title`: el CSS recorta los textos largos. #}
+  <h3 class="employee-card__name" data-ui="card-username" title="{{ account.username }}">{{ account.username }}</h3>
+  <span class="employee-card__position" data-ui="card-roles" title="{{ account.role_label }}">{{ account.role_label }}</span>
+  {# Sin empleado, `person` queda vacío y cada dato cae en su texto. #}
+  {% with person=account.employee %}
+  <div class="employee-card__data" data-ui="card-data">
+    <div class="employee-card__line" data-ui="card-employee">
+      <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+      <span class="visually-hidden">Empleado:</span>
+      <span class="employee-card__value employee-card__value--strong" title="{{ account.person_name }}">{{ account.person_name }}</span>
+    </div>
+    <div class="employee-card__line" data-ui="card-email">
+      <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+      <span class="visually-hidden">Correo:</span>
+      <span class="employee-card__value" title="{{ person.email|default:"Sin correo" }}">{% if person.email %}<a href="mailto:{{ person.email }}">{{ person.email }}</a>{% else %}Sin correo{% endif %}</span>
+    </div>
+    {# Sin etiqueta oculta: el texto visible ya dice de qué dato se trata. #}
+    <div class="employee-card__line" data-ui="card-last-access">
+      <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+      {% if account.last_login %}
+        {% with day=account.last_login|date:"d F Y"|lower %}<span class="employee-card__value" title="Último acceso: {{ day }}">Último acceso: {{ day }}</span>{% endwith %}
+      {% else %}
+        <span class="employee-card__value" title="Nunca ha entrado">Nunca ha entrado</span>
+      {% endif %}
+    </div>
+    <div class="employee-card__line" data-ui="card-department">
+      <span class="material-symbols-outlined" aria-hidden="true">corporate_fare</span>
+      <span class="visually-hidden">Departamento:</span>
+      <span class="employee-card__value employee-card__value--strong" title="{{ person.department.name|default:"Sin departamento" }}">{{ person.department.name|default:"Sin departamento" }}</span>
+    </div>
+    <div class="employee-card__line" data-ui="card-branch">
+      <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+      <span class="visually-hidden">Sucursal:</span>
+      <span class="employee-card__value" title="{{ person.branch.name|default:"Sin sucursal" }}">{{ person.branch.name|default:"Sin sucursal" }}</span>
+    </div>
+  </div>
+  <div class="employee-card__footer">
+    <span class="employee-card__number" data-ui="card-number">{% if person %}ID: {{ person.employee_number }}{% else %}Sin empleado{% endif %}</span>
+    {% if not account.is_active %}<span class="employee-card__status" data-ui="card-status">Desactivada</span>{% endif %}
+  </div>
+  {% endwith %}
+</li>

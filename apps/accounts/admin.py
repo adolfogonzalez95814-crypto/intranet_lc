@@ -6,6 +6,7 @@ from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseRedirect
+from django.urls import reverse_lazy
 from django.views.decorators.debug import sensitive_variables
 
 from . import services
@@ -14,6 +15,8 @@ from .models import User
 
 # El acceso se da solo con roles (004 FR-005). Lo registra `django.contrib.auth.admin`.
 admin.site.unregister(Group)
+# "Ver sitio" lleva a la pantalla de cuentas (006 FR-034).
+admin.site.site_url = reverse_lazy("users:directory")
 
 
 @admin.register(User)
