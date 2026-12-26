@@ -5,6 +5,7 @@ FR-029 y FR-030; research R4).
 import json
 
 import pytest
+from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.test import Client
@@ -226,7 +227,16 @@ def reset():
     return lambda actor: services.reset_account_password(actor, target), is_the_target
 
 
-WRITES = [creation, edition, reset]
+def deactivation():
+    target = account("mruiz")
+
+    def is_the_target(resource):
+        assert resource is target
+
+    return lambda actor: services.set_account_active(actor, target, False), is_the_target
+
+
+WRITES = [creation, edition, reset, deactivation]
 
 
 def assert_denied(actor, operation):
@@ -634,3 +644,127 @@ def test_if_the_audit_fails_the_previous_password_keeps_working(ti, monkeypatch)
 
     assert snapshot() == before
     assert still_in(browser)
+
+
+# --- activar y desactivar (006 FR-023 a FR-025, FR-029) ---
+
+
+def switched(actor, target, active):
+    return updated(actor, target, is_active={"old": not active, "new": active})
+
+
+def test_deactivating_keeps_roles_link_and_password_and_closes_the_session(ti, auditor):
+    target = account("mruiz", "Auditor", first_name="María")
+    person = employee("1024", user=target)
+    browser = signed_in(target)
+    before = User.objects.values().get(pk=target.pk)
+    # Lo que traiga la instancia recibida no se escribe.
+    target.username, target.first_name, target.is_staff = "sobrante", "Sobrante", True
+
+    assert services.set_account_active(ti, target, False) is True
+
+    assert User.objects.values().get(pk=target.pk) == before | {"is_active": False}
+    assert role_names(target) == ["Auditor", "Empleado"]
+    assert link_of(target) == person.pk
+    assert not still_in(browser)
+    assert records() == [switched(ti, target, False)]
+
+
+def test_activating_keeps_the_password_and_does_not_revive_an_old_session(ti):
+    target = account("mruiz")
+    browser = signed_in(target)
+    change_state(target)  # sin cerrar sesiones: alguien pudo entrar mientras se desactivaba
+
+    assert services.set_account_active(ti, target, True) is True
+
+    stored = User.objects.get(pk=target.pk)
+    assert stored.is_active and stored.check_password(PASSWORD)
+    assert not still_in(browser)
+    assert Client().login(username="mruiz", password=PASSWORD)
+    assert records() == [switched(ti, target, True)]
+
+
+@pytest.mark.parametrize("active", [True, False], ids=["activar", "desactivar"])
+@pytest.mark.parametrize("when", ["antes", "despues-de-cargarla"])
+def test_an_account_already_in_that_state_is_left_alone(ti, when, active):
+    target = account("mruiz", is_active=not active)
+
+    def already():
+        User.objects.filter(pk=target.pk).update(is_active=active)
+
+    if when == "antes":
+        already()
+    loaded = User.objects.get(pk=target.pk)
+    if when != "antes":
+        already()
+    before = snapshot()
+
+    assert services.set_account_active(ti, loaded, active) is False
+
+    assert snapshot() == before
+
+
+def test_the_account_of_an_employee_who_left_is_not_activated(ti):
+    target = account("mruiz", is_active=False)
+    employee("1024", user=target, is_active=False)
+    before = snapshot()
+
+    with pytest.raises(ValidationError) as error:
+        services.set_account_active(ti, target, True)
+
+    assert error.value.messages == [
+        "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."
+    ]
+    assert snapshot() == before
+
+
+def test_an_account_without_employee_is_deactivated_and_activated(ti):
+    target = account("soporte")
+
+    assert services.set_account_active(ti, target, False) is True
+    assert services.set_account_active(ti, target, True) is True
+
+    assert User.objects.get(pk=target.pk).is_active
+    assert records() == [switched(ti, target, False), switched(ti, target, True)]
+
+
+def test_nobody_deactivates_their_own_account(ti):
+    """B7."""
+    before = snapshot()
+
+    with pytest.raises(AccessDenied) as denied:
+        services.set_account_active(ti, ti, False)
+
+    assert (denied.value.perm, denied.value.resource) == ("users.manage", ti)
+    assert snapshot() == before
+
+
+def test_activating_the_own_account_changes_nothing(ti):
+    before = snapshot()
+
+    assert services.set_account_active(ti, ti, True) is False
+
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize("active", [True, False], ids=["activar", "desactivar"])
+def test_if_the_audit_fails_the_state_and_the_sessions_stay(ti, monkeypatch, active):
+    target = account("mruiz")
+    browser = signed_in(target)
+    if active:
+        change_state(target)
+    before = snapshot()
+    sessions = list(Session.objects.order_by("pk").values_list("pk", flat=True))
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("sin auditoría")
+
+    monkeypatch.setattr(services, "log_event", fail)
+
+    with pytest.raises(RuntimeError):
+        services.set_account_active(ti, target, active)
+
+    assert snapshot() == before
+    assert list(Session.objects.order_by("pk").values_list("pk", flat=True)) == sessions
+    if not active:
+        assert still_in(browser)

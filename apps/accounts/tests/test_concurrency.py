@@ -627,3 +627,28 @@ def test_the_intranet_saves_nothing_if_the_console_saved_first(ti_pair, field):
     assert (getattr(stored, field), stored.last_name) == ("consola", "")
     [event] = AuditLog.objects.all()
     assert event.user_id == console.pk
+
+
+# --- T619: desactivarse mutuamente desde la intranet (006 FR-031, SC-007) ---
+
+
+@pytest.mark.parametrize("winner", [0, 1], ids=["gana-id-menor", "gana-id-mayor"])
+def test_two_it_people_deactivating_each_other_from_the_intranet(ti_pair, winner):
+    one, other = ti_pair[winner], ti_pair[1 - winner]
+
+    def switch_off(actor, target):
+        actor, target = (User.objects.get(pk=user.pk) for user in (actor, target))
+        services.set_account_active(actor, target, False)
+
+    with worker(lambda: switch_off(other, one)) as second:
+        with transaction.atomic(), paused_before(second):
+            switch_off(one, other)
+
+    assert isinstance(second.error, AccessDenied), repr(second.error)
+    assert active_it_accounts() == [one.pk]
+    [event] = AuditLog.objects.all()
+    assert (event.action, event.user_id, event.entity_id) == (
+        "users.update",
+        one.pk,
+        str(other.pk),
+    )

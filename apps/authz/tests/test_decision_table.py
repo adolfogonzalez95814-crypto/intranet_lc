@@ -213,6 +213,16 @@ def test_row_33_the_permission_given_to_another_role_does_not_work(org):
     assert doors(again, org.users["ana"]) == opened()
 
 
+def test_row_34_it_cannot_deactivate_their_own_account_in_the_intranet(org):
+    user = org.users["ti"]
+
+    with pytest.raises(AccessDenied) as denied:
+        services.set_account_active(user, user, False)
+
+    assert denied.value.perm == MANAGE
+    assert User.objects.get(pk=user.pk).is_active
+
+
 def test_row_35_it_cannot_reset_their_own_password_in_the_intranet(org):
     user = org.users["ti"]
     before = User.objects.get(pk=user.pk).password

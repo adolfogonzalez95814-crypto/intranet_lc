@@ -379,3 +379,23 @@ def reset_account_password(actor, account):
             raise ValidationError("Esta cuenta está desactivada; actívela primero.")
         password = reset_password(actor, stored)
     return password
+
+
+def set_account_active(actor, account, active):
+    """Activa o desactiva desde "Usuarios en sistema" (006 FR-023, FR-024).
+
+    Solo cambia el estado: se escribe sobre la cuenta leída con bloqueo, con su empleado y sus
+    roles de ahora. Devuelve `False`, sin escribir nada, si ya estaba así. Nadie desactiva la
+    propia (B7).
+    """
+    require(actor, "users.manage", account)
+    if actor.pk == account.pk and not active:
+        raise AccessDenied("users.manage", account)
+    with _denied_as_intranet(account), transaction.atomic():
+        stored = _lock_accounts_as_it_actor(actor, account)
+        if stored.is_active == active:
+            return False
+        employee = _lock_employees_of(stored, None)
+        stored.is_active = active
+        update_user(actor, stored, employee, list(roles_of(stored)))
+    return True
