@@ -636,7 +636,12 @@ def test_other_fields_of_the_own_account_can_be_saved(ti_client, ti):
     assert (ti.username, ti.first_name) == ("teresa", "Teresa")
     assert role_names(ti) == ["Empleado", "TI"]
     [event] = update_events()
-    assert event.data == {"changes": {"username": {"old": "ti", "new": "teresa"}}}
+    assert event.data == {
+        "changes": {
+            "username": {"old": "ti", "new": "teresa"},
+            "first_name": {"old": "", "new": "Teresa"},
+        }
+    }
 
 
 @pytest.mark.parametrize("own", [True, False], ids=["propia", "ajena"])
@@ -1140,3 +1145,38 @@ def test_if_the_deactivation_fails_the_session_stays(ti_client, mruiz, monkeypat
         ti_client.post(change_url(mruiz), data)
 
     assert is_inside(visitor)
+
+
+# --- T616: lo único que la 006 cambia en la edición de la consola (006 FR-029, FR-033) ---
+
+
+def test_changing_only_the_name_in_the_console_is_audited(ti_client, ti, mruiz):
+    data = change_data(ti_client, mruiz, first_name="María", last_name="Ruiz")
+
+    response = ti_client.post(change_url(mruiz), data)
+
+    assert response.status_code == 302
+    [event] = update_events()
+    assert (event.user, event.entity_id) == (ti, str(mruiz.pk))
+    assert event.data == {
+        "changes": {
+            "first_name": {"old": "", "new": "María"},
+            "last_name": {"old": "", "new": "Ruiz"},
+        }
+    }
+
+
+def test_changing_the_employee_in_the_console_keeps_password_and_sessions(
+    ti_client, client, luis, alopez
+):
+    """Restablecer la contraseña al cambiar de empleado (FR-037) es solo de la intranet."""
+    visitor = session_of(alopez)
+
+    response = ti_client.post(change_url(alopez), change_data(ti_client, alopez, employee=luis.pk))
+
+    assert response.status_code == 302
+    luis.refresh_from_db()
+    assert luis.user_id == alopez.pk
+    assert is_inside(visitor)
+    assert can_enter(client, "alopez")
+    assert [event.action for event in AuditLog.objects.all()] == ["users.update"]

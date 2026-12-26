@@ -395,7 +395,86 @@ def test_update_user_saves_other_fields_of_the_own_account(actor, luis):
     assert account_state(actor)[1] == "Teresa"
     assert account_state(actor)[3:6] == (True, True, ["Empleado", "TI"])
     [event] = events("users.update")
-    assert event.data == {"changes": {"employee": {"old": None, "new": label(luis)}}}
+    assert event.data == {
+        "changes": {
+            "first_name": {"old": "", "new": "Teresa"},
+            "employee": {"old": None, "new": label(luis)},
+        }
+    }
+
+
+# --- update_user: el nombre propio de la cuenta (006 FR-029) ---
+
+
+@pytest.fixture
+def named(mruiz):
+    mruiz.first_name, mruiz.last_name = "María", "Ruiz"
+    mruiz.save()
+    return mruiz
+
+
+def test_changing_only_the_name_leaves_one_record(actor, named):
+    named.first_name, named.last_name = "Mariana", ""
+
+    services.update_user(actor, named, None, [])
+
+    [event] = AuditLog.objects.all()
+    assert (event.user, event.action, event.entity, event.entity_id, event.result) == (
+        actor,
+        "users.update",
+        "user",
+        str(named.pk),
+        "ALLOW",
+    )
+    assert event.data == {
+        "changes": {
+            "first_name": {"old": "María", "new": "Mariana"},
+            "last_name": {"old": "Ruiz", "new": ""},
+        }
+    }
+
+
+def test_name_and_roles_changed_together_leave_a_single_record(actor, named):
+    named.last_name = "Ruiz Peña"
+
+    services.update_user(actor, named, None, [role("RH")])
+
+    [event] = AuditLog.objects.all()
+    assert event.data == {
+        "changes": {
+            "last_name": {"old": "Ruiz", "new": "Ruiz Peña"},
+            "roles": {"old": ["Empleado"], "new": ["Empleado", "RH"]},
+        }
+    }
+
+
+def test_saving_an_account_with_a_name_without_changes_logs_nothing(actor, named):
+    services.update_user(actor, named, None, [])
+
+    assert not AuditLog.objects.exists()
+
+
+def test_if_logging_fails_the_name_stays(actor, named, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    monkeypatch.setattr(services, "log_event", boom)
+    named.first_name, named.last_name = "Otra", "Persona"
+
+    with pytest.raises(RuntimeError):
+        services.update_user(actor, named, None, [])
+
+    stored = User.objects.get(pk=named.pk)
+    assert (stored.first_name, stored.last_name) == ("María", "Ruiz")
+
+
+def test_the_creation_record_does_not_carry_the_name(actor):
+    user = User(username="soporte", first_name="Mesa", last_name="de Ayuda")
+
+    services.create_user(actor, user)
+
+    [event] = AuditLog.objects.all()
+    assert set(event.data["values"]) == {"username", "employee", "roles"}
 
 
 @pytest.mark.parametrize("lost", ["role", "active"])

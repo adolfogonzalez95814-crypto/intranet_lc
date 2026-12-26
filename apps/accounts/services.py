@@ -147,9 +147,9 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
     """Guarda `user`, cambia o quita su empleado y deja en él los `roles` más el base.
 
     Solo una persona de TI activa (004 FR-022), y nunca sobre sus propios roles ni su estado (B2,
-    FR-034). Cambiar el estado cierra las sesiones de la cuenta. Audita nombre de usuario, empleado,
-    roles y estado en un solo evento y solo si algo cambió; el cambio y su registro se guardan
-    juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
+    FR-034). Cambiar el estado cierra las sesiones de la cuenta. Audita nombre de usuario, nombre y
+    apellidos (006 FR-029), empleado, roles y estado en un solo evento y solo si algo cambió; el
+    cambio y su registro se guardan juntos o ninguno (003 FR-031, FR-032; 004 FR-030).
 
     No activa la cuenta de un empleado dado de baja ni la vincula a uno: una baja solo se deshace
     reactivando al empleado (005 FR-025).
@@ -193,8 +193,10 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
             _forget_console_flags(user)
 
         changes = {}
-        if stored.username != user.username:
-            changes["username"] = {"old": stored.username, "new": user.username}
+        for field in ("username", "first_name", "last_name"):
+            old_value, new_value = getattr(stored, field), getattr(user, field)
+            if old_value != new_value:
+                changes[field] = {"old": old_value, "new": new_value}
         if _employee_value(old) != _employee_value(employee):
             changes["employee"] = {"old": _employee_value(old), "new": _employee_value(employee)}
         if roles_changed:
