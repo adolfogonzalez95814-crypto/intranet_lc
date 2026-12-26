@@ -91,6 +91,8 @@ ventanas salen de la sección 006 de `design/mockups/README.md`; los mensajes nu
   - **Para tener en cuenta**: desde T609, pasar por error una cuenta donde va un empleado ya no falla con
     `TypeError`: se decide como cuenta. Y si tras un despliegue se vuelve al código anterior y se corre su
     `sync_permissions`, `users.manage` se borra; al avanzar de nuevo lo repone `sync_permissions`, no la migración.
+  - **Cierre de la fase**: revisión nativa del rango `724d466..9c246e8` (riesgo y fiabilidad) aprobada sin hallazgos.
+    1354 pruebas en verde con la configuración real y cobertura del 99.88 %.
 
 **Checkpoint**: TI tiene `users.manage`; ningún otro rol puede usarlo aunque lo reciba. La barra lateral muestra
 el nombre del empleado. Todavía no hay pantalla nueva.
