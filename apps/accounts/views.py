@@ -1,0 +1,55 @@
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.paginator import Paginator
+from django.shortcuts import render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_safe
+
+from apps.authz.decorators import require_perm
+from apps.authz.loader import role_label
+from apps.core.listing import PAGE_SIZES
+
+from . import selectors
+from .forms import AccountFilterForm
+from .models import join_name
+
+
+def _prepare_card(account):
+    """Lo que la tarjeta muestra y no es un campo, con lo que la lista ya trajo."""
+    roles = {link.role.name: link.role.system_key for link in account.user_roles.all()}
+    account.role_label = role_label(roles)
+    try:
+        name = join_name(account.employee.first_name, account.employee.last_name)
+        if not account.employee.is_active:
+            name = f"{name} (dado de baja)"
+    except ObjectDoesNotExist:
+        # Sin `display_name`: caería al nombre de usuario, que ya encabeza la tarjeta.
+        name = account.get_full_name() or "Sin nombre"
+    account.person_name = name
+
+
+@require_safe
+@require_perm("users.view")
+# La misma dirección responde página o parcial según `HX-Request`: si el navegador la guardara,
+# al volver atrás podría mostrar el parcial suelto.
+@never_cache
+def directory(request):
+    """Usuarios en sistema (spec 006, US1)."""
+    form = AccountFilterForm(request.GET)
+    filters = form.effective()
+    accounts = selectors.account_directory(request.user)
+    # `get_page` devuelve la última página si se pide una que no existe.
+    page = Paginator(accounts, filters["page_size"]).get_page(request.GET.get("pagina"))
+    for account in page.object_list:
+        _prepare_card(account)
+    context = {
+        "filters": filters,
+        "page": page,
+        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1),
+        "page_sizes": PAGE_SIZES,
+        "link_params": form.link_params(),
+        # El total es de todas las cuentas activas que la persona ve, sin importar los filtros.
+        "total": selectors.account_directory(request.user).count(),
+    }
+    partial = request.headers.get("HX-Request")
+    template = "users/_usuarios.html" if partial else "users/usuarios.html"
+    return render(request, template, context)

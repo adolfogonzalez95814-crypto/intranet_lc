@@ -1,10 +1,12 @@
 from django import forms
 from django.contrib.auth.forms import AdminPasswordChangeForm, AuthenticationForm
 from django.contrib.auth.forms import UserChangeForm as DjangoUserChangeForm
+from django.http import QueryDict
 from django.views.decorators.debug import sensitive_variables
 
 from apps.authz.models import Role
 from apps.authz.selectors import assignable_roles, roles_of
+from apps.core.listing import DEFAULT_PAGE_SIZE, PAGE_SIZES
 from apps.employees.models import Employee
 from apps.employees.selectors import linkable_employees
 
@@ -59,6 +61,32 @@ class LoginForm(AuthenticationForm):
 
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
+
+
+class AccountFilterForm(forms.Form):
+    """Lo que viaja en la dirección de "Usuarios en sistema" (006 FR-010).
+
+    No se dibuja: un formulario con datos repetiría el valor inválido. La plantilla pinta los
+    controles con `effective()`, que es lo mismo que se aplica a la lista.
+    """
+
+    mostrar = forms.TypedChoiceField(
+        choices=[(size, size) for size in PAGE_SIZES],
+        coerce=int,
+        empty_value=DEFAULT_PAGE_SIZE,
+        required=False,
+    )
+
+    def effective(self):
+        """Los valores que valen: un campo inválido se descarta solo, sin arrastrar a los demás."""
+        self.is_valid()
+        return {"page_size": self.cleaned_data.get("mostrar", DEFAULT_PAGE_SIZE)}
+
+    def link_params(self):
+        """Lo que conservan los enlaces de página: solo valores efectivos, nada más."""
+        params = QueryDict(mutable=True)
+        params["mostrar"] = self.effective()["page_size"]
+        return params
 
 
 class EmployeeLinkForm(forms.ModelForm):

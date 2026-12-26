@@ -13,7 +13,7 @@
       <span class="material-symbols-outlined" aria-hidden="true">home</span><span>Home</span>
     </a>
     {% if_can "employees.view" %}
-    <a class="sidebar__item" data-ui="nav-item" href="{% url 'employees:directory' %}"{% if request.resolver_match.view_name == "employees:directory" %} aria-current="page"{% endif %}>
+    <a class="sidebar__item" data-ui="nav-item" href="{% url 'employees:directory' %}"{% if request.resolver_match.view_name == "employees:directory" or request.resolver_match.view_name == "users:directory" %} aria-current="page"{% endif %}>
       <span class="material-symbols-outlined" aria-hidden="true">badge</span><span>Empleados/Usuarios</span>
     </a>
     {% endif_can %}

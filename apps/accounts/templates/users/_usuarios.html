@@ -1,0 +1,11 @@
+{# Cada control toma de la respuesta solo lo que cambia (ARQUITECTURA.md §9.1). Los atributos se heredan, y `hx-sync` hace que la petición nueva cancele la anterior. #}
+<div class="directory" id="user-directory" hx-target="#user-list" hx-select="#user-list" hx-swap="outerHTML" hx-select-oob="#users-count" hx-push-url="true" hx-sync="this:replace">
+  <div class="directory__tabs" data-ui="directory-tabs">
+    <h1 class="directory__tab" data-ui="users-tab">
+      <span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
+      <span>Usuarios en sistema</span>
+      <span class="directory__count" id="users-count" data-ui="users-count">{{ total }} usuario{{ total|pluralize }}</span>
+    </h1>
+  </div>
+  {% include "users/_lista.html" %}
+</div>

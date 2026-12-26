@@ -1,0 +1,21 @@
+<section class="employee-list" id="user-list">
+  <div class="employee-list__header">
+    <div class="employee-list__heading">
+      <h2 class="employee-list__title" data-ui="list-title">Usuarios en sistema</h2>
+      <span class="employee-list__count" data-ui="list-count">Mostrando {{ page.object_list|length }} de {{ page.paginator.count }}</span>
+    </div>
+    <div class="employee-list__order" data-ui="list-order">Ordenar por: <strong>Nombre de usuario (A-Z)</strong></div>
+  </div>
+  {% if page.object_list %}
+    <ul class="employee-list__grid" data-ui="user-grid">
+      {% for account in page.object_list %}
+        {% include "users/_tarjeta.html" %}
+      {% endfor %}
+    </ul>
+    {% include "partials/_paginacion.html" with url_name="users:directory" filters_id="user-filters" list_id="user-list" %}
+  {% else %}
+    <p class="employee-list__empty" data-ui="list-empty">No se encontraron usuarios con esos filtros.</p>
+    {# Sin paginación no hay "Mostrar": el tamaño elegido no debe perderse al ampliar la búsqueda. #}
+    <input type="hidden" name="mostrar" value="{{ filters.page_size }}" form="user-filters">
+  {% endif %}
+</section>
