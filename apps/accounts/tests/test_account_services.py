@@ -263,6 +263,14 @@ def test_the_permission_from_another_role_is_not_enough(auditor, operation):
     assert_denied(account("lperez", "Auditor"), operation)
 
 
+@pytest.mark.parametrize("operation", WRITES)
+def test_the_permission_decides_not_only_the_it_role(operation):
+    """FR-027: sin `users.manage`, el rol TI solo no basta."""
+    RolePermission.objects.filter(permission__code="users.manage").delete()
+
+    assert_denied(account("ti", "TI"), operation)
+
+
 def lose_the_it_role(actor):
     set_user_roles(User.objects.get(pk=actor.pk), [])
 
@@ -468,14 +476,51 @@ def test_a_window_that_is_no_longer_current_saves_nothing(ti, meanwhile):
     assert link_of(target) != Employee.objects.get(employee_number="E-2048").pk
 
 
-def test_a_stale_window_on_the_own_account_is_not_a_manipulation(ti):
-    window = shown(ti)
-    rename_person(ti)
+def test_a_window_with_an_old_last_name_saves_nothing(ti):
+    target = account("mruiz")
+    window = shown(target)
+    User.objects.filter(pk=target.pk).update(last_name="Cambiado")
 
     with pytest.raises(ValidationError) as error:
-        save_window(ti, ti, window, roles=[])
+        save_window(ti, target, window, username="nuevo")
 
     assert error.value.messages == [STALE]
+    assert records() == []
+
+
+def test_a_stale_window_on_the_own_account_is_not_a_manipulation(ti):
+    """Otra persona le vinculó un empleado: su ventana todavía decía "Sin empleado"."""
+    window = shown(ti)
+    employee("1024", user=ti)
+
+    with pytest.raises(ValidationError) as error:
+        save_window(ti, ti, window, first_name="Teresa")
+
+    assert error.value.messages == [STALE]
+    assert records() == []
+
+
+def test_own_roles_are_denied_even_with_a_forged_window_state(ti):
+    """La ventana no envía los roles propios: si llegan otros, un estado falso no lo disimula."""
+    _, data, _ = shown(ti)
+    before = snapshot()
+
+    with pytest.raises(AccessDenied) as denied:
+        services.update_account(ti, ti, data, [], "falso")
+
+    assert (denied.value.perm, denied.value.resource) == ("users.manage", ti)
+    assert snapshot() == before
+
+
+def test_an_employee_renamed_meanwhile_is_not_a_change_of_employee(ti):
+    """RH corrige el nombre con la ventana abierta: guardar sin cambios no deja registro."""
+    target = account("mruiz")
+    person = employee("1024", user=target)
+    window = shown(target)
+    Employee.objects.filter(pk=person.pk).update(last_name="Corregido")
+
+    assert save_window(ti, target, window) is None
+
     assert records() == []
 
 

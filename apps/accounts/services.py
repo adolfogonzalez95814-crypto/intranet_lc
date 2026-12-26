@@ -339,22 +339,26 @@ def update_account(actor, account, data, roles, seen_state):
             stored = _lock_accounts_as_it_actor(actor, account)
             old = _lock_employees_of(stored, employee)
             current_roles = list(roles_of(stored))
-            # Antes de las negaciones: una ventana vieja no es una manipulación.
+            own = actor.pk == stored.pk
+            # La ventana no envía los roles propios (research R8): si llegan otros es una
+            # manipulación, diga lo que diga `seen_state`.
+            if own and _chosen_role_ids(roles) != _chosen_role_ids(current_roles):
+                raise PermissionDenied("Nadie cambia sus propios roles.")
+            # Antes de mirar el empleado: una ventana vieja no es una manipulación.
             if seen_state != edit_state(stored, old, current_roles):
                 raise ValidationError(
                     "Los datos de esta cuenta cambiaron mientras la editaba. No se guardó nada: "
                     "revise los datos actuales y vuelva a intentarlo."
                 )
             leaves_employee = old is not None and old != employee
-            if actor.pk == stored.pk:
-                if leaves_employee:
-                    raise PermissionDenied("Nadie cambia el empleado de su propia cuenta.")
-                if _chosen_role_ids(roles) != _chosen_role_ids(current_roles):
-                    raise PermissionDenied("Nadie cambia sus propios roles.")
+            if own and leaves_employee:
+                raise PermissionDenied("Nadie cambia el empleado de su propia cuenta.")
             stored.username = data["username"]
             if employee is None:
                 stored.first_name, stored.last_name = data["first_name"], data["last_name"]
-            update_user(actor, stored, employee, roles)
+            # Si es el mismo empleado, el recién leído: con el del formulario, un nombre que RH
+            # corrigió entre medias quedaría auditado como cambio de empleado.
+            update_user(actor, stored, old if old == employee else employee, roles)
             password = reset_password(actor, stored) if leaves_employee else None
         return password
     except IntegrityError:

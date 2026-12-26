@@ -652,3 +652,42 @@ def test_two_it_people_deactivating_each_other_from_the_intranet(ti_pair, winner
         one.pk,
         str(other.pk),
     )
+
+
+# --- T620: orden de los bloqueos y transacción propia de los servicios de la intranet ---
+
+
+@pytest.mark.parametrize("operation", ["editar", "desactivar"])
+def test_the_intranet_locks_the_account_before_its_employee(ti_pair, operation):
+    """Con la cuenta ocupada, su empleado sigue libre: así no hay interbloqueo."""
+    actor, _ = ti_pair
+    target = User.objects.create_user("mruiz")
+    set_user_roles(target, [])
+    person = employee("0001", user=target)
+
+    def write():
+        who, stored = User.objects.get(pk=actor.pk), User.objects.get(pk=target.pk)
+        if operation == "editar":
+            save_window(who, stored, username="nuevo")
+        else:
+            services.set_account_active(who, stored, False)
+
+    with worker(write) as second:
+        with transaction.atomic():
+            User.objects.select_for_update().get(pk=target.pk)
+            second.start()
+            wait_until_blocked(second)
+            # Falla al instante si el hilo ya bloqueó al empleado.
+            Employee.objects.select_for_update(nowait=True).get(pk=person.pk)
+
+    assert second.error is None, repr(second.error)
+
+
+def test_a_reset_from_the_intranet_opens_its_own_transaction(ti_pair):
+    """Las demás pruebas corren dentro de una transacción y no notarían que falta."""
+    actor, target = ti_pair
+
+    password = services.reset_account_password(actor, target)
+
+    assert User.objects.get(pk=target.pk).check_password(password)
+    assert AuditLog.objects.filter(action="users.reset_password").count() == 1
