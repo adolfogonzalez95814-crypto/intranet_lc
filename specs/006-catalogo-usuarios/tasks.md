@@ -133,7 +133,9 @@ el nombre del empleado. Todavía no hay pantalla nueva.
     en 30 de 30 páginas. Con `ti` solo cambia la pestaña nueva, que cuesta una consulta: 10 a lo más en
     `/empleados/` y 12 en `/usuarios/`. Quien reciba `users.view` sin `employees.view` ve solo la pestaña de
     usuarios y no tiene la entrada en el menú, que depende de `employees.view`; con los roles iniciales no ocurre.
-- [ ] T612 [US1] Test RED en `apps/accounts/tests/test_admin.py` y `site_url` de la consola hacia `users:directory` en `apps/accounts/admin.py`: con T616, es lo único que cambia de `/admin` en toda la spec (FR-033, FR-034)
+- [X] T612 [US1] Test RED en `apps/accounts/tests/test_admin.py` y `site_url` de la consola hacia `users:directory` en `apps/accounts/admin.py`: con T616, es lo único que cambia de `/admin` en toda la spec (FR-033, FR-034)
+  - **Resultado (2026-12-25)**: 3 pruebas nuevas; 1507 en verde. En español de México, Django escribe el enlace
+    como "Ver sitio"; se deja así y solo cambia su destino.
 - [ ] T613 [US1] Verificación visual con `ui-verifier` contra `design/mockups/006-catalogo-usuarios/usuarios.html` y las notas de la sección 006 de `design/mockups/README.md` (criterios 1 a 6; el botón y el menú ⋮ se miden en T623 y T626), a 1920×1080 y con 3, 2 y 1 columnas. Incluye la pestaña de empleados con `ti` y, con `rh`, `jefe` y `empleado`, que coincide con sus capturas de la 005. Comprobar recargar y "Atrás" con filtros. Capturas `usuarios-*.png` en `specs/006-catalogo-usuarios/capturas/`
 
 **Checkpoint**: TI sabe quién tiene acceso, con qué roles y si lo usa. Entregable sola: no escribe nada.

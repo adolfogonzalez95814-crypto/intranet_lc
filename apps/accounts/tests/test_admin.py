@@ -37,6 +37,14 @@ def test_admin_change_form_has_username_and_no_email(ti_client):
     assert 'name="email"' not in html
 
 
+@pytest.mark.parametrize("path", ["/admin/", "/admin/accounts/user/", "/admin/org/branch/"])
+def test_view_site_link_leads_to_the_users_screen(ti_client, path):
+    """006 FR-034: "Ver sitio" lleva a "Usuarios en sistema" desde cualquier pantalla."""
+    html = ti_client.get(path).content.decode()
+    assert re.findall(r'<a href="([^"]*)">Ver sitio</a>', html) == ["/usuarios/"]
+    assert ti_client.get("/usuarios/").status_code == 200
+
+
 # --- T208: alta sin contraseña (FR-015–FR-017, FR-020) ---
 
 ADD_URL = "/admin/accounts/user/add/"
