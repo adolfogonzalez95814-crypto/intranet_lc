@@ -7,16 +7,19 @@ import json
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
+from django.test import Client
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts import services
 from apps.accounts.models import User
-from apps.accounts.tests.users_helpers import account
+from apps.accounts.tests.users_helpers import account, save_window, shown
 from apps.audit.models import AuditLog
 from apps.authz.authorize import AccessDenied, authorize
 from apps.authz.models import Permission, Role, RolePermission, UserRole
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
-from apps.employees.tests.helpers import employee
+from apps.employees.tests.helpers import PASSWORD, employee
 
 pytestmark = pytest.mark.django_db
 
@@ -187,28 +190,58 @@ def test_if_the_audit_fails_nothing_is_left(ti, monkeypatch, failure):
 # --- negaciones ---
 
 
-def assert_denied(actor):
-    ana = employee("1024")
+# Cada escritura prepara sus datos y devuelve cómo intentarla y cómo reconocer su recurso.
+
+
+def creation():
+    data = data_for(employee=employee("1024"))
+
+    def is_the_new_account(resource):
+        assert isinstance(resource, User)
+        assert (resource.pk, resource.username) == (None, "mruiz")
+
+    return lambda actor: services.create_account(actor, data, [role("TI")]), is_the_new_account
+
+
+def edition():
+    target = account("mruiz")
+    window = shown(target)
+    person = employee("1024")
+
+    def write(actor):
+        save_window(actor, target, window, [role("TI")], username="otro", employee=person)
+
+    def is_the_target(resource):
+        assert resource is target
+
+    return write, is_the_target
+
+
+WRITES = [creation, edition]
+
+
+def assert_denied(actor, operation):
+    write, check_resource = operation()
     before = snapshot()
     with pytest.raises(AccessDenied) as denied:
-        services.create_account(actor, data_for(employee=ana), [role("TI")])
+        write(actor)
     assert denied.value.perm == "users.manage"
-    resource = denied.value.resource
-    assert isinstance(resource, User)
-    assert (resource.pk, resource.username) == (None, "mruiz")
+    check_resource(denied.value.resource)
     assert snapshot() == before
 
 
-def test_a_person_without_the_it_role_is_denied():
-    assert_denied(account("lperez"))
+@pytest.mark.parametrize("operation", WRITES)
+def test_a_person_without_the_it_role_is_denied(operation):
+    assert_denied(account("lperez"), operation)
 
 
-def test_the_permission_from_another_role_is_not_enough(auditor):
-    """B6: quien da de alta cuentas puede dar el rol TI."""
+@pytest.mark.parametrize("operation", WRITES)
+def test_the_permission_from_another_role_is_not_enough(auditor, operation):
+    """B6: quien administra cuentas puede dar el rol TI."""
     permission = Permission.objects.get(code="users.manage")
     RolePermission.objects.create(role=auditor, permission=permission, scope="all")
 
-    assert_denied(account("lperez", "Auditor"))
+    assert_denied(account("lperez", "Auditor"), operation)
 
 
 def lose_the_it_role(actor):
@@ -219,10 +252,303 @@ def be_deactivated(actor):
     User.objects.filter(pk=actor.pk).update(is_active=False)
 
 
+@pytest.mark.parametrize("operation", WRITES)
 @pytest.mark.parametrize("change", [lose_the_it_role, be_deactivated])
-def test_an_actor_who_changed_after_being_loaded_is_denied(ti, change):
+def test_an_actor_who_changed_after_being_loaded_is_denied(ti, change, operation):
     actor = User.objects.get(pk=ti.pk)
     assert authorize(actor, "users.manage")  # sus permisos quedan cargados
     change(ti)
 
-    assert_denied(actor)
+    assert_denied(actor, operation)
+
+
+# --- edición (006 FR-016, FR-018, FR-020, FR-029, FR-037) ---
+
+
+def value(person):
+    return {"id": person.pk, "label": str(person)} if person else None
+
+
+def records():
+    return [
+        (e.user_id, e.action, e.entity, e.entity_id, e.result, e.data)
+        for e in AuditLog.objects.order_by("pk")
+    ]
+
+
+def updated(actor, target, **changes):
+    return (actor.pk, "users.update", "user", str(target.pk), "ALLOW", {"changes": changes})
+
+
+def reset_done(actor, target):
+    return (actor.pk, "users.reset_password", "user", str(target.pk), "ALLOW", {})
+
+
+def signed_in(target):
+    """Un navegador con la sesión de la cuenta abierta."""
+    browser = Client()
+    browser.force_login(User.objects.get(pk=target.pk))
+    return browser
+
+
+def still_in(browser):
+    return browser.get(reverse("employees:directory")).status_code == 200
+
+
+def link_of(target):
+    return Employee.objects.filter(user=target).values_list("pk", flat=True).first()
+
+
+@pytest.mark.parametrize("active", [True, False], ids=["activa", "desactivada"])
+@pytest.mark.parametrize("moves_to", ["otro", "ninguno"])
+def test_changing_or_removing_the_employee_resets_the_password(ti, moves_to, active):
+    target = account("mruiz", is_active=active)
+    old = employee("1024", user=target)
+    new = employee("2048") if moves_to == "otro" else None
+    browser = signed_in(target) if active else None
+
+    password = save_window(ti, target, employee=new)
+
+    stored = User.objects.get(pk=target.pk)
+    assert stored.check_password(password) and not stored.check_password(PASSWORD)
+    assert stored.is_active is active
+    assert link_of(target) == (new.pk if new else None)
+    assert Employee.objects.get(pk=old.pk).user_id is None
+    assert records() == [
+        updated(ti, target, employee={"old": value(old), "new": value(new)}),
+        reset_done(ti, target),
+    ]
+    assert password not in json.dumps(list(AuditLog.objects.values()), default=str)
+    if browser:
+        assert not still_in(browser)
+
+
+@pytest.mark.parametrize("own", [False, True], ids=["ajena", "propia"])
+def test_linking_an_employee_for_the_first_time_keeps_password_and_session(ti, own):
+    target = ti if own else account("mruiz")
+    person = employee("1024")
+    browser = signed_in(target)
+
+    assert save_window(ti, target, employee=person) is None
+
+    assert User.objects.get(pk=target.pk).check_password(PASSWORD)
+    assert still_in(browser)
+    assert link_of(target) == person.pk
+    assert records() == [updated(ti, target, employee={"old": None, "new": value(person)})]
+
+
+def test_changing_username_and_roles_keeps_password_and_session(ti, auditor):
+    target = account("mruiz")
+    person = employee("1024", user=target)
+    browser = signed_in(target)
+
+    assert save_window(ti, target, roles=[auditor], username=" MLopez ") is None
+
+    stored = User.objects.get(pk=target.pk)
+    assert stored.username == "mlopez" and stored.check_password(PASSWORD)
+    assert still_in(browser)
+    assert link_of(target) == person.pk
+    assert records() == [
+        updated(
+            ti,
+            target,
+            username={"old": "mruiz", "new": "mlopez"},
+            roles={"old": ["Empleado"], "new": ["Auditor", "Empleado"]},
+        )
+    ]
+
+
+def test_without_an_employee_changing_only_the_name_is_recorded(ti):
+    target = account("mruiz", first_name="María", last_name="Ruiz")
+
+    assert save_window(ti, target, last_name="López") is None
+
+    assert User.objects.get(pk=target.pk).last_name == "López"
+    assert records() == [updated(ti, target, last_name={"old": "Ruiz", "new": "López"})]
+
+
+def test_with_an_employee_the_names_sent_are_neither_saved_nor_recorded(ti):
+    target = account("mruiz", first_name="María", last_name="Ruiz")
+    employee("1024", user=target)
+
+    assert save_window(ti, target, first_name="Otra", last_name="Persona") is None
+
+    stored = User.objects.get(pk=target.pk)
+    assert (stored.first_name, stored.last_name) == ("María", "Ruiz")
+    assert records() == []
+
+
+def test_saving_without_changes_leaves_no_record(ti, auditor):
+    target = account("mruiz", "Auditor")
+    employee("1024", user=target)
+    before = snapshot()
+
+    assert save_window(ti, target) is None
+
+    assert snapshot() == before
+
+
+def test_the_stored_account_is_edited_not_the_one_loaded_by_the_form(ti):
+    """Un acceso ocurrido entre medias conserva su fecha, y el estado no se toca aquí."""
+    target = account("mruiz")
+    loaded = User.objects.get(pk=target.pk)
+    window = shown(target)
+    login = timezone.now().replace(microsecond=0)
+    User.objects.filter(pk=target.pk).update(last_login=login)
+    loaded.is_active, loaded.first_name = False, "Sobrante"
+
+    save_window(ti, loaded, window, username="mlopez")
+
+    stored = User.objects.get(pk=target.pk)
+    assert (stored.last_login, stored.is_active, stored.first_name) == (login, True, "")
+    assert records() == [updated(ti, target, username={"old": "mruiz", "new": "mlopez"})]
+
+
+def rename(target):
+    User.objects.filter(pk=target.pk).update(username="cambiado")
+
+
+def move_employee(target):
+    Employee.objects.filter(user=target).update(user=None)
+
+
+def rename_person(target):
+    User.objects.filter(pk=target.pk).update(first_name="Cambiado")
+
+
+def change_roles(target):
+    set_user_roles(User.objects.get(pk=target.pk), [role("TI")])
+
+
+def change_state(target):
+    User.objects.filter(pk=target.pk).update(is_active=False)
+
+
+STALE = (
+    "Los datos de esta cuenta cambiaron mientras la editaba. No se guardó nada: revise los datos "
+    "actuales y vuelva a intentarlo."
+)
+
+
+@pytest.mark.parametrize(
+    "meanwhile", [rename, move_employee, rename_person, change_roles, change_state]
+)
+def test_a_window_that_is_no_longer_current_saves_nothing(ti, meanwhile):
+    target = account("mruiz")
+    employee("1024", user=target)
+    window = shown(target)
+    meanwhile(target)
+    before = snapshot()
+
+    with pytest.raises(ValidationError) as error:
+        save_window(ti, target, window, username="nuevo", employee=employee("2048"))
+
+    assert not hasattr(error.value, "error_dict")
+    assert error.value.messages == [STALE]
+    assert snapshot()[0:2] == before[0:2] and snapshot()[3] == []
+    assert link_of(target) != Employee.objects.get(employee_number="E-2048").pk
+
+
+def test_a_stale_window_on_the_own_account_is_not_a_manipulation(ti):
+    window = shown(ti)
+    rename_person(ti)
+
+    with pytest.raises(ValidationError) as error:
+        save_window(ti, ti, window, roles=[])
+
+    assert error.value.messages == [STALE]
+    assert records() == []
+
+
+def test_the_window_state_cannot_be_confused_by_the_text_of_the_names():
+    one = User(username="a", first_name='Ana", "B', last_name="C")
+    other = User(username="a", first_name="Ana", last_name='B", "C')
+
+    assert services.edit_state(one, None, []) != services.edit_state(other, None, [])
+
+
+@pytest.mark.parametrize("change", ["roles", "otro-empleado", "sin-empleado"])
+def test_nobody_changes_their_own_roles_or_their_own_employee(ti, auditor, change):
+    employee("1024", user=ti)
+    options = {
+        "roles": {"roles": [role("TI"), auditor]},
+        "otro-empleado": {"employee": employee("2048")},
+        "sin-empleado": {"employee": None},
+    }[change]
+    before = snapshot()
+
+    with pytest.raises(AccessDenied) as denied:
+        save_window(ti, ti, **options)
+
+    assert (denied.value.perm, denied.value.resource) == ("users.manage", ti)
+    assert snapshot() == before
+
+
+def test_the_own_username_can_be_changed(ti):
+    person = employee("1024", user=ti)
+    browser = signed_in(ti)
+
+    assert save_window(ti, ti, username="jefa.ti") is None
+
+    assert still_in(browser)
+    assert link_of(ti) == person.pk
+    assert records() == [updated(ti, ti, username={"old": "ti", "new": "jefa.ti"})]
+
+
+@pytest.mark.parametrize(
+    ("case", "field", "message"),
+    [
+        ("usuario", "username", "Ya existe un usuario con ese nombre de usuario."),
+        ("con-cuenta", "employee", "Ese empleado ya tiene usuario."),
+        ("de-baja", "employee", "Ese empleado está dado de baja; reactívalo primero en el "
+         "directorio."),
+    ],
+)  # fmt: skip
+def test_an_edition_that_collides_is_an_error_of_its_field(ti, case, field, message):
+    target = account("mruiz")
+    employee("1024", user=target)
+    other = account("lperez")
+    changes = {
+        "usuario": lambda: {"username": " LPerez ", "employee": employee("2048")},
+        "con-cuenta": lambda: {"employee": employee("2048", user=other)},
+        "de-baja": lambda: {"employee": employee("2048", is_active=False)},
+    }[case]()
+    before = snapshot()
+
+    with pytest.raises(ValidationError) as error:
+        save_window(ti, target, **changes)
+
+    assert error.value.message_dict == {field: [message]}
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize(
+    ("failing", "failure"),
+    [
+        ("users.update", RuntimeError),
+        ("users.reset_password", RuntimeError),
+        ("users.reset_password", IntegrityError),
+    ],
+)
+def test_if_an_audit_write_fails_the_edition_leaves_everything(ti, monkeypatch, failing, failure):
+    target = account("mruiz")
+    employee("1024", user=target)
+    browser = signed_in(target)
+    new = employee("2048")
+    before = snapshot()
+    error = failure("otra causa")
+    log_event = services.log_event
+
+    def fail(actor, action, *args, **kwargs):
+        if action == failing:
+            raise error
+        return log_event(actor, action, *args, **kwargs)
+
+    monkeypatch.setattr(services, "log_event", fail)
+
+    with pytest.raises(failure) as raised:
+        save_window(ti, target, employee=new, username="nuevo", roles=[role("TI")])
+
+    assert raised.value is error
+    assert snapshot() == before
+    assert still_in(browser)

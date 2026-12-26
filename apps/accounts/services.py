@@ -1,3 +1,4 @@
+import json
 from contextlib import contextmanager
 
 from django.contrib.auth import SESSION_KEY
@@ -63,6 +64,23 @@ def access_state(is_active, roles):
     return f"{int(is_active)}:{ids}"
 
 
+def edit_state(account, employee, roles):
+    """Todo lo que mostró la ventana de edición de la intranet, para un campo oculto (006 FR-020).
+
+    En JSON, así ningún nombre puede pasar por el límite entre dos datos.
+    """
+    return json.dumps(
+        [
+            account.username,
+            employee.pk if employee is not None else None,
+            account.first_name,
+            account.last_name,
+            sorted(_chosen_role_ids(roles)),
+            account.is_active,
+        ]
+    )
+
+
 def lock_accounts(pks):
     """Bloquea las cuentas indicadas y las devuelve como `{id: cuenta}`, leídas de la BD.
 
@@ -87,6 +105,20 @@ def _lock_accounts_as_it_actor(actor, user):
     if not (locked[actor.pk].is_active and has_it_role(actor, for_update=True)):
         raise PermissionDenied("Solo una persona de TI activa puede cambiar cuentas.")
     return locked.get(user.pk)
+
+
+def _lock_employees_of(user, new):
+    """Bloquea juntos el empleado actual de la cuenta y `new`, y devuelve el actual o `None`.
+
+    Con la cuenta ya bloqueada nadie más cambia su empleado: basta leer cuál es y bloquearlo junto
+    con el nuevo, en orden.
+    """
+    old_pk = Employee.objects.filter(user_id=user.pk).values_list("pk", flat=True).first()
+    new_pk = new.pk if new is not None else None
+    old = lock_employees([old_pk, new_pk]).get(old_pk)
+    if old is not None and old.user_id != user.pk:
+        return None  # la lectura sin bloqueo era vieja: ese empleado ya no es de esta cuenta
+    return old
 
 
 def _close_sessions(user):
@@ -169,13 +201,7 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
         if actor.pk == user.pk and (roles_changed or state_changed):
             raise PermissionDenied("Nadie cambia sus propios roles ni el estado de su cuenta.")
 
-        # Con la cuenta bloqueada nadie más cambia su empleado: basta leer cuál es y bloquearlo
-        # junto con el nuevo, en orden.
-        old_pk = Employee.objects.filter(user_id=user.pk).values_list("pk", flat=True).first()
-        new_pk = employee.pk if employee is not None else None
-        old = lock_employees([old_pk, new_pk]).get(old_pk)
-        if old is not None and old.user_id != user.pk:
-            old = None  # la lectura sin bloqueo era vieja: ese empleado ya no es de esta cuenta
+        old = _lock_employees_of(user, employee)
         # `old` ya está bloqueado y leído de la BD; si la cuenta pasa a otro, decide `_move_link`.
         activated = state_changed and user.is_active
         if activated and old is not None and old == employee and not old.is_active:
@@ -291,4 +317,47 @@ def create_account(actor, data, roles):
         # Otra persona tomó el nombre después de validar. Ya fuera de la transacción deshecha se
         # ve su fila; si el choque es por otra causa, sigue siendo el error original.
         account.validate_unique()
+        raise
+
+
+@sensitive_variables("password")
+def update_account(actor, account, data, roles, seen_state):
+    """Edición desde "Usuarios en sistema"; devuelve la contraseña nueva o `None` (006 FR-037).
+
+    `data` es la de `create_account` y `seen_state`, el `edit_state` que mostró la ventana: si ya no
+    es el de la BD, no se guarda nada (FR-020). Los valores se escriben sobre la cuenta leída con
+    bloqueo, no sobre `account`: un acceso ocurrido entre medias conserva su fecha. Si la cuenta
+    deja de ser de su empleado, se restablece la contraseña en la misma transacción. En la cuenta
+    propia no cambian los roles (B2) ni el empleado que ya tiene.
+    """
+    require(actor, "users.manage", account)
+    employee = data["employee"]
+    stored = account
+    try:
+        with _denied_as_intranet(account), transaction.atomic():
+            # Cuentas primero y empleados después, como en `update_user`.
+            stored = _lock_accounts_as_it_actor(actor, account)
+            old = _lock_employees_of(stored, employee)
+            current_roles = list(roles_of(stored))
+            # Antes de las negaciones: una ventana vieja no es una manipulación.
+            if seen_state != edit_state(stored, old, current_roles):
+                raise ValidationError(
+                    "Los datos de esta cuenta cambiaron mientras la editaba. No se guardó nada: "
+                    "revise los datos actuales y vuelva a intentarlo."
+                )
+            leaves_employee = old is not None and old != employee
+            if actor.pk == stored.pk:
+                if leaves_employee:
+                    raise PermissionDenied("Nadie cambia el empleado de su propia cuenta.")
+                if _chosen_role_ids(roles) != _chosen_role_ids(current_roles):
+                    raise PermissionDenied("Nadie cambia sus propios roles.")
+            stored.username = data["username"]
+            if employee is None:
+                stored.first_name, stored.last_name = data["first_name"], data["last_name"]
+            update_user(actor, stored, employee, roles)
+            password = reset_password(actor, stored) if leaves_employee else None
+        return password
+    except IntegrityError:
+        # Como en `create_account`: si el choque es el nombre de usuario, sale en su campo.
+        stored.validate_unique()
         raise

@@ -2,9 +2,12 @@
 
 from django.urls import reverse
 
+from apps.accounts import services
 from apps.accounts.models import User
 from apps.authz.models import Role
+from apps.authz.selectors import roles_of
 from apps.authz.services import set_user_roles
+from apps.employees.models import Employee
 from apps.employees.tests.helpers import PASSWORD, employee
 
 
@@ -13,6 +16,27 @@ def account(username, *roles, **extra):
     # Uno por uno: un nombre mal escrito debe fallar, no dejar la cuenta sin ese rol.
     set_user_roles(user, [Role.objects.get(name=name) for name in roles])
     return user
+
+
+def shown(target):
+    """Lo que mostraría ahora la ventana de edición: estado visto, datos del formulario y roles."""
+    stored = User.objects.get(pk=target.pk)
+    person = Employee.objects.filter(user=stored).first()
+    roles = list(roles_of(stored).exclude(system_key=Role.BASE))
+    data = {
+        "username": stored.username,
+        "employee": person,
+        "first_name": stored.first_name,
+        "last_name": stored.last_name,
+    }
+    return services.edit_state(stored, person, roles), data, roles
+
+
+def save_window(actor, target, window=None, roles=None, **changes):
+    """Guarda la ventana abierta en `window` (o recién abierta) con esos cambios."""
+    seen, data, shown_roles = window or shown(target)
+    roles = shown_roles if roles is None else roles
+    return services.update_account(actor, target, data | changes, roles, seen)
 
 
 def linked(username, number, *roles, **data):

@@ -14,7 +14,9 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 
 from apps.accounts import services
+from apps.accounts.tests.users_helpers import save_window, shown
 from apps.audit.models import AuditLog
+from apps.authz.authorize import AccessDenied
 from apps.authz.models import Permission, Role, RolePermission, UserRole
 from apps.authz.services import delete_role, save_role, set_user_roles, sync_catalog
 from apps.core.tests.concurrency import (
@@ -530,3 +532,98 @@ def test_two_creations_that_collide_create_only_the_first(
         assert Employee.objects.get(pk=ana.pk).user_id == created.pk
     [event] = AuditLog.objects.filter(action="users.create")
     assert (event.user_id, event.entity_id) == (one.pk, str(created.pk))
+
+
+# --- T617: ediciones desde la intranet a la vez que otros cambios (006 FR-020, FR-031, FR-037) ---
+
+
+@pytest.mark.parametrize("winner", [0, 1], ids=["gana-id-menor", "gana-id-mayor"])
+def test_two_it_people_removing_each_others_role_from_the_intranet(ti_pair, winner):
+    one, other = ti_pair[winner], ti_pair[1 - winner]
+    windows = {target.pk: shown(target) for target in ti_pair}
+
+    def remove(actor, target):
+        actor, target_now = (User.objects.get(pk=user.pk) for user in (actor, target))
+        save_window(actor, target_now, windows[target.pk], roles=[])
+
+    with worker(lambda: remove(other, one)) as second:
+        with transaction.atomic(), paused_before(second):
+            remove(one, other)
+
+    assert isinstance(second.error, AccessDenied), repr(second.error)
+    assert active_it_accounts() == [one.pk]
+    [event] = AuditLog.objects.all()
+    assert (event.action, event.user_id, event.entity_id) == (
+        "users.update",
+        one.pk,
+        str(other.pk),
+    )
+
+
+@pytest.mark.parametrize("leaving", ["actual", "nuevo"])
+@pytest.mark.parametrize("order", ["baja-primero", "cambio-primero"])
+def test_changing_the_employee_while_one_of_them_leaves(ti_pair, order, leaving):
+    remover, editor = ti_pair
+    target = User.objects.create_user("mruiz", password="clave-Segura-123")
+    set_user_roles(target, [])
+    current, new = employee("0001", user=target), employee("0002")
+    gone = current if leaving == "actual" else new
+    window = shown(target)
+    window[1]["employee"] = Employee.objects.get(pk=new.pk)  # leído antes de la baja
+
+    def change():
+        actor, stored = User.objects.get(pk=editor.pk), User.objects.get(pk=target.pk)
+        save_window(actor, stored, window)
+
+    def remove():
+        leave(remover, gone)
+
+    first, late = (remove, change) if order == "baja-primero" else (change, remove)
+    with worker(late) as second:
+        with transaction.atomic(), paused_before(second, is_audit_insert):
+            first()
+
+    stored = User.objects.get(pk=target.pk)
+    linked_now = Employee.objects.filter(user=target).get()
+    assert_no_active_account_of_who_left()
+    actions = sorted(AuditLog.objects.values_list("action", flat=True))
+    if order == "cambio-primero":
+        assert_rejected(second, "La cuenta de este empleado acaba de cambiar")
+        assert (linked_now.pk, stored.is_active) == (new.pk, True)
+        assert Employee.objects.get(pk=gone.pk).is_active
+        assert actions == ["users.reset_password", "users.update"]
+        return
+    expected = "cambiaron mientras la editaba" if leaving == "actual" else "está dado de baja"
+    assert_rejected(second, expected)
+    assert linked_now.pk == current.pk
+    assert stored.check_password("clave-Segura-123")
+    assert "users.reset_password" not in actions
+    assert not AuditLog.objects.filter(user=editor).exists()
+
+
+@pytest.mark.parametrize("field", ["username", "first_name"])
+def test_the_intranet_saves_nothing_if_the_console_saved_first(ti_pair, field):
+    """La consola solo compara roles y estado; la intranet, todo lo que mostró la ventana."""
+    console, intranet = ti_pair
+    target = User.objects.create_user("mruiz")
+    set_user_roles(target, [])
+    window = shown(target)
+
+    def save_in_console():
+        user = User.objects.get(pk=target.pk)
+        setattr(user, field, "consola")
+        services.update_user(User.objects.get(pk=console.pk), user, None, [])
+
+    def save_in_intranet():
+        actor, user = User.objects.get(pk=intranet.pk), User.objects.get(pk=target.pk)
+        save_window(actor, user, window, last_name="Intranet")
+
+    with worker(save_in_intranet) as second:
+        with transaction.atomic(), paused_before(second):
+            save_in_console()
+
+    assert_rejected(second, "cambiaron mientras la editaba")
+    stored = User.objects.get(pk=target.pk)
+    assert (getattr(stored, field), stored.last_name) == ("consola", "")
+    [event] = AuditLog.objects.all()
+    assert event.user_id == console.pk
