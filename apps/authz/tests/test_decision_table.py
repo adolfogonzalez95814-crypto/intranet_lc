@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.template import Context, Template
 from django.test import RequestFactory
 
+from apps.accounts import services
 from apps.accounts.models import User
 from apps.accounts.tests.users_helpers import save_window
 from apps.authz import rules
@@ -210,6 +211,17 @@ def test_row_33_the_permission_given_to_another_role_does_not_work(org):
     again = User.objects.get(username="rh")
 
     assert doors(again, org.users["ana"]) == opened()
+
+
+def test_row_35_it_cannot_reset_their_own_password_in_the_intranet(org):
+    user = org.users["ti"]
+    before = User.objects.get(pk=user.pk).password
+
+    with pytest.raises(AccessDenied) as denied:
+        services.reset_account_password(user, user)
+
+    assert denied.value.perm == MANAGE
+    assert User.objects.get(pk=user.pk).password == before
 
 
 @pytest.mark.parametrize("names", [[], ["TI", "RH"]], ids=["quitarse-ti", "darse-otro"])

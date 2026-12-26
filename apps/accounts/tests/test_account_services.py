@@ -217,7 +217,16 @@ def edition():
     return write, is_the_target
 
 
-WRITES = [creation, edition]
+def reset():
+    target = account("mruiz")
+
+    def is_the_target(resource):
+        assert resource is target
+
+    return lambda actor: services.reset_account_password(actor, target), is_the_target
+
+
+WRITES = [creation, edition, reset]
 
 
 def assert_denied(actor, operation):
@@ -550,5 +559,78 @@ def test_if_an_audit_write_fails_the_edition_leaves_everything(ti, monkeypatch, 
         save_window(ti, target, employee=new, username="nuevo", roles=[role("TI")])
 
     assert raised.value is error
+    assert snapshot() == before
+    assert still_in(browser)
+
+
+# --- restablecer contraseña (006 FR-022, FR-025, FR-029) ---
+
+
+def test_a_reset_gives_a_password_that_works_and_kills_the_previous_one_and_the_session(ti):
+    target = account("mruiz")
+    browser = signed_in(target)
+
+    password = services.reset_account_password(ti, target)
+
+    stored = User.objects.get(pk=target.pk)
+    assert stored.check_password(password) and not stored.check_password(PASSWORD)
+    assert not still_in(browser)
+    assert records() == [reset_done(ti, target)]
+    assert password not in json.dumps(list(User.objects.values()), default=str)
+    assert password not in json.dumps(list(AuditLog.objects.values()), default=str)
+
+
+def test_nobody_resets_their_own_password(ti):
+    """B7: sin pedir la actual, una sesión abierta bastaría para quedarse con la cuenta."""
+    before = snapshot()
+
+    with pytest.raises(AccessDenied) as denied:
+        services.reset_account_password(ti, ti)
+
+    assert (denied.value.perm, denied.value.resource) == ("users.manage", ti)
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize("when", ["antes", "despues-de-cargarla"])
+def test_the_password_of_a_deactivated_account_is_not_reset(ti, when):
+    target = account("mruiz")
+    if when == "antes":
+        change_state(target)
+    loaded = User.objects.get(pk=target.pk)
+    if when != "antes":
+        change_state(target)
+    before = snapshot()
+
+    with pytest.raises(ValidationError) as error:
+        services.reset_account_password(ti, loaded)
+
+    assert not hasattr(error.value, "error_dict")
+    assert error.value.messages == ["Esta cuenta está desactivada; actívela primero."]
+    assert snapshot() == before
+
+
+def test_the_stored_state_decides_not_the_one_loaded(ti):
+    target = account("mruiz")
+    target.is_active = False  # solo en memoria
+
+    password = services.reset_account_password(ti, target)
+
+    stored = User.objects.get(pk=target.pk)
+    assert stored.is_active and stored.check_password(password)
+
+
+def test_if_the_audit_fails_the_previous_password_keeps_working(ti, monkeypatch):
+    target = account("mruiz")
+    browser = signed_in(target)
+    before = snapshot()
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("sin auditoría")
+
+    monkeypatch.setattr(services, "log_event", fail)
+
+    with pytest.raises(RuntimeError):
+        services.reset_account_password(ti, target)
+
     assert snapshot() == before
     assert still_in(browser)

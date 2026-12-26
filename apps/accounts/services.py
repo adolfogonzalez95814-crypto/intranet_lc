@@ -361,3 +361,21 @@ def update_account(actor, account, data, roles, seen_state):
         # Como en `create_account`: si el choque es el nombre de usuario, sale en su campo.
         stored.validate_unique()
         raise
+
+
+@sensitive_variables("password")
+def reset_account_password(actor, account):
+    """Restablece desde "Usuarios en sistema" y devuelve la contraseña nueva (006 FR-022).
+
+    Nunca la propia (B7): sin pedir la actual, una sesión abierta bastaría para quedarse con la
+    cuenta. Tampoco la de una desactivada, según está en la BD; la consola sí puede.
+    """
+    require(actor, "users.manage", account)
+    if actor.pk == account.pk:
+        raise AccessDenied("users.manage", account)
+    with _denied_as_intranet(account), transaction.atomic():
+        stored = _lock_accounts_as_it_actor(actor, account)
+        if not stored.is_active:
+            raise ValidationError("Esta cuenta está desactivada; actívela primero.")
+        password = reset_password(actor, stored)
+    return password
