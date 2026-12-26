@@ -31,16 +31,17 @@ def scope_filter(user, perm, resource_type):
     if scope == ALL:
         allowed = EVERYTHING
     else:
-        if scope == DEPARTMENT and user.department_id is not None:
+        # Sin campo de departamento (las cuentas), ese alcance no da más que el propio.
+        if scope == DEPARTMENT and resource.department_field and user.department_id is not None:
             allowed |= Q(**{resource.department_field: user.department_id})
         if scope in (OWN, DEPARTMENT):
             allowed |= Q(**{resource.owner_field: user.pk})
 
     # Mismo orden que `authorize`: las concesiones no dependen del alcance y el bloqueo gana.
     for rule in rules.GRANT_RULES:
-        if (rule.perm, rule.resource_type) == (perm, resource_type):
+        if rule.covers(perm, resource_type):
             allowed |= rule.query(user)
     for rule in rules.BLOCK_RULES:
-        if (rule.perm, rule.resource_type) == (perm, resource_type):
+        if rule.covers(perm, resource_type):
             allowed &= ~rule.query(user)
     return allowed

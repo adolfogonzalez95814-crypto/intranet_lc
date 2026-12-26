@@ -125,16 +125,17 @@ Este catálogo vive en `apps/authz/permissions.py` y es la **única fuente de ve
 
 Orden fijo de amplitud: **`own` < `department` < `all`**.
 
-Cada tipo de recurso declara **un** campo de dueño y **un** campo de departamento (`apps/authz/resources.py`). El alcance se evalúa contra esos campos y contra ningún otro.
+Cada tipo de recurso declara **un** campo de dueño y, si lo tiene, **un** campo de departamento (`apps/authz/resources.py`). El alcance se evalúa contra esos campos y contra ningún otro.
 
 | Recurso | Campo dueño (`own`) | Campo departamento (`department`) |
 |---|---|---|
 | Empleado | `employee.user_id` | `employee.department_id` |
+| Cuenta (`user`, desde la 006) | `user.id`: la propia cuenta | no tiene |
 | Solicitud de vacaciones | `request.user_id` | departamento del empleado solicitante |
 | Documento | `document.owner_user_id` | departamento del empleado dueño |
 | Ticket | `ticket.requester_id` | `ticket.department_id` (área que lo atiende) |
 
-La 004 declara solo Empleado; cada uno de los demás recursos se declara con su módulo (Documento, en la 007).
+La 004 declara solo Empleado y la 006, Cuenta; cada uno de los demás recursos se declara con su módulo (Documento, en la 007).
 
 Evaluación:
 - `own` → `recurso.dueño == usuario.id`
@@ -143,6 +144,7 @@ Evaluación:
 
 Casos borde (definidos para que no haya ambigüedad):
 - Un usuario sin empleado vinculado, o con empleado sin departamento, nunca cumple `department`, solo `own` o `all`.
+- En un recurso sin campo de departamento, `department` no da más que `own`. Hoy no ocurre: `users.view` y `users.manage` solo admiten `all`.
 - No hay subdepartamentos: `department` compara igualdad exacta de `department_id`.
 - Acciones de creación (`tickets.create`, `vacations.request`) solo usan `own`: siempre se crean a nombre del usuario actual, y el backend ignora cualquier `user_id` que mande el cliente.
 
@@ -295,11 +297,13 @@ Todo vive en [`apps/authz/`](../apps/authz):
 
 ### 9.3 Permisos efectivos (sin caché)
 
-`load_access(user)` los calcula **en cada petición** con dos consultas (roles y empleado) y deja en `request.user`: `perms`, `role_label`, `employee_id` y `department_id`. El middleware la llama en las vistas privadas; en las públicas no consulta nada. Un cambio de rol se refleja en el siguiente clic.
+`load_access(user)` los calcula **en cada petición** con dos consultas (roles y empleado) y deja en `request.user`: `perms`, `is_it`, `role_label`, `employee_id` y `department_id`. `is_it` dice si la persona tiene el rol `TI`, reconocido por su clave; solo lo consultan las reglas de §6, nunca una vista, un servicio ni una plantilla. El middleware la llama en las vistas privadas; en las públicas no consulta nada. Un cambio de rol se refleja en el siguiente clic.
 
 ### 9.4 Decisión
 
 `authorize(user, perm, resource=None)` sigue los 11 pasos de §5, numerados en el código. Cada regla de §6 es un objeto con dos caras obligatorias, una para decidir sobre un registro (`matches`) y otra para filtrar un listado (`query`), para que ambas no puedan contestar distinto.
+
+Una regla se declara para un tipo de recurso y entonces solo actúa sobre un registro de ese tipo. Con el tipo `None` decide por la persona: vale para cualquier recurso y también cuando no hay registro, que es como preguntan `@require_perm` y `{% if_can %}`.
 
 Al escribir una regla nueva:
 - `query` nunca devuelve un `Q()` vacío: en un listado no bloquea ni concede nada.

@@ -7,7 +7,10 @@ from .permissions import SCOPE_RANK
 
 
 def load_access(user):
-    """Deja en el usuario `perms`, `role_label`, `employee_id` y `department_id` (dos consultas)."""
+    """Deja en el usuario sus permisos, sus roles y su empleado, con dos consultas.
+
+    Son `perms`, `is_it`, `role_label`, `employee_id` y `department_id`.
+    """
     perms, roles = {}, {}
     # Se parte de los roles para que uno sin permisos también salga en la etiqueta.
     rows = (
@@ -30,6 +33,8 @@ def load_access(user):
     employee = Employee.objects.filter(user_id=user.pk).values_list("pk", "department_id").first()
     user.employee_id, user.department_id = employee or (None, None)
     user.perms = perms
+    # Por la clave, no por el nombre ni por las marcas de la consola. Solo lo mira una regla de §6.
+    user.is_it = Role.IT in roles.values()
     user.role_label = _role_label(roles)
 
 

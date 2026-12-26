@@ -66,6 +66,35 @@ def test_role_without_permissions_or_with_an_unknown_scope_still_counts():
     assert "users.view" not in user.perms
 
 
+@pytest.mark.parametrize(
+    ("names", "expected"), [((), False), (("Jefe", "RH"), False), (("RH", "TI"), True)]
+)
+def test_it_staff_is_recognized(names, expected):
+    user = account(*names)
+    load_access(user)
+    assert user.is_it is expected
+
+
+def test_it_staff_is_recognized_by_the_key_not_by_the_name_or_the_console_flags():
+    Role.objects.filter(system_key=Role.IT).update(name="Sistemas")
+    Role.objects.create(name="TI")
+    user = account("TI")
+    User.objects.filter(pk=user.pk).update(is_staff=True, is_superuser=True)
+    user.refresh_from_db()
+    load_access(user)
+    assert user.is_it is False
+    set_user_roles(user, Role.objects.filter(name="Sistemas"))
+    authorize(user, "employees.view")
+    assert user.is_it is True
+
+
+def test_it_role_without_permissions_still_counts():
+    RolePermission.objects.filter(role__system_key=Role.IT).delete()
+    user = account("TI")
+    load_access(user)
+    assert user.is_it is True
+
+
 @pytest.mark.parametrize("names", [(), ("Jefe", "RH", "TI")])
 def test_label_costs_no_extra_queries(django_assert_num_queries, names):
     user = account(*names)

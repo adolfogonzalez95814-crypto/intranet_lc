@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from django.db import models
 
+from apps.accounts.models import User
 from apps.employees.models import Employee
 
 
@@ -14,15 +15,20 @@ from apps.employees.models import Employee
 class Resource:
     model: type[models.Model]
     owner_field: str
-    department_field: str
+    department_field: str | None  # `None`: el recurso no tiene departamento
 
 
-RESOURCES = {"employee": Resource(Employee, "user_id", "department_id")}
+RESOURCES = {
+    "employee": Resource(Employee, "user_id", "department_id"),
+    "user": Resource(User, "pk", None),
+}
 
 
 def describe(record):
     """Dueño y departamento de un registro. Un tipo sin declarar es un error de programación."""
     for resource in RESOURCES.values():
         if isinstance(record, resource.model):
-            return getattr(record, resource.owner_field), getattr(record, resource.department_field)
+            field = resource.department_field
+            department_id = getattr(record, field) if field else None
+            return getattr(record, resource.owner_field), department_id
     raise TypeError(f"Recurso sin declarar: {type(record).__name__}")

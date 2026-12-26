@@ -15,13 +15,24 @@ from .resources import RESOURCES
 @dataclass(frozen=True)
 class Rule:
     perm: str
-    resource_type: str
+    # `None`: vale para cualquier registro y también sin ninguno, como preguntan `@require_perm` y
+    # `{% if_can %}` (research R2 de la 006).
+    resource_type: str | None
     matches: Callable[..., bool]  # (user, record)
     query: Callable[..., Q]  # (user)
 
     def applies(self, user, perm, record):
-        model = RESOURCES[self.resource_type].model
-        return perm == self.perm and isinstance(record, model) and self.matches(user, record)
+        if perm != self.perm:
+            return False
+        if self.resource_type is not None and not isinstance(
+            record, RESOURCES[self.resource_type].model
+        ):
+            return False
+        return self.matches(user, record)
+
+    def covers(self, perm, resource_type):
+        """Si la regla actúa en un listado de ese permiso y ese recurso."""
+        return perm == self.perm and self.resource_type in (None, resource_type)
 
 
 def _is_direct_report(user, employee):

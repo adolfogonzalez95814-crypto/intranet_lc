@@ -25,6 +25,13 @@ def test_without_record_with_else(org, who, expected):
     assert render(source, org.users[who]) == expected
 
 
+@pytest.mark.parametrize("who, expected", [("rh", "no"), ("ti", "sí")])
+def test_a_rule_without_type_hides_without_a_record(org, only_it, who, expected):
+    only_it("module.rh.access")
+    source = '{% if_can "module.rh.access" %}sí{% else %}no{% endif_can %}'
+    assert render(source, org.users[who]) == expected
+
+
 @pytest.mark.parametrize("who, expected", [("rh", "sí"), ("luis", "")])
 def test_without_record_without_else(org, who, expected):
     source = '{% if_can "module.rh.access" %}sí{% endif_can %}'
