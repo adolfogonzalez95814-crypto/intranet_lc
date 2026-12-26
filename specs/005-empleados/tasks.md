@@ -226,7 +226,24 @@ puede activar o vincular la cuenta de alguien dado de baja en `/admin`.
 
 **Purpose**: medir y cerrar la spec. Los documentos se actualizan en la tarea que cambia cada regla.
 
-- [ ] T530 Rendimiento con 2,000 empleados ([quickstart § 6](quickstart.md#6-rendimiento-con-2000-empleados-sc-007)) en una BD descartable: abrir, buscar, filtrar, paginar con 48 tarjetas y abrir "+ Nuevo Empleado"; tiempos y número de consultas anotados bajo esta tarea. Si el formulario pasa de 1 segundo, se detiene y se consulta al usuario por el buscador de jefes (SC-007, research R12)
+- [X] T530 Rendimiento con 2,000 empleados ([quickstart § 6](quickstart.md#6-rendimiento-con-2000-empleados-sc-007)) en una BD descartable: abrir, buscar, filtrar, paginar con 48 tarjetas y abrir "+ Nuevo Empleado"; tiempos y número de consultas anotados bajo esta tarea. Si el formulario pasa de 1 segundo, se detiene y se consulta al usuario por el buscador de jefes (SC-007, research R12)
+  - **Resultado (2026-12-25)**: SC-007 cumplido; el formulario no necesita un buscador de jefes. 2,000 empleados
+    activos, 48 tarjetas por página, cuenta `rh`, `DEBUG` apagado y MySQL 8.4 en un contenedor descartable, todo
+    en el mismo equipo. Mediana de 7 repeticiones en el navegador (15 en el servidor), del clic a la lista pintada:
+
+    | Acción | Navegador (máximo) | Servidor | Consultas |
+    |---|---|---|---|
+    | Abrir el directorio | 135 ms (165) | 27 ms | 9 |
+    | Buscar "lopez" (279 resultados) | 436 ms (469), con los 300 ms de espera al teclear | 26 ms | 9 |
+    | Filtrar por sucursal | 140 ms (148) | 27 ms | 9 |
+    | Pasar de página | 147 ms (168) | 31 ms | 9 |
+    | Abrir "+ Nuevo Empleado" (2,000 jefes, 142 KB) | 700 ms (737) con la animación; contenido a los 199 ms | 142 ms | 7 |
+    | Abrir "Editar" | 699 ms (718) con la animación; contenido a los 202 ms | 148 ms | 9 |
+
+    Con la caché del navegador vacía, abrir tarda de 201 a 317 ms. Con `empleado`, los tiempos del servidor son
+    parecidos (hasta 36 ms) y también son 9 consultas.
+  - **Límite de la medición**: no incluye la red ni el procesador del NAS. El formulario es lo que más pesa en el
+    servidor: conviene repetir esa medida después de desplegar.
 - [ ] T531 Recorrido completo de `specs/005-empleados/quickstart.md` (§ 1 a 5), con el teléfono de un compañero encontrado en menos de 15 segundos y un alta en menos de 2 minutos (SC-001, SC-004); ruff y cobertura (`apps/authz` 100 %, resto ≥ 80 %); capturas completas; estado de la 005 en `CONTEXTO_PROYECTO.md` §4 y casillas de este archivo
 
 ---
