@@ -31,6 +31,8 @@
 - Q: ¿Dónde se activa o desactiva una cuenta? → A: En el menú ⋮, con confirmación, como "Dar de baja" y "Reactivar" en empleados.
 - Q: ¿Qué hace "Restablecer contraseña"? → A: Pide confirmar y genera una contraseña nueva, que se muestra una sola vez.
 - Q: ¿Qué pasa con la pantalla de usuarios de `/admin`? → A: Se conserva igual, como respaldo.
+- Q: TI corrige el empleado de una cuenta y la persona anterior ya conoce la contraseña. ¿Qué hace el sistema al guardar? → A: Genera una contraseña nueva, que se muestra una sola vez, y cierra las sesiones: la persona anterior ya no puede entrar.
+- Q: ¿La búsqueda encuentra también por número de empleado? → A: No: solo por nombre de usuario, nombre de la persona y correo.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -124,8 +126,10 @@ opciones de RH, quitárselo y comprobar que las pierde.
 2. **Given** la edición abierta, **When** TI marca "RH" y guarda, **Then** la tarjeta muestra "RH", la
    lista conserva la búsqueda, los filtros y la página, y la persona ve las opciones de RH en su
    siguiente clic, sin volver a entrar.
-3. **Given** una cuenta con empleado, **When** TI elige otro empleado sin cuenta o "Sin empleado" y
-   guarda, **Then** el vínculo cambia y el correo del empleado anterior deja de servir para entrar.
+3. **Given** la cuenta `ana.lopez`, vinculada por error a la Ana López 1024, que ya conoce la contraseña y
+   tiene la sesión abierta, **When** TI elige a la Ana López 1301 y guarda, **Then** la ventana muestra una
+   contraseña nueva para la 1301, y la 1024 pierde su sesión y no entra ni con la contraseña anterior ni
+   con su correo.
 4. **Given** la cuenta propia de quien edita, **When** abre "Editar", **Then** ve sus roles sin poder
    cambiarlos, y un envío manipulado se rechaza y no guarda nada.
 5. **Given** dos personas de TI con la misma cuenta abierta, **When** la segunda guarda después de que
@@ -200,6 +204,10 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
   son las que dicen "Empleado" en su tarjeta.
 - **Página que no existe o valor inválido en la dirección**: se muestra la última página con
   resultados y se ignora el valor, como en el directorio.
+- **Cambio de empleado en dos pasos** (primero "Sin empleado" y después otra persona): la contraseña se
+  restablece en el primero, así que quien tenía la cuenta no conserva el acceso.
+- **Cuenta sin empleado que se vincula por primera vez**: conserva su contraseña y sus sesiones; no deja de
+  ser de nadie.
 - **Muchos roles o textos largos**: la etiqueta se recorta sin deformar la tarjeta; el texto completo
   se puede leer al pasar el cursor y en la edición.
 - **Contraseña a la vista y clic fuera de la ventana o tecla Escape**: la ventana no se cierra; solo
@@ -251,7 +259,7 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
   TI sí puede activar.
 - **FR-008**: La persona DEBE poder buscar por nombre de usuario, nombre y apellidos del empleado (o de
   la cuenta, si no tiene empleado) y correo, por cualquier parte del texto, sin distinguir mayúsculas ni
-  acentos.
+  acentos. El número de empleado se ve en la tarjeta, pero no se busca por él.
 - **FR-009**: La persona DEBE poder filtrar por rol, sucursal, departamento y estado ("Activas", valor
   inicial, o "Desactivadas"). La búsqueda y los filtros se combinan, y al cambiarlos se vuelve a la
   primera página.
@@ -289,6 +297,11 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
   los filtros y la página.
 - **FR-020**: Si los roles o el estado de la cuenta cambiaron mientras la edición estaba abierta, NO DEBE
   guardarse nada y DEBE avisarse, como en la consola (004).
+- **FR-037**: Cuando una cuenta deja de ser de su empleado, porque TI elige a otro, guardar DEBE además
+  generar una contraseña nueva, mostrarla como en FR-021 y cerrar las sesiones de la cuenta: ocurre todo o
+  nada. La ventana DEBE advertirlo junto al campo "Empleado" antes de guardar. *Inferido:* también al
+  elegir "Sin empleado"; y en la cuenta propia, el empleado que ya tiene se ve sin poder cambiarse: lo
+  cambia otra persona de TI.
 - **FR-021**: El alta DEBE generar una contraseña inicial y mostrarla una sola vez en la ventana, junto
   al nombre de usuario y al aviso "Se muestra una sola vez; entréguela a la persona de forma segura.".
   Esa ventana solo se cierra con "Listo". La contraseña NO DEBE guardarse legible, ni quedar en la
@@ -323,7 +336,8 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
 - **FR-029**: Cada alta, edición, activación, desactivación y restablecimiento DEBE dejar exactamente un
   registro de auditoría de la cuenta, con las mismas acciones y valores que en la consola (quién,
   cuándo, valor anterior y nuevo; los roles elegidos van en el registro del alta). El cambio y su
-  registro se guardan juntos o ninguno; guardar sin cambios no registra nada.
+  registro se guardan juntos o ninguno; guardar sin cambios no registra nada. Si un cambio de empleado
+  restableció la contraseña (FR-037), queda además el registro de ese restablecimiento.
 - **FR-030**: Cada escritura negada DEBE quedar en la auditoría, como define la 004. Las consultas no se
   registran, tampoco las negadas.
 - **FR-031**: Después de cualquier secuencia de cambios DEBE quedar al menos una persona de TI activa.
@@ -335,7 +349,8 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
   nombre del empleado, se ve en el siguiente clic. Sustituye el supuesto de la 003 de que ambos nombres
   no se relacionan.
 - **FR-033**: La administración de usuarios en `/admin` DEBE conservarse como está, con sus mismas reglas y
-  auditoría, incluida la pantalla donde TI escribe una contraseña.
+  auditoría, incluida la pantalla donde TI escribe una contraseña. Ahí, cambiar el empleado no restablece la
+  contraseña (FR-037 vale solo en la intranet).
 - **FR-034**: El enlace "Ver el sitio" de `/admin` DEBE llevar a la pestaña "Usuarios en sistema".
 - **FR-035**: `seed_dev` DEBE agregar cuentas de prueba suficientes para llenar al menos dos páginas de
   12, con al menos una desactivada, una sin empleado, una con varios roles y una que nunca ha entrado,
@@ -371,9 +386,10 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
 - **SC-005**: El 100 % de los intentos de administrar cuentas de quien no tiene el rol TI, también los
   enviados sin usar la pantalla, se niega, no cambia ningún dato y queda en la auditoría.
 - **SC-006**: El 100 % de las altas, ediciones, activaciones, desactivaciones y restablecimientos deja
-  exactamente un registro de auditoría, y ninguno contiene una contraseña.
-- **SC-007**: El 100 % de las cuentas desactivadas y de las contraseñas restablecidas corta las sesiones
-  abiertas de la persona en su siguiente acción.
+  exactamente un registro de auditoría, más uno del restablecimiento si cambió de empleado, y ninguno
+  contiene una contraseña.
+- **SC-007**: El 100 % de las cuentas desactivadas, de las contraseñas restablecidas y de los cambios de
+  empleado corta las sesiones abiertas de la persona anterior en su siguiente acción.
 - **SC-008**: Con 2,000 cuentas, abrir la pestaña, buscar, filtrar o cambiar de página muestra resultados
   en menos de 1 segundo, también con 48 tarjetas por página.
 - **SC-009**: En el 100 % de las cuentas con empleado, el nombre de la barra lateral y el del directorio

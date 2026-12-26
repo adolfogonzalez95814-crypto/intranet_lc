@@ -181,7 +181,7 @@ Navegador ─POST /tickets/42/assign (cookie de sesión + CSRF; cabecera HX-Requ
 - Sesión de 9 horas, expira al cerrar el navegador; cookies `Secure` en producción.
 - **Descartado** (intranet detrás de WatchGuard): bloqueo por intentos, "recordarme", Argon2, servicio de login propio.
 
-**Intranet y consola.** Desde la spec 006, TI crea y administra las cuentas en la intranet (pestaña "Usuarios en sistema", permiso `users.manage`): usuario, empleado y roles en una sola ventana; restablecer contraseña, desactivar y activar desde el menú ⋮. La contraseña generada se muestra una sola vez. Aplican las mismas reglas y la misma auditoría que en la consola, y nadie cambia sus roles, se desactiva ni restablece su contraseña desde ahí (`docs/PERMISOS.md` §6.1).
+**Intranet y consola.** Desde la spec 006, TI crea y administra las cuentas en la intranet (pestaña "Usuarios en sistema", permiso `users.manage`): usuario, empleado y roles en una sola ventana; restablecer contraseña, desactivar y activar desde el menú ⋮. La contraseña generada se muestra una sola vez. Cambiar o quitar el empleado de una cuenta en la intranet genera otra contraseña y cierra sus sesiones, para que la persona anterior no siga entrando; en la consola, TI la restablece aparte. Aplican las mismas reglas y la misma auditoría que en la consola, y nadie cambia sus roles, se desactiva ni restablece su contraseña desde ahí (`docs/PERMISOS.md` §6.1).
 
 **Consola de TI** (`apps/accounts/admin.py`; se conserva como respaldo):
 - Alta sin contraseña (spec 002): se genera una contraseña inicial (`secrets.token_urlsafe(9)`) y se muestra una sola vez. Desde la spec 004 además se asigna el rol `Empleado` automáticamente.

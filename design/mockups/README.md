@@ -310,6 +310,7 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 | Empleado | `[data-ui="employee-input"]` |
 | Nombre y apellidos (solo con "Sin empleado") | `[data-ui="first-name-input"]`, `last-name-input` |
 | Roles (casillas) | `[data-ui="roles-input"]` |
+| Aviso de contraseña nueva al cambiar de empleado | `[data-ui="employee-notice"]` |
 | Aviso del rol TI | `[data-ui="it-role-notice"]` |
 | Error de un campo | `[data-ui="field-error"]` |
 | Aviso de que los datos cambiaron | `[data-ui="form-error"]` |
@@ -318,10 +319,11 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 - Alta: título "Nuevo Usuario", ícono `person_add`, descripción "Registre el acceso de una persona a la intranet.", botón "Registrar Usuario".
 - Edición: título "Editar Usuario", ícono `edit`, descripción "Actualice la cuenta de acceso.", botón "Guardar Cambios", con los datos cargados.
 - Campos en orden: nombre de usuario, empleado y roles. "Empleado" ocupa todo el ancho; cada opción se lee "Ana López (1024)", además de "Sin empleado". "Nombre" y "Apellidos" aparecen debajo, en dos columnas, solo con "Sin empleado".
+- En la edición de una cuenta con empleado, bajo "Empleado" se lee "Si lo cambia o lo quita, se generará una contraseña nueva."; al guardar ese cambio, la ventana pasa a "Contraseña nueva". En la cuenta propia, el empleado que ya tiene se ve deshabilitado (FR-037).
 - El rol Empleado no aparece entre las casillas. Junto a TI: "Da acceso total, también a la consola.". En la cuenta propia, las casillas se ven deshabilitadas.
 - Los errores van en `--color-danger` con ícono bajo su campo.
 
-**Contraseña a la vista** (sin boceto): dentro de la misma ventana, tras el alta o el restablecimiento.
+**Contraseña a la vista** (sin boceto): dentro de la misma ventana, tras el alta, el restablecimiento o el cambio de empleado.
 
 | Elemento | En la intranet |
 |---|---|
@@ -332,7 +334,7 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 | Aviso | `[data-ui="password-notice"]` |
 | Pie y "Listo" | `[data-ui="modal-footer"]`, `modal-submit` |
 
-- Título "Contraseña inicial" en el alta y "Contraseña nueva" en el restablecimiento, ícono `key`, descripción "Entregue estos datos a la persona.".
+- Título "Contraseña inicial" en el alta y "Contraseña nueva" en los demás casos, ícono `key`, descripción "Entregue estos datos a la persona.".
 - Usuario y contraseña en texto grande y seleccionable. Aviso: "Se muestra una sola vez; entréguela a la persona de forma segura.".
 - Un único botón, "Listo", en `--color-primary`. Sin X; no se cierra con Escape ni con un clic fuera.
 
