@@ -74,9 +74,9 @@ audit_log (id, user_id, action, entity, entity_id, result, data_json, created_at
 Reglas de datos:
 - `department_id` y `manager_id` **no** están en `users`: salen del empleado vinculado. El usuario actual recibe `department_id` y `employee_id` por petición (sección 9.3). Una cuenta sin empleado vinculado no tiene departamento.
 - Un permiso aparece **una sola vez** por rol (restricción única), así que no hay alcances duplicados ni contradictorios dentro de un rol.
-- La tabla `permissions` la llenan **solo** la migración inicial de la 004 y `sync_permissions`, que sale del catálogo en código. No se edita a mano.
+- La tabla `permissions` la llenan **solo** la migración inicial de la 004, la de `users.manage` (`authz/0005_users_manage`, spec 006) y `sync_permissions`, que sale del catálogo en código. No se edita a mano.
 - Toda cuenta, activa o inactiva, tiene el rol base `Empleado`. Toda alta de cuenta, en la consola o en la intranet (spec 006), lo asigna, y no se puede quitar.
-- `Empleado` y `TI` son los roles de sistema: no se borran ni se renombran. El código los reconoce por `system_key`, nunca por su nombre, y solo para administrar roles y para escribir el rol en la barra lateral; `authorize()` y `scope_filter()` no lo leen. Los permisos de `TI` no se editan a mano. Un rol asignado a alguien no se puede borrar.
+- `Empleado` y `TI` son los roles de sistema: no se borran ni se renombran. El código los reconoce por `system_key`, nunca por su nombre, y solo para administrar roles, para escribir el rol en la barra lateral y para la regla B6: `authorize()` y `scope_filter()` reconocen al rol `TI` por su clave a través de `user.is_it` (§9.3). Los permisos de `TI` no se editan a mano. Un rol asignado a alguien no se puede borrar.
 - El rol `TI` recibe de `sync_permissions` **cada permiso del catálogo con su alcance más amplio**.
 - **Solo el personal de TI tiene `is_staff = True`.** El rol `TI` es el único control: asignarlo da acceso a toda la consola y quitarlo lo retira. `is_staff` e `is_superuser` no se editan a mano, y ningún otro rol abre la consola.
 - `createsuperuser` crea la cuenta con los roles `Empleado` y `TI`; sin eso, en una instalación nueva nadie podría recibir `TI` (B2).
@@ -290,6 +290,7 @@ Todo vive en [`apps/authz/`](../apps/authz):
 | [`templatetags/authz.py`](../apps/authz/templatetags/authz.py) | `{% if_can %}` |
 | [`models.py`](../apps/authz/models.py), [`selectors.py`](../apps/authz/selectors.py), [`services.py`](../apps/authz/services.py), [`admin.py`](../apps/authz/admin.py) | Tablas (§2), lecturas, escrituras y consola |
 | [`sync_permissions`](../apps/authz/management/commands/sync_permissions.py) | Iguala los permisos de la BD al catálogo y da al rol `TI` todos |
+| [`migrations/`](../apps/authz/migrations) | Además de las tablas, cargan los permisos y roles iniciales (004), abren el directorio (005) y dan `users.manage` al rol `TI` (006) |
 
 ### 9.2 Catálogo
 

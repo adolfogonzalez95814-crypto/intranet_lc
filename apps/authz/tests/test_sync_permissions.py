@@ -33,16 +33,16 @@ def snapshot():
 
 def test_right_after_installing_it_changes_nothing_and_reports_the_total():
     before = snapshot()
-    assert sync() == "Permisos en el catálogo: 6. Retirados: ninguno.\n"
+    assert sync() == "Permisos en el catálogo: 7. Retirados: ninguno.\n"
     assert snapshot() == before
-    assert sync() == "Permisos en el catálogo: 6. Retirados: ninguno.\n"
+    assert sync() == "Permisos en el catálogo: 7. Retirados: ninguno.\n"
     assert snapshot() == before
 
 
 def test_new_permission_goes_only_to_it_with_its_widest_scope(monkeypatch):
     others = {name: scopes_of(name) for name in ("Empleado", "Jefe", "RH")}
     monkeypatch.setitem(PERMISSIONS, "tickets.view", Perm("Ver tickets", ("own", "department")))
-    assert sync() == "Permisos en el catálogo: 7. Retirados: ninguno.\n"
+    assert sync() == "Permisos en el catálogo: 8. Retirados: ninguno.\n"
     assert Permission.objects.get(code="tickets.view").description == "Ver tickets"
     assert scopes_of("TI")["tickets.view"] == "department"
     assert {name: scopes_of(name) for name in others} == others
@@ -51,7 +51,7 @@ def test_new_permission_goes_only_to_it_with_its_widest_scope(monkeypatch):
 def test_retired_permission_disappears_from_every_role(monkeypatch):
     monkeypatch.delitem(PERMISSIONS, "documents.view")
     monkeypatch.delitem(PERMISSIONS, "users.view")
-    assert sync() == "Permisos en el catálogo: 4. Retirados: documents.view, users.view.\n"
+    assert sync() == "Permisos en el catálogo: 5. Retirados: documents.view, users.view.\n"
     assert set(Permission.objects.values_list("code", flat=True)) == set(PERMISSIONS)
     assert scopes_of("Empleado") == {"employees.view": "all"}
     assert not {"documents.view", "users.view"} & set(scopes_of("TI"))

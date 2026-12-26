@@ -57,7 +57,7 @@ def block_systems(org):
 
 
 @pytest.mark.parametrize("base", ["initial", "004"])
-@pytest.mark.parametrize("block", ["none", "by_record", "without_type"])
+@pytest.mark.parametrize("block", ["real", "by_record", "without_type"])
 def test_equivalence_with_authorize(request, org, monkeypatch, only_it, block, base):
     if base == "004":  # con los alcances propio y departamento del rol base
         request.getfixturevalue("base_role_004")
@@ -84,7 +84,7 @@ def narrow_account_scopes(org):
 
 
 @pytest.mark.usefixtures("narrow_account_scopes")
-@pytest.mark.parametrize("block", ["none", "by_record", "without_type"])
+@pytest.mark.parametrize("block", ["real", "by_record", "without_type"])
 def test_equivalence_with_authorize_on_accounts(org, monkeypatch, only_it, block):
     if block == "by_record":  # una regla de empleados no toca las cuentas
         monkeypatch.setattr(rules, "BLOCK_RULES", [block_systems(org)])

@@ -403,12 +403,12 @@ def catalog():
     return list(Permission.objects.values_list("pk", "code", "description"))
 
 
-def test_the_six_permissions_are_listed_with_their_description(ti_client):
+def test_the_seven_permissions_are_listed_with_their_description(ti_client):
     response = ti_client.get(PERMISSION_LIST)
 
     html = response.content.decode()
     assert response.status_code == 200
-    assert response.context["cl"].result_count == len(PERMISSIONS) == 6
+    assert response.context["cl"].result_count == len(PERMISSIONS) == 7
     for code, perm in PERMISSIONS.items():
         assert code in html
         assert perm.description in html

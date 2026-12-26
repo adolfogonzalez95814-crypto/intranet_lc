@@ -29,4 +29,10 @@ PERMISSIONS: dict[str, Perm] = {
     "documents.manage": Perm("Subir y borrar documentos de empleados", (DEPARTMENT, ALL)),
     "module.rh.access": Perm("Acceso al módulo de Recursos Humanos", (ALL,)),
     "users.view": Perm("Ver el catálogo de cuentas de acceso en la intranet", (ALL,)),
+    # TI lee esta descripción en la consola al asignarlo (B6).
+    "users.manage": Perm(
+        "Crear y editar cuentas (usuario, empleado y roles), restablecer su contraseña, "
+        "activarlas y desactivarlas en la intranet. Solo surte efecto con el rol TI",
+        (ALL,),
+    ),
 }

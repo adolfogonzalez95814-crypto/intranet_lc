@@ -8,12 +8,9 @@ from . import rules
 from .loader import ensure_access
 from .permissions import ALL, DEPARTMENT, OWN, PERMISSIONS
 from .resources import RESOURCES
+from .rules import EVERYTHING, NOTHING
 
 logger = logging.getLogger(__name__)
-
-# No se usa `Q()` para "todo": al unirlo con `|` a otra condición desaparece.
-NOTHING = Q(pk__in=[])
-EVERYTHING = Q(pk__isnull=False)
 
 
 def scope_filter(user, perm, resource_type):

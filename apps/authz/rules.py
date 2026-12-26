@@ -11,6 +11,10 @@ from django.db.models import Q
 
 from .resources import RESOURCES
 
+# No se usa `Q()` para "todo": al unirlo con `|` a otra condición desaparece.
+NOTHING = Q(pk__in=[])
+EVERYTHING = Q(pk__isnull=False)
+
 
 @dataclass(frozen=True)
 class Rule:
@@ -42,7 +46,7 @@ def _is_direct_report(user, employee):
 def _direct_reports(user):
     # Sin empleado no se compara: `manager_id=None` traería a quienes no tienen jefe.
     if user.employee_id is None:
-        return Q(pk__in=[])
+        return NOTHING
     return Q(manager_id=user.employee_id)
 
 
@@ -50,4 +54,13 @@ def _direct_reports(user):
 DIRECT_MANAGER = Rule("employees.view", "employee", _is_direct_report, _direct_reports)
 
 GRANT_RULES = [DIRECT_MANAGER]
-BLOCK_RULES: list[Rule] = []  # B1 y B3 llegan con vacaciones y tickets
+
+# B6: solo quien tiene el rol TI administra cuentas, aunque otro rol reciba el permiso.
+ONLY_IT_MANAGES_ACCOUNTS = Rule(
+    "users.manage",
+    None,
+    lambda user, record: not user.is_it,
+    lambda user: NOTHING if user.is_it else EVERYTHING,
+)
+
+BLOCK_RULES = [ONLY_IT_MANAGES_ACCOUNTS]  # B1 y B3 llegan con vacaciones y tickets
