@@ -6,7 +6,8 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 
-from apps.authz.authorize import AccessDenied, require
+from apps.accounts import selectors as account_selectors
+from apps.authz.authorize import AccessDenied, authorize, require
 from apps.authz.decorators import require_perm
 from apps.core.listing import PAGE_SIZES
 from apps.core.windows import saved
@@ -36,6 +37,10 @@ def directory(request):
     )
     # `get_page` devuelve la última página si se pide una que no existe.
     page = Paginator(employees, filters["page_size"]).get_page(request.GET.get("pagina"))
+    # La otra pestaña, y su consulta, solo para quien puede verla.
+    account_count = None
+    if authorize(request.user, "users.view"):
+        account_count = account_selectors.account_directory(request.user).count()
     context = {
         "filters": filters,
         # Las mismas listas con las que se validó, sin volver a leerlas.
@@ -46,7 +51,8 @@ def directory(request):
         "page_sizes": PAGE_SIZES,
         "link_params": form.link_params(),
         # El total es de todos los activos que la persona ve, sin importar los filtros (FR-008).
-        "total": selectors.directory(request.user).count(),
+        "employee_count": selectors.directory(request.user).count(),
+        "account_count": account_count,
     }
     partial = request.headers.get("HX-Request")
     template = "employees/_directorio.html" if partial else "employees/directorio.html"

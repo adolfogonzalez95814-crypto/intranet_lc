@@ -1,0 +1,17 @@
+{# Pestañas de "Empleados/Usuarios". Quien incluye pasa `active`; un contador en `None` es una pestaña que la persona no puede ver. La activa es el título de la página y la otra, un enlace sin filtros. #}
+<div class="directory__tabs" data-ui="directory-tabs">
+  {% if employee_count is not None %}
+    {% if active == "employees" %}<h1 class="directory__tab" data-ui="directory-tab"{% if account_count is not None %} aria-current="page"{% endif %}>{% else %}<a class="directory__tab directory__tab--link" data-ui="directory-tab" href="{% url 'employees:directory' %}">{% endif %}
+      <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+      <span>Directorio de Empleados</span>
+      <span class="directory__count" id="directory-count" data-ui="directory-count">{{ employee_count }} empleado{{ employee_count|pluralize }}</span>
+    {% if active == "employees" %}</h1>{% else %}</a>{% endif %}
+  {% endif %}
+  {% if account_count is not None %}
+    {% if active == "users" %}<h1 class="directory__tab" data-ui="users-tab"{% if employee_count is not None %} aria-current="page"{% endif %}>{% else %}<a class="directory__tab directory__tab--link" data-ui="users-tab" href="{% url 'users:directory' %}">{% endif %}
+      <span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
+      <span>Usuarios en sistema</span>
+      <span class="directory__count" id="users-count" data-ui="users-count">{{ account_count }} usuario{{ account_count|pluralize }}</span>
+    {% if active == "users" %}</h1>{% else %}</a>{% endif %}
+  {% endif %}
+</div>

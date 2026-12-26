@@ -13,13 +13,15 @@ from apps.accounts.models import User
 from apps.accounts.tests.users_helpers import (
     account,
     card_of,
+    counted,
     get_users,
     linked,
+    tabs,
     usernames,
 )
 from apps.audit.models import AuditLog
 from apps.authz.models import Permission, Role, RolePermission
-from apps.employees.tests.helpers import HX, denials, page_of
+from apps.employees.tests.helpers import HX, denials, employee, page_of
 from apps.org.models import Branch, Department
 
 pytestmark = pytest.mark.django_db
@@ -407,3 +409,53 @@ def test_html_in_the_data_is_escaped(client, viewer):
     assert "<script>alert(1)</script>" not in content
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in content
     assert "<b>x</b>" not in content
+
+
+# --- barra de pestañas (FR-001 y FR-002) ---
+
+
+@pytest.mark.parametrize("headers", [{}, HX])
+@pytest.mark.parametrize("query", ["", "?q=nadie&estado=desactivadas&mostrar=6&pagina=2"])
+def test_both_tabs_with_counters_of_the_active_ones(client, viewer, query, headers):
+    linked("beto", "0002", "Empleado")
+    employee("0003", is_active=False)
+    account("apagada", "Empleado", is_active=False)
+
+    page = page_of(get_users(client, viewer, query, **headers))
+
+    other, active = tabs(page)
+    assert other.tag == "a"
+    assert other.attrs == {
+        "class": "directory__tab directory__tab--link",
+        "data-ui": "directory-tab",
+        "href": "/empleados/",
+    }
+    assert other.text == "Directorio de Empleados 1 empleado"
+    symbol = other.by_tag("span")[0]
+    assert (symbol.children, symbol.attrs["aria-hidden"]) == (["badge"], "true")
+    count = other.one("directory-count")
+    assert (count.attrs["id"], count.text) == ("directory-count", "1 empleado")
+    assert active.tag == "h1"
+    assert active.attrs == {
+        "class": "directory__tab",
+        "data-ui": "users-tab",
+        "aria-current": "page",
+    }
+    assert active.text == "Usuarios en sistema 2 usuarios"
+
+
+@pytest.mark.parametrize("headers", [{}, HX])
+def test_without_employees_view_there_is_only_the_users_tab(client, viewer, headers):
+    RolePermission.objects.filter(permission__code="employees.view").delete()
+    employee("0001")
+    client.force_login(viewer)
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(reverse("users:directory"), headers=headers)
+
+    page = page_of(response)
+    (tab,) = tabs(page)
+    assert tab.tag == "h1"
+    assert tab.attrs == {"class": "directory__tab", "data-ui": "users-tab"}
+    assert page.all("directory-tab") == page.all("directory-count") == []
+    assert counted(queries, "employees") == []

@@ -662,6 +662,7 @@ button.sidebar__item--logout:hover {
 /* Directorio de empleados (spec 005) */
 .directory__tabs {
   display: flex;
+  gap: var(--space-sm);
   margin-bottom: var(--space-lg);
   padding: 6px;
   border-radius: var(--radius-lg);
@@ -669,6 +670,7 @@ button.sidebar__item--logout:hover {
 }
 .directory__tab {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -687,6 +689,21 @@ button.sidebar__item--logout:hover {
 .directory__tab .material-symbols-outlined {
   font-size: 22px;
 }
+/* La pestaña que no está activa es un enlace a la otra pantalla. */
+.directory__tab--link {
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.directory__tab--link .material-symbols-outlined {
+  color: var(--color-primary);
+}
+.directory__tab--link:hover {
+  background-color: var(--color-border);
+  color: var(--color-text);
+}
 .directory__count,
 .employee-list__count,
 .employee-card__position {
@@ -701,6 +718,13 @@ button.sidebar__item--logout:hover {
 }
 .directory__count {
   margin-left: var(--space-sm);
+}
+.directory__tab--link .directory__count {
+  background-color: var(--color-border);
+  color: var(--color-text-muted);
+}
+.directory__tab--link:hover .directory__count {
+  background-color: var(--color-surface);
 }
 /* Los campos se reparten el ancho que dejan los botones que ve cada persona. */
 .directory__filters {

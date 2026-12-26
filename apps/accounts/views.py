@@ -4,9 +4,11 @@ from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
+from apps.authz.authorize import authorize
 from apps.authz.decorators import require_perm
 from apps.authz.loader import role_label
 from apps.core.listing import PAGE_SIZES
+from apps.employees import selectors as employee_selectors
 
 from . import selectors
 from .forms import AccountFilterForm
@@ -48,6 +50,10 @@ def directory(request):
     page = Paginator(accounts, filters["page_size"]).get_page(request.GET.get("pagina"))
     for account in page.object_list:
         _prepare_card(account)
+    # La otra pestaña, y su consulta, solo para quien puede verla.
+    employee_count = None
+    if authorize(request.user, "employees.view"):
+        employee_count = employee_selectors.directory(request.user).count()
     context = {
         "filters": filters,
         # Las mismas listas con las que se validó, sin volver a leerlas.
@@ -58,8 +64,9 @@ def directory(request):
         "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1),
         "page_sizes": PAGE_SIZES,
         "link_params": form.link_params(),
-        # El total es de todas las cuentas activas que la persona ve, sin importar los filtros.
-        "total": selectors.account_directory(request.user).count(),
+        # Los contadores son de todo lo activo que la persona ve, sin importar los filtros.
+        "account_count": selectors.account_directory(request.user).count(),
+        "employee_count": employee_count,
     }
     partial = request.headers.get("HX-Request")
     template = "users/_usuarios.html" if partial else "users/usuarios.html"

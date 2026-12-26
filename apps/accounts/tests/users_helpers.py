@@ -34,3 +34,14 @@ def usernames(page):
 def card_of(page, username):
     (card,) = [c for c in page.all("user-card") if c.one("card-username").text == username]
     return card
+
+
+def tabs(page):
+    """Las pestañas de la barra, en su orden."""
+    bar = page.one("directory-tabs")
+    return [node for node in bar.children if not isinstance(node, str)]
+
+
+def counted(queries, table):
+    """Las consultas que cuentan filas de `table`."""
+    return [q["sql"] for q in queries if "COUNT(" in q["sql"] and f"FROM `{table}`" in q["sql"]]
