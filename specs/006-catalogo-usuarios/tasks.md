@@ -286,7 +286,9 @@ T608  apps/accounts/selectors.py + test_selectors.py
 - **Entrega incremental**: + fase 4 y US2 (alta) → + US3 (edición) → + US4 (contraseña) → + US5 (activar y
   desactivar). La consola sirve de respaldo en cada paso.
 - **Sesiones**: una por fase; al cerrar cada una, casillas marcadas y `engram sync` en el último commit.
-- **PR**: con capturas, cuando la fase 9 esté completa. El push y el merge los hace el usuario.
+- **PR**: dos, con capturas (decisión del usuario, 2026-12-25). El primero, con las fases 1 a 3: la lista se entrega
+  sola, porque no escribe nada. El segundo, con las fases 4 a 9, en una rama nueva desde `main`. El push y el merge
+  los hace el usuario.
 
 ## Notes
 
