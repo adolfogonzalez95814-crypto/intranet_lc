@@ -80,7 +80,17 @@ ventanas salen de la sección 006 de `design/mockups/README.md`; los mensajes nu
     también por ramas. `load_access` deja además `employee_name`, con las mismas dos consultas. La consola sigue
     mostrando el nombre de la cuenta. Para T609: la función es `role_label(roles)`, con `{nombre: system_key}`, y
     `display_name` no cuesta consultas si la lista trae `select_related("employee")`.
-- [ ] T606 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T603, T604 y T605 contra FR-026 a FR-028, FR-032 y `docs/PERMISOS.md` §5, §6.1, §9.3 y §12. Comprobar además que T601 no cambia ninguna pantalla, que T605 solo cambia el nombre de la barra lateral y que la consola sigue igual. Los hallazgos se corrigen antes de la fase 3 y se anotan aquí
+- [X] T606 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits de T603, T604 y T605 contra FR-026 a FR-028, FR-032 y `docs/PERMISOS.md` §5, §6.1, §9.3 y §12. Comprobar además que T601 no cambia ninguna pantalla, que T605 solo cambia el nombre de la barra lateral y que la consola sigue igual. Los hallazgos se corrigen antes de la fase 3 y se anotan aquí
+  - **Resultado (2026-12-25)**: aprobada, sin hallazgos críticos ni advertencias. `gentle-ai-verify` comparó
+    `724d466` y `d0610ae` con los mismos datos: ninguna decisión anterior cambió (4 escenarios de 3 808 casos); las
+    cuentas sin el rol TI no pasan por ninguna puerta aunque tengan `users.manage`; en las páginas solo cambia el
+    nombre de la barra lateral, y en la consola, solo la fila del permiso nuevo. Nueve mutaciones del código hacen
+    fallar alguna prueba. T601 no cambia ninguna pantalla.
+  - **Corregido aquí**: `docs/PERMISOS.md` §2 no nombraba B5 ni las cuentas entre los usos de la clave del rol, y
+    faltaba la prueba de que la 0005 es todo o nada.
+  - **Para tener en cuenta**: desde T609, pasar por error una cuenta donde va un empleado ya no falla con
+    `TypeError`: se decide como cuenta. Y si tras un despliegue se vuelve al código anterior y se corre su
+    `sync_permissions`, `users.manage` se borra; al avanzar de nuevo lo repone `sync_permissions`, no la migración.
 
 **Checkpoint**: TI tiene `users.manage`; ningún otro rol puede usarlo aunque lo reciba. La barra lateral muestra
 el nombre del empleado. Todavía no hay pantalla nueva.

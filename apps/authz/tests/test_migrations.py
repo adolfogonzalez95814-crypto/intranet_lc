@@ -9,6 +9,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import make_password
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.models.query import QuerySet
 
 from apps.authz.permissions import PERMISSIONS
 from apps.authz.services import sync_catalog
@@ -503,6 +504,26 @@ def test_users_manage_goes_to_the_it_role_even_if_renamed(before_manage):
     assert list(
         items.filter(permission__code="users.manage").values_list("role__name", "scope")
     ) == [("Sistemas", "all")]
+
+
+def test_a_failure_halfway_leaves_the_users_manage_migration_unapplied(before_manage, monkeypatch):
+    """El permiso no queda creado sin su asignación al rol TI: todo o nada, y se puede repetir."""
+    _tuned_by_it(before_manage)
+    initial = _everything(before_manage)
+    original = QuerySet.get_or_create
+
+    def fail_on_the_grant(self, *args, **kwargs):
+        if self.model.__name__ == "RolePermission":
+            raise RuntimeError("a la mitad")
+        return original(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(QuerySet, "get_or_create", fail_on_the_grant)
+        with pytest.raises(RuntimeError, match="a la mitad"):
+            _migrate(MANAGE)
+
+    assert _everything(before_manage) == initial
+    assert _manage_grants(_migrate(MANAGE)) == [("it", "all")]
 
 
 def test_the_users_manage_migration_tolerates_an_emptied_database(before_manage):
