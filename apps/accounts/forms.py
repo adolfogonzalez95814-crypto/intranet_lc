@@ -5,15 +5,18 @@ from django.http import QueryDict
 from django.views.decorators.debug import sensitive_variables
 
 from apps.authz.models import Role
-from apps.authz.selectors import assignable_roles, roles_of
-from apps.core.listing import DEFAULT_PAGE_SIZE, PAGE_SIZES
+from apps.authz.selectors import all_roles, assignable_roles, roles_of
+from apps.core.listing import DEFAULT_PAGE_SIZE, PAGE_SIZES, ListedChoiceField
 from apps.employees.models import Employee
 from apps.employees.selectors import linkable_employees
+from apps.org.selectors import all_branches, all_departments
 
 from .models import User
 from .services import access_state, set_password
 
 GENERIC_LOGIN_ERROR = "Usuario o contraseña incorrectos"
+# El primero es el inicial.
+ACCOUNT_STATUS_CHOICES = (("activas", "Activas"), ("desactivadas", "Desactivadas"))
 
 
 class LoginForm(AuthenticationForm):
@@ -64,12 +67,17 @@ class LoginForm(AuthenticationForm):
 
 
 class AccountFilterForm(forms.Form):
-    """Lo que viaja en la dirección de "Usuarios en sistema" (006 FR-010).
+    """Lo que viaja en la dirección de "Usuarios en sistema" (006 FR-008 a FR-010).
 
     No se dibuja: un formulario con datos repetiría el valor inválido. La plantilla pinta los
     controles con `effective()`, que es lo mismo que se aplica a la lista.
     """
 
+    q = forms.CharField(max_length=100, required=False)
+    rol = ListedChoiceField(queryset=all_roles(), required=False)
+    sucursal = ListedChoiceField(queryset=all_branches(), required=False)
+    departamento = ListedChoiceField(queryset=all_departments(), required=False)
+    estado = forms.ChoiceField(choices=ACCOUNT_STATUS_CHOICES, required=False)
     mostrar = forms.TypedChoiceField(
         choices=[(size, size) for size in PAGE_SIZES],
         coerce=int,
@@ -80,12 +88,31 @@ class AccountFilterForm(forms.Form):
     def effective(self):
         """Los valores que valen: un campo inválido se descarta solo, sin arrastrar a los demás."""
         self.is_valid()
-        return {"page_size": self.cleaned_data.get("mostrar", DEFAULT_PAGE_SIZE)}
+        data = self.cleaned_data
+        return {
+            "q": data.get("q", ""),
+            "role": data.get("rol"),
+            "branch": data.get("sucursal"),
+            "department": data.get("departamento"),
+            "page_size": data.get("mostrar", DEFAULT_PAGE_SIZE),
+            "deactivated": data.get("estado") == "desactivadas",
+        }
 
     def link_params(self):
         """Lo que conservan los enlaces de página: solo valores efectivos, nada más."""
+        values = self.effective()
         params = QueryDict(mutable=True)
-        params["mostrar"] = self.effective()["page_size"]
+        if values["q"]:
+            params["q"] = values["q"]
+        if values["role"]:
+            params["rol"] = values["role"].pk
+        if values["branch"]:
+            params["sucursal"] = values["branch"].pk
+        if values["department"]:
+            params["departamento"] = values["department"].pk
+        if values["deactivated"]:
+            params["estado"] = "desactivadas"
+        params["mostrar"] = values["page_size"]
         return params
 
 

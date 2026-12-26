@@ -1,0 +1,56 @@
+{# El formulario pide, y no cada campo: así van juntos sus valores y el "Mostrar" de la paginación. #}
+<form class="directory__filters" id="user-filters" data-ui="filters" role="search" method="get" action="{% url 'users:directory' %}" autocomplete="off" hx-get="{% url 'users:directory' %}" hx-trigger="input changed delay:300ms from:#filter-search, change from:#filter-role, change from:#filter-branch, change from:#filter-department, change from:#filter-status, submit">
+  <div class="directory__field directory__field--search">
+    <label class="visually-hidden" for="filter-search">Buscar usuarios</label>
+    <span class="material-symbols-outlined directory__field-icon" aria-hidden="true">search</span>
+    <input class="directory__input" type="search" id="filter-search" name="q" value="{{ filters.q }}" placeholder="Buscar por usuario, nombre o correo…" maxlength="100" autocomplete="off" data-ui="filter-search">
+  </div>
+  <div class="directory__field">
+    <label class="visually-hidden" for="filter-role">Rol</label>
+    <span class="material-symbols-outlined directory__field-icon" aria-hidden="true">admin_panel_settings</span>
+    <select class="directory__select" id="filter-role" name="rol" data-ui="filter-role">
+      <option value="">Todos los roles</option>
+      {% for role in roles %}
+        <option value="{{ role.pk }}"{% if role.pk == filters.role.pk %} selected{% endif %}>{{ role.name }}</option>
+      {% endfor %}
+    </select>
+    <span class="material-symbols-outlined directory__field-arrow" aria-hidden="true">expand_more</span>
+  </div>
+  <div class="directory__field">
+    <label class="visually-hidden" for="filter-branch">Sucursal</label>
+    <span class="material-symbols-outlined directory__field-icon" aria-hidden="true">storefront</span>
+    <select class="directory__select" id="filter-branch" name="sucursal" data-ui="filter-branch">
+      <option value="">Todas las sucursales</option>
+      {% for branch in branches %}
+        <option value="{{ branch.pk }}"{% if branch.pk == filters.branch.pk %} selected{% endif %}>{{ branch.name }}</option>
+      {% endfor %}
+    </select>
+    <span class="material-symbols-outlined directory__field-arrow" aria-hidden="true">expand_more</span>
+  </div>
+  <div class="directory__field">
+    <label class="visually-hidden" for="filter-department">Departamento</label>
+    <span class="material-symbols-outlined directory__field-icon" aria-hidden="true">domain</span>
+    <select class="directory__select" id="filter-department" name="departamento" data-ui="filter-department">
+      <option value="">Todos los departamentos</option>
+      {% for department in departments %}
+        <option value="{{ department.pk }}"{% if department.pk == filters.department.pk %} selected{% endif %}>{{ department.name }}</option>
+      {% endfor %}
+    </select>
+    <span class="material-symbols-outlined directory__field-arrow" aria-hidden="true">expand_more</span>
+  </div>
+  <div class="directory__field">
+    <label class="visually-hidden" for="filter-status">Estado</label>
+    <span class="material-symbols-outlined directory__field-icon" aria-hidden="true">how_to_reg</span>
+    <select class="directory__select" id="filter-status" name="estado" data-ui="filter-status">
+      <option value="activas">Activas</option>
+      <option value="desactivadas"{% if filters.deactivated %} selected{% endif %}>Desactivadas</option>
+    </select>
+    <span class="material-symbols-outlined directory__field-arrow" aria-hidden="true">expand_more</span>
+  </div>
+  {# Este formulario no se redibuja al filtrar: el tamaño de página se lee del control al pulsar. #}
+  <button type="button" class="directory__reset" id="filters-reset" data-ui="filters-reset" hx-get="{% url 'users:directory' %}" hx-target="#user-directory" hx-select="#user-directory" hx-select-oob="unset" hx-include="[name='mostrar']">
+    <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
+    <span>Limpiar filtros</span>
+  </button>
+  <noscript><button type="submit">Aplicar filtros</button></noscript>
+</form>

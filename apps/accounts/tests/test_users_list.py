@@ -5,7 +5,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.db import connection
-from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -20,7 +19,7 @@ from apps.accounts.tests.users_helpers import (
 )
 from apps.audit.models import AuditLog
 from apps.authz.models import Permission, Role, RolePermission
-from apps.employees.tests.helpers import HX, Tree, denials, page_of
+from apps.employees.tests.helpers import HX, denials, page_of
 from apps.org.models import Branch, Department
 
 pytestmark = pytest.mark.django_db
@@ -92,10 +91,11 @@ def test_screen_headings_counter_and_menu(client, viewer):
     assert page.one("user-grid").all("user-card")[0].tag == "li"
     assert page.all("list-empty") == []
     # Llegan en fases posteriores.
-    for ui in ("user-new", "card-menu", "filters", "card-status"):
+    for ui in ("user-new", "card-menu", "card-status"):
         assert page.all(ui) == [], ui
     assert "Nuevo Usuario" not in page.text
-    assert "Activ" not in page.text
+    (listing,) = [n for n in page.walk() if n.attrs.get("id") == "user-list"]
+    assert "Activ" not in listing.text
     (entry,) = menu_entry(page)
     assert entry.attrs["href"] == "/empleados/"
     assert entry.attrs["aria-current"] == "page"
@@ -259,15 +259,13 @@ def test_last_access_is_the_local_date(client, viewer):
     assert node.one("card-last-access").text == "Último acceso: 24 diciembre 2026"
 
 
-@pytest.mark.parametrize(("active", "label"), [(False, ["Desactivada"]), (True, [])])
-def test_deactivated_account_is_labelled(active, label):
-    # La lista aún no deja elegir las desactivadas: se dibuja la tarjeta sola.
-    user = account("apagada", "Empleado", is_active=active)
+def test_deactivated_account_is_labelled(client, viewer):
+    account("apagada", "Empleado", is_active=False)
 
-    html = render_to_string("users/_tarjeta.html", {"account": user})
+    page = page_of(get_users(client, viewer, "?estado=desactivadas"))
 
-    status = Tree(html).root.all("card-status")
-    assert [n.text for n in status] == label
+    status = card_of(page, "apagada").all("card-status")
+    assert [n.text for n in status] == ["Desactivada"]
     assert all(n.attrs["class"] == "employee-card__status" for n in status)
 
 

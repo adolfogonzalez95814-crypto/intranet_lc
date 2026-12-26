@@ -36,13 +36,24 @@ def directory(request):
     """Usuarios en sistema (spec 006, US1)."""
     form = AccountFilterForm(request.GET)
     filters = form.effective()
-    accounts = selectors.account_directory(request.user)
+    accounts = selectors.account_directory(
+        request.user,
+        q=filters["q"],
+        role=filters["role"],
+        branch=filters["branch"],
+        department=filters["department"],
+        active=not filters["deactivated"],
+    )
     # `get_page` devuelve la última página si se pide una que no existe.
     page = Paginator(accounts, filters["page_size"]).get_page(request.GET.get("pagina"))
     for account in page.object_list:
         _prepare_card(account)
     context = {
         "filters": filters,
+        # Las mismas listas con las que se validó, sin volver a leerlas.
+        "roles": form.fields["rol"].queryset,
+        "branches": form.fields["sucursal"].queryset,
+        "departments": form.fields["departamento"].queryset,
         "page": page,
         "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1),
         "page_sizes": PAGE_SIZES,
