@@ -82,7 +82,7 @@ Medidas del boceto a 1920×1080 (T212; la intranet coincide con ellas): barra su
 
 ## 005-empleados / `empleados`
 
-- La pestaña **"Cuentas de Usuarios de Sistema"** **no** se construye en la 005: se agrega en la spec 006 y solo se muestra con el permiso `users.view` (TI). Hasta entonces, y para quien no tenga ese permiso, la pantalla es solo "Directorio de Empleados".
+- La segunda pestaña del boceto **no** se construyó en la 005: la agrega la spec 006 como "Usuarios en sistema" (sección 006) y solo se muestra con el permiso `users.view` (TI). Para quien no tenga ese permiso, la pantalla es solo "Directorio de Empleados".
 - La barra lateral y la barra superior **no** son de esta spec: son el `base.html` de la 001.
 - Filtros: búsqueda (nombre, puesto o correo), **sucursal** y departamento; "Limpiar filtros". Paginación de 12 por página; el selector "Mostrar" permite 6, 12, 24 o 48. Todo con HTMX (la lista se actualiza sin recargar).
 - Tarjeta: nombre, puesto, fecha de nacimiento y edad, correo y teléfono empresariales, departamento, sucursal, número de empleado: la ven todos (decisión 30). "Ver expediente" y el menú ⋮ (editar y dar de baja; en los dados de baja, editar y reactivar) solo aparecen para RH y TI; el resto no los ve.
@@ -133,7 +133,7 @@ Referencia: `005-empleados/empleados.html`. Selectores comprobados con ego-brows
 Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88 · 1600×64; franja de filtros 288,176 · 1600×76; campos 304/711/1118,192 · 399×44; "+ Nuevo Empleado" 1678,192 · 195×44; título de la lista 288,276; rejilla 288,316, tarjetas de 382×315 (radio 16) con 24 de separación; silueta 56×56; "Ver expediente" 137×28; paginación 1600×68.
 
 **Diferencias intencionales**
-- Con una sola pestaña, esta ocupa todo el ancho de la barra hasta la 006.
+- Sin `users.view` hay una sola pestaña, que ocupa todo el ancho de la barra; con él, desde la 006, son dos del mismo ancho.
 - RH y TI tienen un filtro más, "Estado" (Activos / Dados de baja; empieza en "Activos", ícono `how_to_reg`), después del de departamento: los campos de la franja se reparten el ancho entre cuatro, así que los anchos y posiciones de campo del boceto (399 px) no se comparan. A 1920 px los cuatro y los dos botones caben en una fila. "Limpiar filtros" vuelve a "Activos".
 - Con "Dados de baja" el título es "Colaboradores Dados de Baja". El contador de la pestaña sigue contando a los activos.
 - Las tarjetas de los dados de baja llevan la etiqueta "Dado de baja" al pie, junto al número, en `--color-danger-soft` con `--color-danger`, y su menú ⋮ ofrece "Editar" y "Reactivar" (ícono `person_check`).
@@ -233,12 +233,127 @@ Medidas del boceto a 1920×1080: ventana de 576 de ancho (radio 16), encabezado 
 
 ## 006-catalogo-usuarios / `usuarios`
 
-- **Solo lectura**, visible solo con `users.view` (TI). Es la pestaña "Cuentas de Usuarios de Sistema" de la pantalla de empleados.
-- **"+ Nuevo Usuario"** es un enlace a `/admin` (alta de cuenta), no un modal.
-- **Menú ⋮ de cada tarjeta → "Configurar"**: enlace a la página de esa cuenta en `/admin` (roles, desactivar, restablecer contraseña).
-- Tarjeta: **nombre de usuario** y, si tiene empleado, su **correo** (decisión 28), roles, empleado asociado, departamento, sucursal, estado (activa/inactiva), ID.
-- Filtros: búsqueda (correo o nombre del empleado) y rol. Paginación de 12.
-- En `/admin`, el enlace "Ver sitio" regresa a este catálogo.
+- Es la pestaña **"Usuarios en sistema"** de "Empleados/Usuarios", visible solo con `users.view` (TI). La barra lateral y la superior son el `base.html` de la 001.
+- **"+ Nuevo Usuario"** y el menú ⋮ de cada tarjeta solo aparecen con `users.manage`. Abren ventanas en la intranet (spec 006); no enlazan a `/admin`.
+- Menú ⋮: en una cuenta activa, "Editar" (`edit`), "Restablecer contraseña" (`lock_reset`) y "Desactivar" (`person_off`); en una desactivada, "Editar" y "Activar" (`person_check`); en la tarjeta propia, solo "Editar".
+- Filtros: búsqueda (usuario, nombre o correo), rol, sucursal, departamento y estado ("Activas", valor inicial, o "Desactivadas"); "Limpiar filtros". Paginación como la del directorio.
+- Tarjeta: nombre de usuario, roles, nombre del empleado, correo, último acceso, departamento, sucursal y número de empleado.
+- En `/admin`, el enlace "Ver el sitio" lleva a esta pestaña.
+
+Referencia: `006-catalogo-usuarios/usuarios.html`. Selectores comprobados con ego-browser a 1920×1080, con la página recién cargada (en el boceto, pulsar la pestaña de usuarios oculta la lista). `V` = `#view-employees` (en este boceto contiene las cuentas); `T` = `V > div:nth-child(2) > div:first-child` (la primera tarjeta).
+
+**Mapa de elementos**
+
+| Elemento | En el boceto (`usuarios.html`) | En la intranet |
+|---|---|---|
+| Barra de pestañas | `div:has(> div > #tab-employees)` | `[data-ui="directory-tabs"]` |
+| Pestaña "Directorio de Empleados" | `#tab-employees` | `[data-ui="directory-tab"]` |
+| Contador de empleados | `#badge-employees-count` | `[data-ui="directory-count"]` |
+| Pestaña "Usuarios en sistema" | `#tab-users` | `[data-ui="users-tab"]` |
+| Contador de usuarios | `#badge-users-count` | `[data-ui="users-count"]` |
+| Franja de filtros | `div:has(> div > div > div > #filter-search-input)` | `[data-ui="filters"]` |
+| Búsqueda | `#filter-search-input` | `[data-ui="filter-search"]` |
+| Filtro de rol | `#filter-role` | `[data-ui="filter-role"]` |
+| Filtro de sucursal | no existe | `[data-ui="filter-branch"]` |
+| Filtro de departamento | no existe | `[data-ui="filter-department"]` |
+| Filtro de estado | no existe | `[data-ui="filter-status"]` |
+| Limpiar filtros | `#btn-reset-filters` | `[data-ui="filters-reset"]` |
+| "+ Nuevo Usuario" | `#btn-create-record` | `[data-ui="user-new"]` |
+| Título de la lista | `V > div:nth-child(1) > div:nth-child(1) > span:nth-child(1)` | `[data-ui="list-title"]` |
+| "Mostrando X de Y" | `V > div:nth-child(1) > div:nth-child(1) > span:nth-child(2)` | `[data-ui="list-count"]` |
+| "Ordenar por" | `V > div:nth-child(1) > div:nth-child(2)` | `[data-ui="list-order"]` |
+| Rejilla | `V > div:nth-child(2)` | `[data-ui="user-grid"]` |
+| Tarjeta | `T` | `[data-ui="user-card"]` |
+| Menú ⋮ | `T button:has(> span:only-child)` | `[data-ui="card-menu"]` |
+| "Editar" (menú ⋮ abierto) | no existe | `[data-ui="card-edit"]` |
+| "Restablecer contraseña" (menú ⋮ abierto) | no existe | `[data-ui="card-reset-password"]` |
+| "Desactivar" (menú ⋮ abierto) | no existe | `[data-ui="card-deactivate"]` |
+| "Activar" (en las desactivadas) | no existe | `[data-ui="card-activate"]` |
+| Silueta | `T .w-14.h-14` | `[data-ui="card-avatar"]` |
+| Nombre de usuario | `T h3` | `[data-ui="card-username"]` |
+| Roles | `T h3 + span` | `[data-ui="card-roles"]` |
+| Datos (cinco líneas) | `T .space-y-2\.5` | `[data-ui="card-data"]` |
+| Empleado | `T .space-y-2\.5 > div:nth-child(1)` | `[data-ui="card-employee"]` |
+| Correo | `T .space-y-2\.5 > div:nth-child(2)` | `[data-ui="card-email"]` |
+| Último acceso (en el boceto, teléfono) | `T .space-y-2\.5 > div:nth-child(3)` | `[data-ui="card-last-access"]` |
+| Departamento | `T .space-y-2\.5 > div:nth-child(4)` | `[data-ui="card-department"]` |
+| Sucursal | `T .space-y-2\.5 > div:nth-child(5)` | `[data-ui="card-branch"]` |
+| Número de empleado | `T > div:last-child > span` | `[data-ui="card-number"]` |
+| Etiqueta "Desactivada" (pie de la tarjeta) | no existe | `[data-ui="card-status"]` |
+| Paginación | `V > div:nth-child(3)` | `[data-ui="pagination"]` |
+| Selector "Mostrar" | `V > div:nth-child(3) select` | `[data-ui="page-size"]` |
+| Página actual | `V > div:nth-child(3) .bg-primary-container` | `[data-ui="page-item"][aria-current="page"]` |
+
+Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88 · 1600×64 (radio 16), cada pestaña 790×52 (radio 12) en x 294 y 1092; franja de filtros 288,176 · 1600×76; búsqueda 304,192 · 816×44 y rol 1128,192 · 404×44 (radio 12); "Limpiar filtros" 1548,192 · 137×44; "+ Nuevo Usuario" 1692,192 · 180×44; título de la lista 288,276; rejilla 288,316, tarjetas de 382×301 (radio 16) con 24 de separación; silueta 56×56; menú ⋮ 32×32, a 16 px de las esquinas; datos 334×134 (líneas de 18 cada 28); paginación 288,966 · 1600×68.
+
+**Diferencias intencionales**
+- La pestaña y el título de la lista dicen "Usuarios en sistema" (el boceto, "Cuentas de Usuarios de Sistema" y "Usuarios de Sistema Activos"), con cualquier estado elegido.
+- El tercer renglón es el último acceso (ícono `schedule`), no el teléfono: "Último acceso: 24 diciembre 2026" o "Nunca ha entrado".
+- Al pie va el número de empleado ("ID: 1024"), no "ID: USR-0000"; sin empleado, "Sin empleado".
+- Hay tres filtros más que en el boceto: sucursal, departamento y estado. Los campos se reparten la franja, así que sus anchos y posiciones (búsqueda 816 px, rol 404 px) no se comparan; con menos ancho pasan a más filas, sin desplazamiento horizontal.
+- El filtro de rol empieza en "Todos los roles" (el boceto, "Rol en el sistema").
+- Varios roles van juntos en la etiqueta, separados por " · "; una etiqueta larga se recorta y se lee completa al pasar el cursor.
+- La silueta es de un solo color, el del directorio (el boceto alterna dos).
+- Las cuentas desactivadas llevan al pie la etiqueta "Desactivada" en `--color-danger-soft` con `--color-danger`; si además su empleado está dado de baja, el nombre va seguido de "(dado de baja)".
+- El menú ⋮ no está abierto en el boceto: es el del directorio (005), con las opciones de arriba.
+- "Ordenar por: Nombre de usuario (A-Z)" es solo texto: el orden no se puede cambiar.
+- Sin `users.manage` no hay "+ Nuevo Usuario" ni ⋮; los filtros ocupan el espacio del botón.
+
+**Ventana de alta y edición** (sin boceto): la ventana de empleados (005), con su encabezado, campos, pie y ancho; referencia `specs/005-empleados/capturas/ventana-alta.png` y `ventana-edicion.png`.
+
+| Elemento | En la intranet |
+|---|---|
+| Ventana | `[data-ui="user-modal"]` |
+| Encabezado, título, descripción y X | `[data-ui="modal-header"]`, `modal-title`, `modal-description`, `modal-close` |
+| Formulario y campos | `[data-ui="user-form"]`, `form-fields` |
+| Nombre de usuario | `[data-ui="username-input"]` |
+| Empleado | `[data-ui="employee-input"]` |
+| Nombre y apellidos (solo con "Sin empleado") | `[data-ui="first-name-input"]`, `last-name-input` |
+| Roles (casillas) | `[data-ui="roles-input"]` |
+| Aviso del rol TI | `[data-ui="it-role-notice"]` |
+| Error de un campo | `[data-ui="field-error"]` |
+| Aviso de que los datos cambiaron | `[data-ui="form-error"]` |
+| Pie, "Cancelar" y "Registrar Usuario"/"Guardar Cambios" | `[data-ui="modal-footer"]`, `modal-cancel`, `modal-submit` |
+
+- Alta: título "Nuevo Usuario", ícono `person_add`, descripción "Registre el acceso de una persona a la intranet.", botón "Registrar Usuario".
+- Edición: título "Editar Usuario", ícono `edit`, descripción "Actualice la cuenta de acceso.", botón "Guardar Cambios", con los datos cargados.
+- Campos en orden: nombre de usuario, empleado y roles. "Empleado" ocupa todo el ancho; cada opción se lee "Ana López (1024)", además de "Sin empleado". "Nombre" y "Apellidos" aparecen debajo, en dos columnas, solo con "Sin empleado".
+- El rol Empleado no aparece entre las casillas. Junto a TI: "Da acceso total, también a la consola.". En la cuenta propia, las casillas se ven deshabilitadas.
+- Los errores van en `--color-danger` con ícono bajo su campo.
+
+**Contraseña a la vista** (sin boceto): dentro de la misma ventana, tras el alta o el restablecimiento.
+
+| Elemento | En la intranet |
+|---|---|
+| Contenido | `[data-ui="user-password"]` |
+| Encabezado, título y descripción (sin X) | `[data-ui="modal-header"]`, `modal-title`, `modal-description` |
+| Nombre de usuario | `[data-ui="password-username"]` |
+| Contraseña | `[data-ui="password-value"]` |
+| Aviso | `[data-ui="password-notice"]` |
+| Pie y "Listo" | `[data-ui="modal-footer"]`, `modal-submit` |
+
+- Título "Contraseña inicial" en el alta y "Contraseña nueva" en el restablecimiento, ícono `key`, descripción "Entregue estos datos a la persona.".
+- Usuario y contraseña en texto grande y seleccionable. Aviso: "Se muestra una sola vez; entréguela a la persona de forma segura.".
+- Un único botón, "Listo", en `--color-primary`. Sin X; no se cierra con Escape ni con un clic fuera.
+
+**Ventanas de confirmación** (sin boceto): encabezado, pie, rellenos y ancho de las de baja y reactivación de la 005 (`specs/005-empleados/capturas/ventana-baja.png` y `ventana-reactivar.png`).
+
+| Elemento | En la intranet |
+|---|---|
+| Ventana de restablecer contraseña | `[data-ui="reset-password-modal"]` |
+| Ventana de desactivar | `[data-ui="deactivate-modal"]` |
+| Ventana de activar | `[data-ui="activate-modal"]` |
+| Encabezado, título, descripción y X | `[data-ui="modal-header"]`, `modal-title`, `modal-description`, `modal-close` |
+| Pregunta de confirmación | `[data-ui="confirm-question"]` |
+| Consecuencias (lista) | `[data-ui="consequences"]` |
+| Motivo del bloqueo | `[data-ui="block-reason"]` |
+| Pie, "Cancelar"/"Cerrar" y el botón de la acción | `[data-ui="modal-footer"]`, `modal-cancel`, `modal-submit` |
+
+- Las tres llevan la descripción "Revise las consecuencias antes de confirmar." y "Cancelar" en el estilo secundario, con el foco inicial. La pregunta nombra el usuario y la persona.
+- **Restablecer:** título "Restablecer Contraseña", ícono `lock_reset`, "¿Restablecer la contraseña de ana.lopez (Ana López)?". Consecuencias: "La contraseña actual dejará de servir." y "Se cerrarán sus sesiones.". Botón "Restablecer" en `--color-primary`.
+- **Desactivar:** título "Desactivar Usuario", ícono `person_off`, "¿Desactivar a ana.lopez (Ana López)?". Consecuencias: "La persona ya no podrá entrar a la intranet.", "Se cerrarán sus sesiones." y, solo con empleado, "Seguirá en el directorio de empleados.". Botón "Desactivar" en `--color-danger`.
+- **Activar:** título "Activar Usuario", ícono `person_check`, "¿Activar a ana.lopez (Ana López)?". Consecuencia: "Entrará con su contraseña de siempre.". Botón "Activar" en `--color-primary`.
+- **Variante bloqueada** (sin consecuencias y solo "Cerrar", además de la X): al activar una cuenta cuyo empleado está dado de baja, "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."; si la cuenta cambió de estado, "Esta cuenta ya está activa." o "Esta cuenta ya está desactivada.".
 
 ## Pantallas sin boceto
 
@@ -249,12 +364,11 @@ No inventan estilo: usan `design/tokens.md`, el layout base y el patrón de una 
 | Listado con filtros y paginación | Directorio de empleados (005) |
 | Alta o edición | Modal de empleado (005), con errores en línea |
 | Campo de fecha | Tres listas: día, mes con nombre y año (005; `docs/ARQUITECTURA.md` §9.5) |
-| Catálogo de solo lectura | Catálogo de usuarios (006) |
 | Detalle | El que defina la 007 ("Ver expediente") cuando exista |
 
 Si una pantalla nueva no encaja en ningún patrón, conviene pedir un boceto antes de especificarla.
 
 ## Descartados
 
-- "Modal nuevo usuario": las cuentas se crean en `/admin`.
+- Boceto "Modal nuevo usuario": la ventana de alta de cuentas (006) sigue el patrón de la de empleados.
 - Sistema de diseño "Corporate Modern Enterprise HR": se eligió "Enterprise Governance".

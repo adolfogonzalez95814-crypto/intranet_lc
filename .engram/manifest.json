@@ -200,6 +200,14 @@
       "sessions": 1,
       "memories": 1,
       "prompts": 0
+    },
+    {
+      "id": "72da7b53",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-26T02:01:05.0249176Z",
+      "sessions": 5,
+      "memories": 3,
+      "prompts": 0
     }
   ]
 }

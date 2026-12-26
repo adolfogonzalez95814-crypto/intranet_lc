@@ -24,7 +24,7 @@ Intranet corporativa de **Lopez Castro** (LC): login, empleados y sus expediente
 
 - Red interna detrás de un firewall **WatchGuard**; no se expone a internet.
 - **App en un NAS** con Docker Compose (~4 GB de RAM compartida). **MySQL 8.4 en un Windows Server** aparte.
-- **TI** administra cuentas, contraseñas, roles, departamentos y sucursales (en `/admin`). **RH** mantiene a los empleados y sus expedientes (en la intranet). Los jefes **no** administran nada.
+- **TI** administra cuentas, contraseñas y sus roles (en la intranet desde la spec 006; `/admin` queda de respaldo), y departamentos, sucursales y los permisos de cada rol (en `/admin`). **RH** mantiene a los empleados y sus expedientes (en la intranet). Los jefes **no** administran nada.
 - Se entra con el **nombre de usuario** o con el **correo corporativo** del empleado vinculado (sin verificación ni envío de correos, sin Active Directory; decisión 28).
 
 ---
@@ -80,7 +80,7 @@ El flujo por spec (qué modelo en cada fase), los rituales de sesión y las regl
 | **003-organizacion** (✅ implementada) | Departamentos, sucursales y registro del **empleado** (sin pantallas en la intranet): TI los administra en `/admin` con auditoría; la cuenta pasa a tener nombre de usuario y TI la vincula a su empleado eligiéndolo en `/admin`; login con usuario o correo del empleado vinculado (cambia la 002); migración de las cuentas existentes (nombre de usuario = parte antes de la @); `seed_dev` con empleados. Es la base de datos que necesitan los alcances de la 004 | 002 | — |
 | **004-autorizacion** (✅ implementada) | Catálogo, roles, `authorize`, `scope_filter`, `sync_permissions`, `PermissionsMiddleware`, `{% if_can %}`; en la consola: roles en la edición del usuario con B2 y rol `Empleado` automático al crear cuenta (con migración de datos para las cuentas ya creadas); auditoría de `DENY`; menú lateral real; tests de `PERMISOS.md` §12 | 003 | — |
 | **005-empleados** (✅ implementada) | Directorio de empleados **visible para todos** (datos empresariales, fecha de nacimiento y edad); alta, edición, bajas y cambios de área/jefe solo para RH y TI (decisión 30). El botón "Ver expediente" solo lo ven RH y TI, y queda **deshabilitado** hasta la 007. Agrega "Empleados/Usuarios" al menú lateral | 004 | `005-empleados/*` |
-| **006-catalogo-usuarios** | Catálogo de cuentas en la intranet, solo lectura, permiso `users.view` (TI); "Nuevo" y "Configurar" llevan a `/admin` | 004, 005 | `006-catalogo-usuarios/usuarios` |
+| **006-catalogo-usuarios** | Pestaña "Usuarios en sistema": TI ve las cuentas (`users.view`) y las crea, edita, restablece su contraseña, activa y desactiva en la intranet (`users.manage`, permiso nuevo); `/admin` queda de respaldo (decisión 35) | 004, 005 | `006-catalogo-usuarios/usuarios` |
 | **007-expedientes** | El **expediente** del empleado (pantalla "Ver expediente"): documentos digitalizados, foto, CV, NSS… (por definir, ver P5/P6). No existe expediente sin empleado | 005 | el usuario ya lo tiene; se agrega al especificar |
 | **008-temas-temporada** | Modelo `Theme` y temas por fecha configurables en `/admin` | 001 | — |
 
@@ -120,7 +120,7 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 3. BD en servidor separado → conexión persistente, zona horaria, respaldos dobles.
 4. Login con bloqueo por intentos, Argon2 y servicio propio → **simplificado** a las vistas nativas de Django (intranet detrás de WatchGuard).
 5. Correo como identificador, sin verificación ni envío → TI restablece contraseñas. *(El identificador quedó sustituido por la decisión 28, spec 003.)*
-6. Jefes no administran nada → administración solo TI en `/admin`; `users.manage`/`roles.manage` fuera del catálogo.
+6. Jefes no administran nada → administración solo TI en `/admin`; `users.manage`/`roles.manage` fuera del catálogo. *(En lo que toca a las cuentas, sustituido por la decisión 35, spec 006.)*
 7. RH mantiene el expediente; TI tiene todo vía `sync_permissions`, sin comodín en `authorize`. Cuenta (`users`) y expediente (`employees`) separados.
 8. Permisos calculados por petición, sin caché.
 9. Temas con tokens CSS + modelo `Theme` por fechas.
@@ -134,7 +134,7 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 16. **2026-11-30 — Contraseñas:** **sin cambio obligatorio**; la contraseña inicial sigue válida. Costo asumido: TI la conoce y la auditoría no prueba sola quién actuó.
 17. **2026-11-30 — Bocetos:** sistema Enterprise Governance; acceso solo con correo (se descarta "nombre de usuario"); cuentas en `/admin`. *(El punto del acceso quedó sustituido por la decisión 28, spec 003.)*
 18. **2026-11-30 — Expediente ampliado:** correo (= acceso), teléfono, fecha de nacimiento y sucursal (catálogo nuevo `Branch`).
-19. **2026-11-30 — Catálogo de usuarios:** pantalla de solo lectura en la intranet (spec 008, permiso `users.view` solo TI); crear y configurar enlazan a `/admin`.
+19. **2026-11-30 — Catálogo de usuarios:** pantalla de solo lectura en la intranet (spec 008, permiso `users.view` solo TI); crear y configurar enlazan a `/admin`. *(Sustituida por la decisión 35, spec 006.)*
 20. **2026-11-30 — "Ver expediente":** se define en la spec 006 (documentos, foto, CV, NSS…); sin boceto todavía.
 21. **2026-11-30 — Verificación visual:** tres capas (prevención, tests funcionales, ego-browser por historia) con "Criterios visuales" en cada spec con boceto, subagente `ui-verifier`, `seed_dev` y aprobación del usuario en el PR. Constitución v1.1.0. Sin comparación píxel a píxel.
 22. **2026-11-30 — Limpieza y hooks:** `AGENTS.md` pasa a ser la única guía operativa (flujo, comandos, ODD, tokens, restricciones) y declara la jerarquía de documentos; la constitución (v1.2.0) remite a ella y prohíbe saltarse hooks o editar las propias restricciones; hooks de git para ruff y Conventional Commits; más bloqueos (`pip install`, `docker push`, volúmenes, rutas de Windows).
@@ -159,3 +159,5 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (009 en adelan
 33. **2026-12-25 — Barra lateral en el teléfono (P27):** con menos de 768 px de ancho, la barra lateral va encima del contenido y cada página empieza con ella cerrada; en computadoras y tabletas sigue empujándolo. En todos los equipos entra y sale con una transición de 180 ms. Cambia la regla de la 001 (FR-027). En el directorio, al cambiar de página la vista vuelve al inicio de la lista.
 
 34. **2026-12-25 — Sesiones de una cuenta desactivada (spec 005):** desactivar una cuenta cierra sus sesiones abiertas, tanto en la baja de un empleado como cuando TI la desactiva en `/admin`. Si después se activa, la persona vuelve a entrar con su contraseña de siempre. Motivo: una sesión olvidada en un equipo compartido revivía al activar la cuenta el mismo día.
+
+35. **2026-12-25 — Usuarios en sistema (spec 006):** TI crea y administra las cuentas desde la intranet, con ventanas como las de empleados, en la pestaña "Usuarios en sistema". Permiso nuevo `users.manage`, solo en el rol TI y negado a quien no lo tenga (regla B6). Una sola ventana de alta y edición (usuario, empleado y roles); el nombre sale del empleado, también en la barra lateral, y solo se escribe sin empleado. Desactivar, activar y restablecer la contraseña van en el menú ⋮ con confirmación; la contraseña se muestra una sola vez. Filtros de rol, sucursal, departamento y estado (empieza en "Activas"); la tarjeta muestra el último acceso y el número de empleado. La pantalla de usuarios de `/admin` se conserva como respaldo. Fuera de alcance: avisar qué empleados no tienen cuenta. Sustituye a la decisión 19 y, en lo que toca a las cuentas, a la 6.
