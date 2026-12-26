@@ -48,7 +48,13 @@ ventanas salen de la sección 006 de `design/mockups/README.md`; los mensajes nu
     ventanas y de la respuesta al guardar es idéntico byte a byte al anterior. La función se llama
     `saved(request, text, event, level)`. `_paginacion.html` recibe `url_name`, `filters_id` y `list_id`: T609
     debe pasarle los suyos.
-- [ ] T602 Comprobar con `ui-verifier` que el directorio de empleados y sus ventanas de alta y edición coinciden con `specs/005-empleados/capturas/` (`directorio-ti.png`, `directorio-paginacion.png`, `ventana-alta.png`, `ventana-alta-errores.png`, `ventana-edicion.png`) después de T601 (quickstart §7). No se reemplaza ninguna captura; el resultado se anota aquí
+- [X] T602 Comprobar con `ui-verifier` que el directorio de empleados y sus ventanas de alta y edición coinciden con `specs/005-empleados/capturas/` (`directorio-ti.png`, `directorio-paginacion.png`, `ventana-alta.png`, `ventana-alta-errores.png`, `ventana-edicion.png`) después de T601 (quickstart §7). No se reemplaza ninguna captura; el resultado se anota aquí
+  - **Resultado (2026-12-25)**: sin diferencias. `ui-verifier` midió a 1920×1080 la versión anterior (`23dc288`) y
+    la nueva (`baa11c2`) con la misma base de datos: 42 128 medidas iguales y 0 distintas en el directorio, la
+    paginación, las ventanas de alta (con y sin errores) y edición. "Mostrar", los números de página, "Siguiente" y
+    guardar una edición funcionan y conservan filtros y página. Las capturas de la 005 coinciden a la vista, salvo
+    los datos, la cuenta usada y el foco. No se probaron otros anchos ni la cuenta `rh` en el navegador: el HTML y
+    el CSS son los mismos.
 
 **Checkpoint**: "Empleados/Usuarios" se ve y funciona igual que en la 005.
 
