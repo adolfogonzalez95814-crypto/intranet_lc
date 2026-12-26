@@ -689,11 +689,12 @@ button.sidebar__item--logout:hover {
 .directory__tab .material-symbols-outlined {
   font-size: 22px;
 }
-/* La pestaña que no está activa es un enlace a la otra pantalla. */
+/* La pestaña que no está activa es un enlace a la otra pantalla. `--color-text-muted` solo no
+   contrasta lo suficiente con el fondo de la barra. */
 .directory__tab--link {
   background: none;
   box-shadow: none;
-  color: var(--color-text-muted);
+  color: color-mix(in srgb, var(--color-text) 25%, var(--color-text-muted));
   font-weight: 600;
   text-decoration: none;
 }
@@ -721,10 +722,21 @@ button.sidebar__item--logout:hover {
 }
 .directory__tab--link .directory__count {
   background-color: var(--color-border);
-  color: var(--color-text-muted);
+  color: inherit;
 }
 .directory__tab--link:hover .directory__count {
   background-color: var(--color-surface);
+}
+/* En un teléfono no caben dos pestañas en un renglón: los textos bajan, centrados y sin partirse. */
+@media (max-width: 575.98px) {
+  .directory__tab:not(:only-child) {
+    padding-inline: var(--space-sm);
+    text-align: center;
+  }
+  .directory__tab:not(:only-child) .directory__count {
+    margin-left: 0;
+    white-space: nowrap;
+  }
 }
 /* Los campos se reparten el ancho que dejan los botones que ve cada persona. */
 .directory__filters {
@@ -1016,7 +1028,7 @@ button.sidebar__item--logout:hover {
   font-feature-settings: "tnum" 1;
   letter-spacing: 0.02em;
 }
-/* Solo en los dados de baja, junto al número. */
+/* Solo en los dados de baja y las cuentas desactivadas, junto al número. */
 .employee-card__status {
   margin-right: auto;
   padding: 2px 10px;
@@ -1027,6 +1039,10 @@ button.sidebar__item--logout:hover {
   line-height: 14px;
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+/* Sin botones al pie (las cuentas), el relleno de la etiqueta haría más alta esa tarjeta que las demás. */
+.employee-card__status:last-child {
+  margin-block: -2px;
 }
 .employee-card__record {
   margin-left: auto;

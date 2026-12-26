@@ -240,6 +240,14 @@
       "sessions": 5,
       "memories": 2,
       "prompts": 0
+    },
+    {
+      "id": "3549becf",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-26T05:51:29.1498085Z",
+      "sessions": 9,
+      "memories": 2,
+      "prompts": 0
     }
   ]
 }

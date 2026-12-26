@@ -292,6 +292,8 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 - Al pie va el número de empleado ("ID: 1024"), no "ID: USR-0000"; sin empleado, "Sin empleado".
 - Hay tres filtros más que en el boceto: sucursal, departamento y estado. Los campos se reparten la franja, así que sus anchos y posiciones (búsqueda 816 px, rol 404 px) no se comparan; con menos ancho pasan a más filas, sin desplazamiento horizontal.
 - El filtro de rol empieza en "Todos los roles" (el boceto, "Rol en el sistema").
+- La búsqueda dice "Usuario, nombre o correo…" (el boceto, "Buscar por nombre de usuario o empleado..."): con cinco campos y "+ Nuevo Usuario" en una fila, un texto más largo se recorta.
+- La pestaña que no está activa y su contador usan una mezcla de `--color-text` y `--color-text-muted`: el gris solo no llega al contraste de 4.5:1 sobre el fondo de la barra.
 - Varios roles van juntos en la etiqueta, separados por " · "; una etiqueta larga se recorta y se lee completa al pasar el cursor.
 - La silueta es de un solo color, el del directorio (el boceto alterna dos).
 - Las cuentas desactivadas llevan al pie la etiqueta "Desactivada" en `--color-danger-soft` con `--color-danger`; si además su empleado está dado de baja, el nombre va seguido de "(dado de baja)".

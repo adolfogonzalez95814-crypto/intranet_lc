@@ -136,7 +136,16 @@ el nombre del empleado. Todavía no hay pantalla nueva.
 - [X] T612 [US1] Test RED en `apps/accounts/tests/test_admin.py` y `site_url` de la consola hacia `users:directory` en `apps/accounts/admin.py`: con T616, es lo único que cambia de `/admin` en toda la spec (FR-033, FR-034)
   - **Resultado (2026-12-25)**: 3 pruebas nuevas; 1507 en verde. En español de México, Django escribe el enlace
     como "Ver sitio"; se deja así y solo cambia su destino.
-- [ ] T613 [US1] Verificación visual con `ui-verifier` contra `design/mockups/006-catalogo-usuarios/usuarios.html` y las notas de la sección 006 de `design/mockups/README.md` (criterios 1 a 6; el botón y el menú ⋮ se miden en T623 y T626), a 1920×1080 y con 3, 2 y 1 columnas. Incluye la pestaña de empleados con `ti` y, con `rh`, `jefe` y `empleado`, que coincide con sus capturas de la 005. Comprobar recargar y "Atrás" con filtros. Capturas `usuarios-*.png` en `specs/006-catalogo-usuarios/capturas/`
+- [X] T613 [US1] Verificación visual con `ui-verifier` contra `design/mockups/006-catalogo-usuarios/usuarios.html` y las notas de la sección 006 de `design/mockups/README.md` (criterios 1 a 6; el botón y el menú ⋮ se miden en T623 y T626), a 1920×1080 y con 3, 2 y 1 columnas. Incluye la pestaña de empleados con `ti` y, con `rh`, `jefe` y `empleado`, que coincide con sus capturas de la 005. Comprobar recargar y "Atrás" con filtros. Capturas `usuarios-*.png` en `specs/006-catalogo-usuarios/capturas/`
+  - **Resultado (2026-12-25)**: criterios 1 a 6 cumplidos tras corregir cuatro detalles, y 1507 pruebas en verde.
+    `ui-verifier` midió unas 140 propiedades iguales al boceto a 1920×1080 y comprobó búsqueda, filtros, páginas,
+    recargar, "Atrás", "Adelante" y el paso entre pestañas, sin errores en la consola. Corregido: la tarjeta
+    desactivada medía 4 px más que las otras; la pestaña inactiva y su contador tenían contraste de 4.13 y 3.86
+    (ahora 5.80 y 5.42); el texto de la búsqueda se recortaba, y ahora dice "Usuario, nombre o correo…"; en
+    teléfono, los textos de las dos pestañas quedaban sin centrar. Con un botón simulado de 180 px, la franja sigue
+    en una fila y nada se recorta (T623 lo mide con el real). `/empleados/` con `rh`, `jefe` y `empleado` queda
+    igual que antes, y las tarjetas dadas de baja miden lo mismo a 1920, 390 y 360 px. A 1024 px, "Todos los
+    departamentos" y el texto de la búsqueda se recortan un poco.
 
 **Checkpoint**: TI sabe quién tiene acceso, con qué roles y si lo usa. Entregable sola: no escribe nada.
 

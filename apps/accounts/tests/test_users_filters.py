@@ -139,7 +139,7 @@ def test_filter_strip(client, viewer, company):
         ("filter-status", "estado", "filter-status"),
     ]
     search = page.one("filter-search")
-    assert search.attrs["placeholder"] == "Buscar por usuario, nombre o correo…"
+    assert search.attrs["placeholder"] == "Usuario, nombre o correo…"
     assert search.attrs["maxlength"] == "100"
     labels = {n.attrs["for"]: n.spoken for n in form.by_tag("label")}
     assert labels == {
