@@ -1,8 +1,10 @@
 import datetime
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.text import slugify
 
 from apps.accounts.models import User
@@ -144,6 +146,46 @@ DEV_DIRECTORY = (
     ("Ximena", "Alvarado Prieto", "Analista de nómina", (1991, 9, 12), HR, "Matriz"),
 )
 
+# Cuentas para el catálogo de usuarios (006 FR-035): número de empleado → roles además de
+# Empleado, hace cuántos días entró (`None`: nunca) y si está activa. El usuario es el buzón del
+# correo del empleado. Ninguna lleva TI: `ti` es la única cuenta con consola.
+DEV_EXTRA_PASSWORD = "Dev-Cuenta-1234"
+DEV_EXTRA_ACCOUNTS = {
+    "E-0101": ((), 0, True),
+    "E-0102": ((), 1, True),
+    "E-0103": ((), 2, True),  # Ana María López
+    "E-0104": ((), None, True),
+    "E-0105": (("RH",), 3, True),
+    "E-0106": (("Jefe",), 4, True),
+    "E-0107": ((), None, True),
+    "E-0108": (("Jefe", "RH"), 1, True),
+    "E-0109": ((), 6, True),
+    "E-0110": ((), None, True),
+    "E-0111": (("Jefe",), 8, True),
+    "E-0112": (("RH",), 12, True),
+    "E-0113": ((), 15, True),  # Fernando López
+    "E-0114": ((), None, True),
+    "E-0115": ((), 21, True),
+    "E-0116": ((), 30, True),  # nombre muy largo
+    "E-0117": ((), None, True),
+    "E-0118": ((), 90, False),  # desactivada con empleado activo: TI puede activarla
+    "E-0127": ((), 45, True),  # sin departamento
+    "E-0131": ((), None, True),  # sin sucursal
+    "E-0134": ((), 5, True),  # Sofía López
+    "E-0137": ((), 200, False),  # empleado dado de baja
+}
+# Cuenta técnica, sin empleado.
+DEV_TECHNICAL_ACCOUNT = {
+    "username": "respaldos",
+    "first_name": "Respaldos",
+    "last_name": "Automáticos",
+}
+
+
+def _mailbox(first_name, last_name):
+    """Nombre y primer apellido, sin acentos y separados por puntos."""
+    return slugify(f"{first_name} {last_name.split()[0]}").replace("-", ".")
+
 
 class Command(BaseCommand):
     help = "Crea organización, empleados y usuarios de prueba (solo con DEBUG activo)."
@@ -178,16 +220,20 @@ class Command(BaseCommand):
                 # La primera cuenta (TI) es la jefa directa de las siguientes.
                 manager = manager or employee
                 lines.append(self._account(account, employee))
-            self._directory(departments, branches)
+            directory = self._directory(departments, branches)
+            lines.append(self._extra_accounts(directory))
         for line in lines:
             self.stdout.write(line)
 
     def _directory(self, departments, branches):
+        """Crea los empleados que falten y devuelve, por número, su empleado y su buzón."""
+        directory = {}
         for index, row in enumerate(DEV_DIRECTORY, start=1):
             first_name, last_name, position, birth_date, department, branch = row
-            mailbox = slugify(f"{first_name} {last_name.split()[0]}").replace("-", ".")
+            mailbox = _mailbox(first_name, last_name)
+            number = f"E-{100 + index:04d}"
             data = {
-                "employee_number": f"E-{100 + index:04d}",
+                "employee_number": number,
                 "email": f"{mailbox}@dev.local",
                 "first_name": first_name,
                 "last_name": last_name,
@@ -197,9 +243,51 @@ class Command(BaseCommand):
                 "hire_date": datetime.date(2015 + index % 10, 1 + index % 12, 1 + index % 28),
                 "is_active": index < len(DEV_DIRECTORY),
             }
-            self._employee(
+            employee = self._employee(
                 data, department=departments.get(department), branch=branches.get(branch)
             )
+            directory[number] = (employee, mailbox)
+        return directory
+
+    def _extra_accounts(self, directory):
+        """Crea las cuentas de prueba que falten y devuelve el renglón que las resume."""
+        # Todas comparten contraseña: el hash se calcula una sola vez, que es lo lento.
+        password = make_password(DEV_EXTRA_PASSWORD)
+        new = 0
+        for number, (roles, days_ago, is_active) in DEV_EXTRA_ACCOUNTS.items():
+            employee, mailbox = directory[number]
+            last_login = None
+            if days_ago is not None:
+                last_login = timezone.now() - datetime.timedelta(days=days_ago, hours=1)
+            new += self._extra_account(
+                employee,
+                roles,
+                username=mailbox,
+                password=password,
+                is_active=is_active,
+                last_login=last_login,
+            )
+        new += self._extra_account(None, (), password=password, **DEV_TECHNICAL_ACCOUNT)
+        total = len(DEV_EXTRA_ACCOUNTS) + 1
+        return (
+            f"{total} cuentas más (usuario: el correo sin @dev.local, y respaldos)  "
+            f"contraseña: {DEV_EXTRA_PASSWORD}  nuevas: {new}"
+        )
+
+    def _extra_account(self, employee, roles, **data):
+        """Crea la cuenta solo si no existe y su empleado no tiene otra; dice si la creó.
+
+        Lo que TI haya cambiado después (estado, roles o vínculo) no se vuelve a tocar.
+        """
+        taken = employee is not None and employee.user_id is not None
+        if taken or User.objects.filter(username=data["username"]).exists():
+            return False
+        user = User.objects.create(**data)
+        if employee is not None:
+            employee.user = user
+            employee.save(update_fields=["user"])
+        self._add_roles(user, {"Empleado", *roles})
+        return True
 
     def _employee(self, data, **relations):
         """El empleado por número o, si TI ya lo capturó con otro, por correo."""
