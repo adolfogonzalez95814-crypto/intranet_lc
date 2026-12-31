@@ -36,7 +36,7 @@ Intranet corporativa de **Lopez Castro** (LC): login, empleados y sus expediente
 | Agente | **gentle-shell (Pi)** con gentle-ai v4 (ODD; ya no trae agentes `sdd-*`) |
 | spec-kit | v1.4.5, integración `pi`, scripts `sh` (Pi usa Git Bash en Windows; sirven igual en macOS). Comandos en `.pi/prompts/` |
 | engram | Proyecto `intranet_lc`; `.engram/` se sube a git (nunca con `--include-prompts`) |
-| Git | Rama `main`; GitHub privado (por conectar); merge normal; Conventional Commits |
+| Git | Rama `main`; GitHub público (`intranet_lc`); merge normal; Conventional Commits |
 | Bloqueos | `pi-permissions` + `.pi/permissions.json` (también impiden que el agente edite sus restricciones o los hooks) |
 | Hooks de git | `.githooks/pre-commit` (ruff automático) y `.githooks/commit-msg` (Conventional Commits) |
 | Verificación visual | **ego-browser** (ego lite, Windows y macOS) + subagente `ui-verifier` (`.pi/agents/`); ver `ARQUITECTURA.md` §9.4 |
@@ -62,12 +62,18 @@ El flujo por spec (qué modelo en cada fase), los rituales de sesión y las regl
 
 ### Preparar un equipo nuevo (Windows o la MacBook)
 
-1. Git, uv, Python 3.13 (`uv python install 3.13`), Docker Desktop, gentle-shell, engram.
-2. Clonar el repo y, dentro: `git config core.hooksPath .githooks` (activa los hooks; una vez por clon).
-3. `pi install npm:pi-permissions` (activa los bloqueos de `.pi/permissions.json`).
-4. Instalar ego lite (sin migrar datos de Chrome) si se va a verificar interfaz.
-5. Seleccionar el perfil de modelos del proyecto en `/gentle:profiles` (P25).
-6. Crear `.env` a partir de `.env.example` (lo hace el usuario; el agente no puede leerlo).
+El flujo de trabajo viaja con el repositorio: `AGENTS.md`, `.pi/`, `.specify/`, `.githooks/`, `specs/` y `.engram/`. Lo que sigue se hace una vez por equipo.
+
+1. **Instalar:** Git, uv, Docker Desktop, gentle-shell, engram y ego lite (en la Mac, `sh .agents/skills/ego-browser/scripts/install.sh`; sin migrar datos de Chrome). En la Mac, además, lo que pide `mysqlclient` para compilarse (README, "Requisitos").
+2. **Clonar y activar los hooks:** dentro del repo, `git config core.hooksPath .githooks`.
+3. **Crear `.env`** a partir de `.env.example` (lo hace el usuario; el agente no puede leerlo). `DB_USER` debe ser `intranet`: los permisos para la base de pruebas se dan a ese usuario.
+4. **Levantar el proyecto:** README, "Arranque en local". Con `UV_ENV_FILE=.env` en el entorno de la terminal, `uv run` carga el archivo solo.
+5. **Traer las memorias:** `engram sync --import`.
+6. **Activar los bloqueos** de `.pi/permissions.json`: `gentle-shell install npm:pi-permissions`.
+7. **Perfil de modelos:** copiar `~/.gentle-shell/gentle-ai/profiles.json` del otro equipo y aplicarlo en `/gentle:profiles` con `d` (P25). No se copia `auth.json`: en cada equipo se inicia sesión.
+8. **Comprobar:** al abrir `gentle-shell` en el proyecto, aceptar la confianza si la pide, ver que aparecen los comandos `/speckit.*` y correr `uv run pytest -q`.
+
+La base de datos local no viaja: cada equipo tiene la suya, con `seed_dev`. Cómo alternar entre equipos sin conflictos: `AGENTS.md`, "Rituales de sesión".
 
 ---
 
