@@ -83,7 +83,7 @@ El flujo por spec (qué modelo en cada fase), los rituales de sesión y las regl
 | **006-catalogo-usuarios** | Pestaña "Usuarios en sistema": TI ve las cuentas (`users.view`) y las crea, edita, restablece su contraseña, activa y desactiva en la intranet (`users.manage`, permiso nuevo); `/admin` queda de respaldo (decisión 35) | 004, 005 | `006-catalogo-usuarios/usuarios` |
 | **007-expedientes** | El **expediente** del empleado (pantalla "Ver expediente"): documentos digitalizados, foto, CV, NSS… (por definir, ver P5/P6). No existe expediente sin empleado | 005 | el usuario ya lo tiene; se agrega al especificar |
 | **008-temas-temporada** | Modelo `Theme` y temas por fecha configurables en `/admin` | 001 | — |
-| **009-reasignar-jefe** | Mejora de la 005: al dar de baja a un jefe directo, la ventana muestra quiénes dependen de él y permite elegirles un nuevo jefe en la misma operación; también para los equipos que ya quedaron con un jefe dado de baja. Usa `employees.manage` y cambia FR-022 de la 005. Va antes de abrir la intranet con datos reales y antes de vacaciones, donde el jefe directo aprueba (P28) | 005 | — |
+| **009-encargados** | Quién está a cargo de qué, en lugar de un jefe directo por empleado: encargados por departamento y sucursal, con nivel (jefe, coordinador, supervisor), y departamentos que pueden pertenecer a otro. De ahí sale a quién puede elegir cada persona para aprobar sus solicitudes; un encargado no interviene en otra sucursal. Al dar de baja a uno, nadie queda por reasignar. Cambia la 005 (FR-018 y FR-022) y `PERMISOS.md` (alcance del rol `Jefe`, C3 y C4). Va antes de abrir la intranet con datos reales y antes de vacaciones (P28) | 005 | — |
 
 La numeración sigue el orden de desarrollo (decisión 27): cada spec se implementa después de la anterior.
 
@@ -109,7 +109,7 @@ Fuera de v1: vacaciones, tickets, contenidos, IA. Toda spec nueva (010 en adelan
 | P24 | Boceto de la pantalla "Ver expediente": el usuario ya lo tiene; agregarlo a `design/mockups/007-expedientes/` al especificar | 007 |
 | P25 | Fijar el perfil de modelos al repo: crear `.pi/gentle-ai/profile.json` con el nombre del perfil | Entorno |
 | P26 | Instalar ego lite + skill `ego-browser` como skill del proyecto (sin migrar datos de Chrome) y confirmar el formato de `.pi/agents/ui-verifier.md` en `/gentle:models` | Entorno |
-| P28 | Reasignar a los subordinados de un jefe: ¿elegir al nuevo jefe es obligatorio en la baja? (propuesta: opcional). ¿Uno para todos o se reparten? (propuesta: uno para todos; las excepciones, desde su edición). Si el nuevo jefe es del mismo equipo, ¿de quién depende? (propuesta: del jefe de quien se va). ¿También sin baja, cuando un jefe cambia de puesto? | 009 |
+| P28 | Encargados: quien no tiene a nadie por encima aprueba lo suyo; ¿cómo se acota esa excepción a la regla B1 y quién se entera? ¿Quién nombra a los encargados? ¿Qué pasa si alguien no tiene ningún encargado? | 009 |
 
 **Resueltas:** P1 gentle-shell (Pi) · P2 spec-kit para features, ODD para cambios pequeños · P3 NAS con Docker Compose + MySQL en Windows Server · P9 GitHub privado · P10 desarrolla solo · P13 merge normal · P15 `.engram/` en git · P16 cobertura `authz` 100 %, resto ≥ 80 % (constitución) · P17 sistema de diseño Enterprise Governance · P12 captura manual en /admin, sin importación en v1 · P22 TI vincula la cuenta a su empleado en /admin; se entra con nombre de usuario o con el correo del empleado vinculado (decisión 28) · P14 la baja del empleado desactiva su cuenta en la misma operación (decisión 31).
 
