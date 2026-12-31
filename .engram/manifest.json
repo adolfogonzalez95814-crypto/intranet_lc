@@ -272,6 +272,14 @@
       "sessions": 23,
       "memories": 4,
       "prompts": 0
+    },
+    {
+      "id": "cead2a8f",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-31T19:23:15.8015131Z",
+      "sessions": 1,
+      "memories": 1,
+      "prompts": 0
     }
   ]
 }
