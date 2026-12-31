@@ -24,6 +24,21 @@ def _employee_value(employee):
     return {"id": employee.pk, "label": str(employee)} if employee is not None else None
 
 
+EMPLOYEE_TAKEN = "Ese empleado ya tiene usuario."
+EMPLOYEE_INACTIVE = "Ese empleado está dado de baja; reactívalo primero en el directorio."
+
+
+def link_block(employee_pk):
+    """Por qué el empleado ya no se puede vincular a una cuenta, o `None` si no hay motivo."""
+    row = Employee.objects.filter(pk=employee_pk).values_list("user_id", "is_active").first()
+    if row is None:
+        return None
+    user_id, is_active = row
+    if user_id is not None:
+        return EMPLOYEE_TAKEN
+    return None if is_active else EMPLOYEE_INACTIVE
+
+
 def _move_link(user, old, new):
     """Quita el usuario de su empleado anterior y lo pone en el nuevo (research R7).
 
@@ -40,11 +55,7 @@ def _move_link(user, old, new):
         # pudo darlo de baja.
         free = Employee.objects.filter(pk=new_pk, user__isnull=True)
         if not free.filter(is_active=True).update(user=user):
-            message = (
-                "Ese empleado está dado de baja; reactívalo primero en el directorio."
-                if free.exists()
-                else "Ese empleado ya tiene usuario."
-            )
+            message = EMPLOYEE_INACTIVE if free.exists() else EMPLOYEE_TAKEN
             raise ValidationError({"employee": message})
         new.user = user
 

@@ -11,10 +11,12 @@ from apps.employees.models import Employee
 from apps.employees.selectors import linkable_employees
 from apps.org.selectors import all_branches, all_departments
 
-from .models import User
-from .services import access_state, set_password
+from .models import User, join_name
+from .services import access_state, link_block, set_password
 
 GENERIC_LOGIN_ERROR = "Usuario o contraseña incorrectos"
+# Valor de "Sin empleado": la opción sin valor es la de no haber elegido (006 research R7).
+NO_EMPLOYEE = "ninguno"
 # El primero es el inicial.
 ACCOUNT_STATUS_CHOICES = (("activas", "Activas"), ("desactivadas", "Desactivadas"))
 
@@ -114,6 +116,80 @@ class AccountFilterForm(forms.Form):
             params["estado"] = "desactivadas"
         params["mostrar"] = values["page_size"]
         return params
+
+
+class AccountForm(forms.ModelForm):
+    """Alta desde "Usuarios en sistema" (006 FR-013 a FR-017).
+
+    Es un `ModelForm` para que valgan la normalización, las reglas y la unicidad del modelo. No
+    guarda: `cleaned_data` va a `services.create_account`.
+    """
+
+    # La elección se comprueba en `clean_employee`, con sus propios mensajes: un `ChoiceField`
+    # diría "opción no válida" de un empleado que dejó de estar libre con la ventana abierta.
+    employee = forms.CharField(
+        label="Empleado",
+        widget=forms.Select(attrs={"data-ui": "employee-input"}),
+        error_messages={"required": 'Seleccione un empleado o "Sin empleado".'},
+    )
+    roles = forms.ModelMultipleChoiceField(
+        queryset=Role.objects.none(),
+        required=False,
+        label="Roles",
+        widget=forms.CheckboxSelectMultiple,
+    )
+    field_order = ("username", "employee", "first_name", "last_name", "roles")
+
+    class Meta:
+        model = User
+        fields = ("username", "first_name", "last_name")
+        labels = {
+            "username": "Nombre de usuario",
+            "first_name": "Nombre",
+            "last_name": "Apellidos",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._linkable = {str(person.pk): person for person in linkable_employees()}
+        self.fields["employee"].widget.choices = [
+            ("", "Seleccione un empleado…"),
+            (NO_EMPLOYEE, "Sin empleado"),
+            *(
+                (pk, f"{join_name(p.first_name, p.last_name)} ({p.employee_number})")
+                for pk, p in self._linkable.items()
+            ),
+        ]
+        self.fields["roles"].queryset = assignable_roles()
+        for name in ("username", "first_name", "last_name"):
+            self.fields[name].widget.attrs.update(
+                {"data-ui": f"{name.replace('_', '-')}-input", "autocomplete": "off"}
+            )
+        self.fields["username"].widget.attrs.update(
+            autofocus=True, autocapitalize="none", spellcheck="false"
+        )
+
+    def clean_username(self):
+        return self.cleaned_data["username"].strip().lower()
+
+    def clean_employee(self):
+        value = self.cleaned_data["employee"]
+        if value == NO_EMPLOYEE:
+            return None
+        if value in self._linkable:
+            return self._linkable[value]
+        # Solo dígitos ASCII: cualquier otra cosa no puede ser un id.
+        reason = link_block(value) if value.isascii() and value.isdigit() else None
+        raise forms.ValidationError(reason or "Escoja una opción válida.")
+
+    def clean(self):
+        data = super().clean()
+        # Sin "Sin empleado", nombre y apellidos ni se ven: se ignoran, también si no valen.
+        if self["employee"].value() != NO_EMPLOYEE:
+            for name in ("first_name", "last_name"):
+                self.errors.pop(name, None)
+                data[name] = ""
+        return data
 
 
 class EmployeeLinkForm(forms.ModelForm):
