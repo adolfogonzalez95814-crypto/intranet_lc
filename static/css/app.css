@@ -1499,6 +1499,12 @@ a.pagination-bar__step:hover {
   margin: 0;
   accent-color: var(--color-primary);
 }
+/* En la cuenta propia, roles y empleado se ven sin poder cambiarse. */
+[data-ui="user-form"] select:disabled,
+.role-list__option:has(input:disabled) {
+  color: var(--color-text-muted);
+  cursor: default;
+}
 .role-list__notice {
   color: var(--color-text-muted);
   font-size: 11px;

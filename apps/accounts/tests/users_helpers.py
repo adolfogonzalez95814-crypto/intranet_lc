@@ -11,7 +11,7 @@ from apps.authz.models import Role
 from apps.authz.selectors import roles_of
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
-from apps.employees.tests.helpers import PASSWORD, employee, icons, window
+from apps.employees.tests.helpers import PASSWORD, chosen, employee, icons, window
 
 
 def account(username, *roles, **extra):
@@ -122,3 +122,37 @@ def assert_password_not_leaked(password, client, caplog, *, responses=()):
     for response in responses:
         assert password not in response.content.decode()
         assert password not in str(response.headers)
+
+
+def window_data(page):
+    """Lo que enviaría el navegador al guardar la ventana tal como está dibujada.
+
+    Los controles deshabilitados y las casillas sin marcar no viajan.
+    """
+    form = page.one("user-form")
+    data = {}
+    for node in form.by_tag("input"):
+        name = node.attrs["name"]
+        if name == "csrfmiddlewaretoken" or "disabled" in node.attrs:
+            continue
+        if node.attrs.get("type") == "checkbox":
+            if "checked" in node.attrs:
+                data.setdefault(name, []).append(node.attrs["value"])
+        else:
+            data[name] = node.attrs.get("value", "")
+    for node in form.by_tag("select"):
+        if "disabled" not in node.attrs:
+            first = node.by_tag("option")[0].attrs["value"]
+            data[node.attrs["name"]] = (chosen(form, node.attrs["id"]) or [first])[0]
+    return data
+
+
+def assert_saved(response, text="Cambios guardados."):
+    """La ventana guardó: aviso, lista que se vuelve a pedir y ventana cerrada."""
+    assert response.status_code == 200
+    assert response["HX-Reswap"] == "none"
+    assert response["HX-Trigger-After-Swap"] == "users-changed, modal-close"
+    assert " ".join(response.content.decode().split()) == (
+        '<div id="messages" class="messages" data-ui="messages" role="status"'
+        f' hx-swap-oob="innerHTML"> <div class="alert alert-success">{text}</div> </div>'
+    )

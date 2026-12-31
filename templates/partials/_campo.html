@@ -13,5 +13,5 @@
       {% endfor %}
     </div>
   {% endif %}
-  {% if field.help_text %}<p class="form-field__help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+  {% if field.help_text %}<p class="form-field__help"{% if help_ui %} data-ui="{{ help_ui }}"{% endif %} id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
 </div>

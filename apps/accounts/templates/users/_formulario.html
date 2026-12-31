@@ -4,6 +4,7 @@
   {# `novalidate`: que salgan los mensajes del servidor y no los del navegador. #}
   <form class="window__form" id="user-form" data-ui="user-form" method="post" novalidate hx-post="{{ action }}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="find [data-ui='modal-submit']">
     {% csrf_token %}
+    {{ form.seen_state }}
     <div class="window__body">
       {% if form.non_field_errors %}
         <div class="form-field form-field--invalid" role="alert">
@@ -14,7 +15,7 @@
       {% endif %}
       <div class="form-grid" data-ui="form-fields">
         {% include "partials/_campo.html" with field=form.username ui="username" icon="person" wide=True only %}
-        {% include "partials/_campo.html" with field=form.employee ui="employee" icon="badge" select=True wide=True only %}
+        {% include "partials/_campo.html" with field=form.employee ui="employee" icon="badge" select=True wide=True help_ui="employee-notice" only %}
         {# El CSS los oculta mientras no se elija "Sin empleado" (006 research R7). #}
         <div class="form-grid form-field--wide user-form__names">
           {% include "partials/_campo.html" with field=form.first_name ui="first-name" icon="person" only %}
