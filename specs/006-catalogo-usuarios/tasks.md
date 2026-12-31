@@ -316,7 +316,17 @@ contraseña de siempre.
   - **Resultado (2026-12-31)**: 31 pruebas nuevas; 1801 en verde. Las tres confirmaciones comparten `_confirm_window`
     y la regla B7, `require_other_account` (antes `require_password_reset`). "Seguirá en el directorio de empleados."
     sale solo si el empleado está activo: con uno dado de baja no sería cierto.
-- [ ] T630 [US5] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-baja.png` y `ventana-reactivar.png` y la sección 006 de `design/mockups/README.md` (criterios 6, 7 y 10): las dos confirmaciones, la variante bloqueada, el menú de una cuenta desactivada y el de la propia. Capturas `ventana-desactivar.png`, `ventana-activar*.png` y `menu-*.png` en `specs/006-catalogo-usuarios/capturas/`
+- [X] T630 [US5] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-baja.png` y `ventana-reactivar.png` y la sección 006 de `design/mockups/README.md` (criterios 6, 7 y 10): las dos confirmaciones, la variante bloqueada, el menú de una cuenta desactivada y el de la propia. Capturas `ventana-desactivar.png`, `ventana-activar*.png` y `menu-*.png` en `specs/006-catalogo-usuarios/capturas/`
+  - **Resultado (2026-12-31)**: criterios 6, 7 y 10 cumplidos: 477 medidas iguales a las de la baja, la reactivación y
+    el menú de empleados. Recorrido completo con sesiones reales: desactivar saca a la persona, activar le devuelve su
+    contraseña de siempre, y el regreso de una baja pasa por RH y después por TI. Se rehicieron las capturas de la lista
+    que ya no mostraban el menú ni "+ Nuevo Usuario".
+  - **Corregido aquí** (`static/js/app.js`, vale también para las ventanas de empleados): mientras la ventana se
+    cerraba, un segundo clic enviaba otra vez el formulario; en una edición bien guardada podía abrirse "Los datos de
+    esta cuenta cambiaron…". Y si la contraseña llegaba en esos 300 ms, se perdía sin que nadie la viera. Comprobado
+    con 36 respuestas durante el cierre y 42 guardados con uno y dos clics.
+  - **Se queda así**: al desactivar o activar, la tarjeta desaparece y el foco queda en la página, como en la baja de
+    empleados.
 
 **Checkpoint**: las cinco historias funcionan completas y por separado.
 

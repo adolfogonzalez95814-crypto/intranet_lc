@@ -57,6 +57,7 @@
   var opening = false;
   var closeWhenShown = false;
   var contentAt = 0;
+  var closed = null;
 
   function focusField() {
     var field = content.querySelector('[aria-invalid="true"], .error-card a') ||
@@ -76,6 +77,7 @@
       var menu = source.closest(".dropdown-menu");
       openerId = menu ? menu.getAttribute("aria-labelledby") : source.id;
     }
+    if (content.inert) return; // se está cerrando: lo que haya llegado se abre al terminar
     if (element.classList.contains("show")) focusField();
     else {
       opening = true;
@@ -90,6 +92,11 @@
   // hasta que se pulsa su botón `data-modal-done`.
   element.addEventListener("hide.bs.modal", function (event) {
     if (content.querySelector("[data-keep-open]")) event.preventDefault();
+    else {
+      // Mientras se cierra, el formulario sigue a la vista: otro clic lo enviaría de nuevo.
+      content.inert = true;
+      closed = content.firstElementChild;
+    }
   });
   content.addEventListener("click", function (event) {
     if (!event.target.closest("[data-modal-done]")) return;
@@ -107,6 +114,13 @@
     closeWhenShown = false;
   });
   element.addEventListener("hidden.bs.modal", function () {
+    content.inert = false;
+    // Mientras se cerraba llegó otro contenido; una contraseña se perdería sin que nadie la viera.
+    if (content.firstElementChild !== closed) {
+      opening = true;
+      modal.show();
+      return;
+    }
     content.replaceChildren();
     // Por su `id`: al guardar, la lista se redibuja y el botón puede ser otro.
     var opener = openerId && document.getElementById(openerId);
