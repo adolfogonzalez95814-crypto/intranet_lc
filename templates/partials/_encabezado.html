@@ -7,7 +7,7 @@
       </div>
       <p class="window__description" data-ui="modal-description">{{ description }}</p>
     </div>
-    <button type="button" class="window__close" data-bs-dismiss="modal" aria-label="Cerrar ventana" data-ui="modal-close">
+    {% if not no_close %}<button type="button" class="window__close" data-bs-dismiss="modal" aria-label="Cerrar ventana" data-ui="modal-close">
       <span class="material-symbols-outlined" aria-hidden="true">close</span>
-    </button>
+    </button>{% endif %}
   </div>

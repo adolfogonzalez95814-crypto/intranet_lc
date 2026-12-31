@@ -6,4 +6,5 @@ app_name = "users"
 
 urlpatterns = [
     path("", views.directory, name="directory"),
+    path("nuevo/", views.create, name="create"),
 ]

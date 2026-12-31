@@ -92,10 +92,9 @@ def test_screen_headings_counter_and_menu(client, viewer):
     assert page.one("user-grid").tag == "ul"
     assert page.one("user-grid").all("user-card")[0].tag == "li"
     assert page.all("list-empty") == []
-    # Llegan en fases posteriores.
-    for ui in ("user-new", "card-menu", "card-status"):
+    # Llega en una fase posterior el menú; la cuenta está activa.
+    for ui in ("card-menu", "card-status"):
         assert page.all(ui) == [], ui
-    assert "Nuevo Usuario" not in page.text
     (listing,) = [n for n in page.walk() if n.attrs.get("id") == "user-list"]
     assert "Activ" not in listing.text
     (entry,) = menu_entry(page)

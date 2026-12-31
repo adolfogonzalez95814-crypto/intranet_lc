@@ -1,14 +1,17 @@
 """Utilidades compartidas por las pruebas de la pantalla "Usuarios en sistema" (006)."""
 
+from django.contrib.admin.models import LogEntry
+from django.contrib.sessions.models import Session
 from django.urls import reverse
 
 from apps.accounts import services
 from apps.accounts.models import User
+from apps.audit.models import AuditLog
 from apps.authz.models import Role
 from apps.authz.selectors import roles_of
 from apps.authz.services import set_user_roles
 from apps.employees.models import Employee
-from apps.employees.tests.helpers import PASSWORD, employee
+from apps.employees.tests.helpers import PASSWORD, employee, icons, window
 
 
 def account(username, *roles, **extra):
@@ -69,3 +72,53 @@ def tabs(page):
 def counted(queries, table):
     """Las consultas que cuentan filas de `table`."""
     return [q["sql"] for q in queries if "COUNT(" in q["sql"] and f"FROM `{table}`" in q["sql"]]
+
+
+def assert_password_window(response, title, username):
+    """La ventana muestra la contraseña una vez y solo se cierra con "Listo"; la devuelve."""
+    page = window(response)
+    assert "no-store" in response["Cache-Control"]
+    assert response["HX-Trigger-After-Swap"] == "users-changed"
+    for header in ("HX-Trigger", "HX-Reswap", "HX-Redirect"):
+        assert header not in response.headers
+    content = page.one("user-password")
+    assert "data-keep-open" in content.attrs
+    header = content.one("modal-header")
+    assert header.one("modal-title").text == title
+    assert header.one("modal-title").attrs["id"] == "modal-title"
+    assert header.one("modal-description").text == "Entregue estos datos a la persona."
+    assert icons(header) == ["key"]
+    assert page.all("modal-close") == []
+    assert not [n for n in page.walk() if "data-bs-dismiss" in n.attrs]
+    assert content.one("password-username").text == username
+    assert content.one("password-notice").text == (
+        "Se muestra una sola vez; entréguela a la persona de forma segura."
+    )
+    (button,) = content.one("modal-footer").by_tag("button")
+    assert button.text == "Listo"
+    assert button.attrs["type"] == "button"
+    assert button.attrs["data-ui"] == "modal-submit"
+    assert "data-modal-done" in button.attrs and "autofocus" in button.attrs
+    password = content.one("password-value").text
+    assert len(password) >= 12
+    return password
+
+
+def assert_password_not_leaked(password, client, caplog, *, responses=()):
+    """La contraseña no quedó guardada, registrada ni vuelve en `responses` (006 FR-021)."""
+    stored = {
+        "audit_log": list(AuditLog.objects.values()),
+        "django_admin_log": list(LogEntry.objects.values()),
+        "sessions": [s.get_decoded() for s in Session.objects.all()],
+        "session": dict(client.session),
+        "users": list(User.objects.values()),
+        "cookies": {name: c.value for name, c in client.cookies.items()},
+        "logs": [caplog.text, *(str(record.__dict__) for record in caplog.records)],
+    }
+    for name, value in stored.items():
+        assert password not in str(value), name
+    assert "messages" not in client.cookies
+    assert "_messages" not in client.session
+    for response in responses:
+        assert password not in response.content.decode()
+        assert password not in str(response.headers)
