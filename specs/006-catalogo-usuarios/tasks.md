@@ -294,7 +294,12 @@ anteriores dejan de servir y la nueva entra.
     (`require_password_reset`), que usan el servicio y la ventana. La ventana de la contraseña muestra el nombre de
     usuario guardado en ese momento, aunque otra persona lo haya cambiado. "ana.lopez (Ana López)" sale de
     `_account_label`, que usa también T629.
-- [ ] T628 [US4] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-baja.png` y la sección 006 de `design/mockups/README.md` (criterios 7, 9 y 10): confirmación, foco inicial en "Cancelar", contraseña nueva y doble clic en "Restablecer". Capturas `ventana-restablecer*.png` en `specs/006-catalogo-usuarios/capturas/`
+- [X] T628 [US4] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-baja.png` y la sección 006 de `design/mockups/README.md` (criterios 7, 9 y 10): confirmación, foco inicial en "Cancelar", contraseña nueva y doble clic en "Restablecer". Capturas `ventana-restablecer*.png` en `specs/006-catalogo-usuarios/capturas/`
+  - **Resultado (2026-12-31)**: criterio 9 cumplido, y el 7 y el 10 en lo que toca a restablecer. 170 medidas iguales a
+    las de la ventana de baja; la única distinta es la prevista: "Restablecer" va en el color primario. "Cancelar",
+    Escape y la X no cambian nada; con doble clic hay un solo envío y la contraseña a la vista es la que sirve. Son
+    cinco pasos desde que se abre la pestaña (SC-003). El README de bocetos dice ahora qué descripción lleva la
+    variante bloqueada.
 
 **Checkpoint**: una contraseña olvidada se resuelve en menos de 30 segundos (SC-003).
 
