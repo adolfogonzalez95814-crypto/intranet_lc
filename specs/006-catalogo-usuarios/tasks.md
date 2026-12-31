@@ -239,7 +239,16 @@ sesión y ver su nombre y su rol en la barra lateral.
   - **Resultado (2026-12-31)**: 29 pruebas nuevas; 1679 en verde. La contraseña sale solo de `_password_window`, que
     usan también T625 y T627. "Nombre de usuario" ocupa todo el ancho, como "Empleado": a media fila quedaba un hueco
     cuando nombre y apellidos están ocultos.
-- [ ] T623 [US2] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-alta.png` y la sección 006 de `design/mockups/README.md` (criterios 3, 8 y 9), y en el navegador: "Nombre" y "Apellidos" solo con "Sin empleado"; Escape y el clic fuera no cierran la contraseña; doble clic en "Registrar Usuario"; cerrar con el alta en camino; sesión vencida con la ventana abierta. Capturas `ventana-alta*.png` y `ventana-contrasena.png` en `specs/006-catalogo-usuarios/capturas/`
+- [X] T623 [US2] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-alta.png` y la sección 006 de `design/mockups/README.md` (criterios 3, 8 y 9), y en el navegador: "Nombre" y "Apellidos" solo con "Sin empleado"; Escape y el clic fuera no cierran la contraseña; doble clic en "Registrar Usuario"; cerrar con el alta en camino; sesión vencida con la ventana abierta. Capturas `ventana-alta*.png` y `ventana-contrasena.png` en `specs/006-catalogo-usuarios/capturas/`
+  - **Resultado (2026-12-31)**: criterios 3, 8 y 9 cumplidos: 328 medidas iguales a las de la ventana de empleados y
+    ninguna distinta. Escape y el clic fuera no cierran la contraseña, no queda en el DOM ni al volver atrás, y con la
+    sesión vencida se llega a la pantalla de acceso completa.
+  - **Corregido aquí**: con una respuesta rápida, el segundo clic de un doble clic en "Registrar Usuario" caía sobre
+    "Listo" y cerraba la contraseña sin que nadie la viera. Ahora "Listo" no responde durante el primer segundo
+    (`static/js/app.js`); comprobado con clics a 120, 250, 400 y 600 ms y con Enter sostenido.
+  - **Se queda así**: tras enviar con el ratón, Escape no hace nada hasta que llega la respuesta, igual que en
+    empleados. A 1280 px se recortan el texto de la búsqueda y "Todos los departamentos", como en el directorio. Si se
+    cierra la ventana con el alta en camino, al pulsar "Listo" el foco queda en la página (límite ya conocido).
 
 **Checkpoint**: TI da acceso a una persona nueva sin entrar a la consola.
 

@@ -56,6 +56,7 @@
   // quedarse abierta con lo que ya se guardó. En ese caso se cierra al terminar de abrirse.
   var opening = false;
   var closeWhenShown = false;
+  var contentAt = 0;
 
   function focusField() {
     var field = content.querySelector('[aria-invalid="true"], .error-card a') ||
@@ -67,6 +68,7 @@
   // quedar en el primer campo que falla.
   content.addEventListener("htmx:afterSettle", function (event) {
     if (event.detail.target !== content || !content.children.length) return;
+    contentAt = event.timeStamp;
     var source = event.detail.requestConfig.elt;
     // Con errores, quien pidió es el formulario ya reemplazado: no es quien abrió la ventana.
     if (source.isConnected && !content.contains(source)) {
@@ -91,6 +93,9 @@
   });
   content.addEventListener("click", function (event) {
     if (!event.target.closest("[data-modal-done]")) return;
+    // "Listo" aparece donde estaba el botón que guardó: el segundo clic de un doble clic, o Enter
+    // sostenido, lo pulsaría antes de que nadie leyera la contraseña.
+    if (event.timeStamp - contentAt < 1000) return;
     var kept = content.querySelector("[data-keep-open]");
     if (kept) kept.removeAttribute("data-keep-open");
     close();
