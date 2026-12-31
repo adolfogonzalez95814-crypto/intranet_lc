@@ -143,6 +143,8 @@ class AccountForm(forms.ModelForm):
     # Solo al editar: lo que mostró la ventana al abrirse (FR-020).
     seen_state = forms.CharField(required=False, widget=forms.HiddenInput)
     field_order = ("username", "employee", "first_name", "last_name", "roles")
+    # En la cuenta propia llegó algo que su ventana no envía: la vista lo niega (FR-018).
+    own_tampered = False
 
     class Meta:
         model = User
@@ -201,8 +203,9 @@ class AccountForm(forms.ModelForm):
         """Roles y empleado propios: se ven y no se editan (research R8).
 
         Solo en el HTML: con `disabled=True`, Django descartaría en silencio un envío manipulado.
-        El navegador no envía un control deshabilitado, así que lo ausente es lo guardado; lo que
-        sí llega pasa al servicio, que lo niega.
+        El navegador no envía un control deshabilitado, así que lo ausente es lo guardado. Lo que
+        llega distinto se anota en `own_tampered` antes de validar: un valor que el formulario
+        rechazaría es una manipulación igual.
         """
         stored = {"roles": [str(pk) for pk in chosen]}
         if current:
@@ -211,6 +214,16 @@ class AccountForm(forms.ModelForm):
             self.fields[name].widget.attrs["disabled"] = True
         if self.is_bound:
             data = self.data.copy()
+            sent = {
+                name: self.fields[name].widget.value_from_datadict(data, {}, name)
+                for name in stored
+                if name in data
+            }
+            # Con una ventana vieja, otro empleado no es una manipulación: el servicio avisa.
+            same_window = data.get("seen_state") == self.initial["seen_state"]
+            self.own_tampered = (
+                "roles" in sent and set(sent["roles"]) != set(stored["roles"])
+            ) or (same_window and "employee" in sent and sent["employee"] != stored["employee"])
             for name, value in stored.items():
                 if name not in data:
                     # Un `QueryDict` guarda las listas con `setlist`.
@@ -234,8 +247,9 @@ class AccountForm(forms.ModelForm):
             return None
         if value in self._linkable:
             return self._linkable[value]
-        # Solo dígitos ASCII: cualquier otra cosa no puede ser un id.
-        reason = link_block(value) if value.isascii() and value.isdigit() else None
+        # Solo dígitos ASCII, y no miles: cualquier otra cosa no puede ser un id.
+        is_id = value.isascii() and value.isdigit() and len(value) < 20
+        reason = link_block(value) if is_id else None
         raise forms.ValidationError(reason or "Escoja una opción válida.")
 
     def clean(self):

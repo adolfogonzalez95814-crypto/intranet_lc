@@ -99,7 +99,7 @@ def seen_employee(state):
     """
     try:
         pk = json.loads(state)[1]
-    except (ValueError, TypeError, LookupError):
+    except (ValueError, TypeError, LookupError, RecursionError):
         return None
     return Employee.objects.filter(pk=pk).first() if isinstance(pk, int) else None
 
@@ -175,7 +175,8 @@ def _forget_console_flags(user):
         user.__dict__.pop(field, None)
 
 
-@sensitive_variables("password")
+# `raw_password` es el nombre que le da Django al cifrarla.
+@sensitive_variables("password", "raw_password")
 def create_user(actor, user, employee=None, roles=()):
     """Da de alta `user` con los `roles` más el base, contraseña generada y vinculado a `employee`.
 
@@ -294,7 +295,7 @@ def _save_password(actor, user, data=None):
         log_event(actor, "users.reset_password", "user", user.pk, "ALLOW", data)
 
 
-@sensitive_variables("password")
+@sensitive_variables("password", "raw_password")
 def reset_password(actor, user):
     """Genera una contraseña nueva para `user` y la devuelve (FR-018, FR-019).
 
@@ -307,7 +308,7 @@ def reset_password(actor, user):
     return password
 
 
-@sensitive_variables("password")
+@sensitive_variables("password", "raw_password")
 def set_password(actor, user, password):
     """Pone a `user` la contraseña que TI escribió, o ninguna con `password=None`."""
     if password is None:

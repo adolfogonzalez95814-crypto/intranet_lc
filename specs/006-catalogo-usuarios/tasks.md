@@ -338,7 +338,21 @@ contraseña de siempre.
   - **Resultado (2026-12-31)**: 21 pruebas nuevas; 1822 en verde. Con `BLOCK_RULES` vacía fallan seis: la lista sin
     botones y las cinco ventanas. Los cinco envíos se niegan también sin B6, porque los servicios exigen el rol TI por
     su cuenta: son dos barreras. No hubo que corregir nada; `apps/authz` no cambia.
-- [ ] T632 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits completos de T614 (`static/js/app.js`), T622, T625, T627, T629 y T631 (`apps/accounts/views.py`, `forms.py` y `templates/users/`), y de cualquier corrección que T631 haya hecho en `apps/authz`, contra FR-012, FR-018, FR-019, FR-021, FR-022, FR-025, FR-030 y FR-037: por dónde podría salir una contraseña, qué se niega y qué queda registrado. Los hallazgos se corrigen antes de T634 y se anotan aquí
+- [X] T632 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de los commits completos de T614 (`static/js/app.js`), T622, T625, T627, T629 y T631 (`apps/accounts/views.py`, `forms.py` y `templates/users/`), y de cualquier corrección que T631 haya hecho en `apps/authz`, contra FR-012, FR-018, FR-019, FR-021, FR-022, FR-025, FR-030 y FR-037: por dónde podría salir una contraseña, qué se niega y qué queda registrado. Los hallazgos se corrigen antes de T634 y se anotan aquí
+  - **Resultado (2026-12-31)**: sin hallazgos críticos ni graves. `gentle-ai-verify` probó 9 tipos de persona, 5
+    ventanas y 7 métodos: nadie sin el rol TI administra cuentas, cada escritura negada deja un solo `DENY`, y la
+    contraseña no sale en cabeceras, sesión, auditoría ni registros. De 71 cambios hechos a propósito en el código, los
+    que nadie notaba y tenían consecuencias ya tienen su prueba.
+  - **Corregido aquí**, con 28 pruebas en `test_users_hardening.py` (21 en rojo antes del cambio):
+    - En la cuenta propia, un envío manipulado con valores inválidos se rechazaba como error de campo, sin quedar en la
+      auditoría. Ahora se niega antes de validar, con su `DENY` (FR-018, FR-030).
+    - Si fallaba el dibujo o el cifrado de la contraseña, el informe de error de Django la mostraba.
+    - Un `employee` de miles de cifras o un estado de ventana malformado daban error 500.
+    - Una respuesta lenta de otra opción del menú podía tapar la contraseña a la vista (`static/js/app.js`);
+      comprobado en el navegador con la versión anterior y la nueva.
+  - **Aceptado**: en la cuenta propia, otro empleado enviado con un estado de ventana falso responde "los datos
+    cambiaron", sin `DENY` y sin guardar nada: no se distingue de una ventana vieja (T617). Y un envío sin HTMX sobre
+    una cuenta ajena vuelve a la lista sin guardar: quien lo envía sí tiene permiso.
 - [ ] T633 Rendimiento con 2,000 cuentas según `specs/006-catalogo-usuarios/quickstart.md` §6, en una BD descartable: abrir, buscar, filtrar por rol, cambiar de página y abrir "+ Nuevo Usuario", con 48 tarjetas. Menos de 1 segundo cada uno y a lo más 14 consultas por petición de la lista. Las medidas se anotan aquí; si falta un índice, se detiene y se consulta, porque el plan no prevé cambios de tablas (SC-008)
 - [ ] T634 Recorrido completo de `specs/006-catalogo-usuarios/quickstart.md` (§1 a §5), incluida la migración sobre una BD con la 005 y los tiempos de SC-001 a SC-003; ruff y cobertura (`apps/authz` 100 %, resto ≥ 80 %); capturas completas; comprobar que los documentos de FR-036 dicen lo que se construyó; estado de la 006 en `CONTEXTO_PROYECTO.md` §4, "Status" de `spec.md` en "Implementada" con su fecha y casillas de este archivo
 

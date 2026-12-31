@@ -98,6 +98,10 @@
       closed = content.firstElementChild;
     }
   });
+  // Una respuesta que venía en camino (otra opción pulsada antes) no debe taparlo.
+  content.addEventListener("htmx:beforeSwap", function (event) {
+    if (content.querySelector("[data-keep-open]")) event.detail.shouldSwap = false;
+  });
   content.addEventListener("click", function (event) {
     if (!event.target.closest("[data-modal-done]")) return;
     // "Listo" aparece donde estaba el botón que guardó: el segundo clic de un doble clic, o Enter

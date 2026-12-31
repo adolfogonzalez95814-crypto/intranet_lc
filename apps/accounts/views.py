@@ -10,7 +10,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods, require_safe
 
-from apps.authz.authorize import authorize, require
+from apps.authz.authorize import AccessDenied, authorize, require
 from apps.authz.decorators import require_perm
 from apps.authz.loader import role_label
 from apps.core.listing import PAGE_SIZES
@@ -131,7 +131,8 @@ def directory(request):
     return render(request, template, context)
 
 
-@sensitive_variables("password")
+# Todas las variables: al dibujar, la contraseña va también dentro del contexto.
+@sensitive_variables()
 def _password_window(request, title, username, password):
     """La única respuesta que lleva una contraseña generada (006 FR-021, research R5).
 
@@ -153,12 +154,15 @@ def _account_window(request, texts, account=None):
 
     Quien la llama ya decidió que la persona puede abrirla; el servicio lo vuelve a decidir.
     """
-    # La ventana no tiene página propia.
-    if not request.headers.get("HX-Request"):
-        return redirect("users:directory")
     own = account is not None and account.pk == request.user.pk
     data = request.POST if request.method == "POST" else None
     form = AccountForm(data, instance=account, own=own)
+    # Antes de validar y de mirar `HX-Request`: un envío directo también se niega.
+    if form.own_tampered:
+        raise AccessDenied("users.manage", account)
+    # La ventana no tiene página propia.
+    if not request.headers.get("HX-Request"):
+        return redirect("users:directory")
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data
         try:
