@@ -289,7 +289,11 @@ comprobar que las pierde.
 **Independent Test**: con la sesión de `empleado` abierta, restablecer su contraseña: la sesión y la contraseña
 anteriores dejan de servir y la nueva entra.
 
-- [ ] T627 [US4] Tests RED en `apps/accounts/tests/test_users_password.py` (nuevo) y restablecimiento en `/usuarios/<id>/contrasena/`: vista `reset_password` con las protecciones de T622, ruta, `_restablecer.html` (pregunta con el usuario y el nombre de la persona, y sus consecuencias) y opción en el menú ⋮, solo en cuentas activas y ajenas. Al confirmar responde `_contrasena.html`. Casos: escenarios 1 a 4; el GET no cambia nada; cuenta desactivada con la ventana abierta, con el mensaje de data-model.md; cuenta sin empleado; envío a la cuenta propia y de `rh`: 403, sin cambios y con `DENY`; un solo `users.reset_password`; misma prueba de fugas de T622 (FR-012, FR-021, FR-022, FR-025, FR-029, FR-030; SC-006, SC-007)
+- [X] T627 [US4] Tests RED en `apps/accounts/tests/test_users_password.py` (nuevo) y restablecimiento en `/usuarios/<id>/contrasena/`: vista `reset_password` con las protecciones de T622, ruta, `_restablecer.html` (pregunta con el usuario y el nombre de la persona, y sus consecuencias) y opción en el menú ⋮, solo en cuentas activas y ajenas. Al confirmar responde `_contrasena.html`. Casos: escenarios 1 a 4; el GET no cambia nada; cuenta desactivada con la ventana abierta, con el mensaje de data-model.md; cuenta sin empleado; envío a la cuenta propia y de `rh`: 403, sin cambios y con `DENY`; un solo `users.reset_password`; misma prueba de fugas de T622 (FR-012, FR-021, FR-022, FR-025, FR-029, FR-030; SC-006, SC-007)
+  - **Resultado (2026-12-31)**: 24 pruebas nuevas; 1770 en verde. La regla de la cuenta propia está en un solo sitio
+    (`require_password_reset`), que usan el servicio y la ventana. La ventana de la contraseña muestra el nombre de
+    usuario guardado en ese momento, aunque otra persona lo haya cambiado. "ana.lopez (Ana López)" sale de
+    `_account_label`, que usa también T629.
 - [ ] T628 [US4] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-baja.png` y la sección 006 de `design/mockups/README.md` (criterios 7, 9 y 10): confirmación, foco inicial en "Cancelar", contraseña nueva y doble clic en "Restablecer". Capturas `ventana-restablecer*.png` en `specs/006-catalogo-usuarios/capturas/`
 
 **Checkpoint**: una contraseña olvidada se resuelve en menos de 30 segundos (SC-003).

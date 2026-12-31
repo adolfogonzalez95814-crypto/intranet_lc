@@ -61,6 +61,12 @@ def _prepare_card(account):
     account.person_name = name
 
 
+def _account_label(account):
+    """ "ana.lopez (Ana López)", para preguntar por una cuenta; sin nombre, solo el usuario."""
+    name = account.display_name
+    return account.username if name == account.username else f"{account.username} ({name})"
+
+
 @require_safe
 @require_perm("users.view")
 # La misma dirección responde página o parcial según `HX-Request`: si el navegador la guardara,
@@ -186,3 +192,43 @@ def update(request, pk):
         "submit_label": "Guardar Cambios",
     }
     return _account_window(request, texts, account)
+
+
+def _reset_window(request, account, block_reason=None):
+    """La ventana que pide confirmar el restablecimiento, o explica por qué no se puede."""
+    context = {
+        "account": account,
+        "account_label": _account_label(account),
+        "block_reason": block_reason,
+        "title": "Restablecer Contraseña",
+        "icon": "lock_reset",
+        "description": (
+            "No se puede restablecer la contraseña de esta cuenta."
+            if block_reason
+            else "Revise las consecuencias antes de confirmar."
+        ),
+    }
+    return render(request, "users/_restablecer.html", context)
+
+
+@require_perm("users.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+@sensitive_variables("password")
+def reset_password(request, pk):
+    """Restablecimiento desde el menú de la tarjeta (spec 006, US4)."""
+    account = get_object_or_404(selectors.visible_accounts(request.user), pk=pk)
+    # Antes de mirar `HX-Request`: un envío directo sobre la cuenta propia también se niega.
+    services.require_password_reset(request.user, account)
+    # La ventana no tiene página propia.
+    if not request.headers.get("HX-Request"):
+        return redirect("users:directory")
+    if request.method != "POST":
+        reason = None if account.is_active else services.INACTIVE_ACCOUNT
+        return _reset_window(request, account, reason)
+    try:
+        password = services.reset_account_password(request.user, account)
+    except ValidationError as error:
+        # Se desactivó con la ventana abierta.
+        return _reset_window(request, account, " ".join(error.messages))
+    return _password_window(request, "Contraseña nueva", account.username, password)

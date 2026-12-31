@@ -398,20 +398,32 @@ def update_account(actor, account, data, roles, seen_state):
         raise
 
 
-@sensitive_variables("password")
-def reset_account_password(actor, account):
-    """Restablece desde "Usuarios en sistema" y devuelve la contraseña nueva (006 FR-022).
+INACTIVE_ACCOUNT = "Esta cuenta está desactivada; actívela primero."
+
+
+def require_password_reset(actor, account):
+    """`AccessDenied` si `actor` no puede restablecer la contraseña de `account`.
 
     Nunca la propia (B7): sin pedir la actual, una sesión abierta bastaría para quedarse con la
-    cuenta. Tampoco la de una desactivada, según está en la BD; la consola sí puede.
+    cuenta. La ventana lo pregunta antes de ofrecerlo.
     """
     require(actor, "users.manage", account)
     if actor.pk == account.pk:
         raise AccessDenied("users.manage", account)
+
+
+@sensitive_variables("password")
+def reset_account_password(actor, account):
+    """Restablece desde "Usuarios en sistema" y devuelve la contraseña nueva (006 FR-022).
+
+    Nunca la propia (`require_password_reset`) ni la de una desactivada, según está en la BD; la
+    consola sí puede.
+    """
+    require_password_reset(actor, account)
     with _denied_as_intranet(account), transaction.atomic():
         stored = _lock_accounts_as_it_actor(actor, account)
         if not stored.is_active:
-            raise ValidationError("Esta cuenta está desactivada; actívela primero.")
+            raise ValidationError(INACTIVE_ACCOUNT)
         password = reset_password(actor, stored)
     return password
 

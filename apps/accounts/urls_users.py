@@ -8,4 +8,5 @@ urlpatterns = [
     path("", views.directory, name="directory"),
     path("nuevo/", views.create, name="create"),
     path("<int:pk>/editar/", views.update, name="update"),
+    path("<int:pk>/contrasena/", views.reset_password, name="reset_password"),
 ]
