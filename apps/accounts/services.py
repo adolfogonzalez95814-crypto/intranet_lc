@@ -206,6 +206,11 @@ def create_user(actor, user, employee=None, roles=()):
 EDITED_FIELDS = ("username", "first_name", "last_name", "is_active", "last_login", "date_joined")
 
 
+ACCOUNT_EMPLOYEE_INACTIVE = (
+    "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."
+)
+
+
 def update_user(actor, user, employee, roles, *, seen_state=None):
     """Guarda `user`, cambia o quita su empleado y deja en él los `roles` más el base.
 
@@ -236,9 +241,7 @@ def update_user(actor, user, employee, roles, *, seen_state=None):
         # `old` ya está bloqueado y leído de la BD; si la cuenta pasa a otro, decide `_move_link`.
         activated = state_changed and user.is_active
         if activated and old is not None and old == employee and not old.is_active:
-            raise ValidationError(
-                "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."
-            )
+            raise ValidationError(ACCOUNT_EMPLOYEE_INACTIVE)
         old_roles = _role_names(user)
         user.save(update_fields=EDITED_FIELDS)
         if state_changed:
@@ -401,11 +404,11 @@ def update_account(actor, account, data, roles, seen_state):
 INACTIVE_ACCOUNT = "Esta cuenta está desactivada; actívela primero."
 
 
-def require_password_reset(actor, account):
-    """`AccessDenied` si `actor` no puede restablecer la contraseña de `account`.
+def require_other_account(actor, account):
+    """`AccessDenied` si `actor` no administra cuentas o `account` es la suya (B7).
 
-    Nunca la propia (B7): sin pedir la actual, una sesión abierta bastaría para quedarse con la
-    cuenta. La ventana lo pregunta antes de ofrecerlo.
+    Vale para restablecer la contraseña (sin pedir la actual, una sesión abierta bastaría para
+    quedarse con la cuenta) y para desactivar. Las ventanas lo preguntan antes de ofrecerlo.
     """
     require(actor, "users.manage", account)
     if actor.pk == account.pk:
@@ -416,10 +419,10 @@ def require_password_reset(actor, account):
 def reset_account_password(actor, account):
     """Restablece desde "Usuarios en sistema" y devuelve la contraseña nueva (006 FR-022).
 
-    Nunca la propia (`require_password_reset`) ni la de una desactivada, según está en la BD; la
+    Nunca la propia (`require_other_account`) ni la de una desactivada, según está en la BD; la
     consola sí puede.
     """
-    require_password_reset(actor, account)
+    require_other_account(actor, account)
     with _denied_as_intranet(account), transaction.atomic():
         stored = _lock_accounts_as_it_actor(actor, account)
         if not stored.is_active:
@@ -435,9 +438,10 @@ def set_account_active(actor, account, active):
     roles de ahora. Devuelve `False`, sin escribir nada, si ya estaba así. Nadie desactiva la
     propia (B7).
     """
-    require(actor, "users.manage", account)
-    if actor.pk == account.pk and not active:
-        raise AccessDenied("users.manage", account)
+    if active:
+        require(actor, "users.manage", account)
+    else:
+        require_other_account(actor, account)
     with _denied_as_intranet(account), transaction.atomic():
         stored = _lock_accounts_as_it_actor(actor, account)
         if stored.is_active == active:

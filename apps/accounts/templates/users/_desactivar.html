@@ -1,0 +1,26 @@
+{# Confirmación de la desactivación. El foco empieza en "Cancelar": la acción destructiva nunca es la de por omisión. #}
+<div class="window" data-ui="deactivate-modal">
+  {% include "partials/_encabezado.html" %}
+  {% if block_reason %}
+    {% include "users/_bloqueada.html" %}
+  {% else %}
+    <form class="window__form" method="post" hx-post="{% url 'users:deactivate' account.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="find [data-ui='modal-submit']">
+      {% csrf_token %}
+      <div class="window__body">
+        <p class="window__lead" data-ui="confirm-question">¿Desactivar a {{ account_label }}?</p>
+        <ul class="window__consequences" data-ui="consequences">
+          <li>La persona ya no podrá entrar a la intranet.</li>
+          <li>Se cerrarán sus sesiones.</li>
+          {% if stays_in_directory %}<li>Seguirá en el directorio de empleados.</li>{% endif %}
+        </ul>
+      </div>
+      <div class="window__footer" data-ui="modal-footer">
+        <button type="button" class="window__cancel" data-bs-dismiss="modal" data-ui="modal-cancel" autofocus>Cancelar</button>
+        <button type="submit" class="window__submit window__submit--danger" data-ui="modal-submit">
+          <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+          <span>Desactivar</span>
+        </button>
+      </div>
+    </form>
+  {% endif %}
+</div>

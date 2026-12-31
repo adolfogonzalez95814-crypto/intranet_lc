@@ -16,14 +16,29 @@
             <span>Editar</span>
           </button>
         </li>
-        {# La propia se cambia en "Cambiar contraseña", que pide la actual. #}
-        {% if account.is_active and account.pk != request.user.pk %}
+        {# En la propia solo se edita (B7): la contraseña se cambia en "Cambiar contraseña", que pide la actual. #}
+        {% if account.pk != request.user.pk %}
+          {% if account.is_active %}
           <li>
             <button type="button" class="dropdown-item" data-ui="card-reset-password" hx-get="{% url 'users:reset_password' account.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
               <span class="material-symbols-outlined" aria-hidden="true">lock_reset</span>
               <span>Restablecer contraseña</span>
             </button>
           </li>
+          <li>
+            <button type="button" class="dropdown-item" data-ui="card-deactivate" hx-get="{% url 'users:deactivate' account.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+              <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+              <span>Desactivar</span>
+            </button>
+          </li>
+          {% else %}
+          <li>
+            <button type="button" class="dropdown-item" data-ui="card-activate" hx-get="{% url 'users:activate' account.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+              <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
+              <span>Activar</span>
+            </button>
+          </li>
+          {% endif %}
         {% endif %}
       </ul>
     </div>

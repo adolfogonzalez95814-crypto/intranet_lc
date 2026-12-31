@@ -109,7 +109,7 @@ def test_card_menu_offers_reset_after_edit(client, ti, ana):
     page = page_of(client.get(reverse("users:directory")))
 
     menu = card_of(page, "ana.lopez")
-    edit, reset = [n for n in menu.walk() if n.attrs.get("class") == "dropdown-item"]
+    edit, reset, _ = [n for n in menu.walk() if n.attrs.get("class") == "dropdown-item"]
     assert edit.attrs["data-ui"] == "card-edit"
     assert reset.text == "Restablecer contraseña"
     assert icons(reset) == ["lock_reset"]

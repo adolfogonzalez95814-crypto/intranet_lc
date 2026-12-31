@@ -1,5 +1,6 @@
 from functools import wraps
 
+from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -23,6 +24,25 @@ from .services import lock_own_account
 
 # Lo escucha la lista de cuentas para volver a pedirse.
 CHANGED_EVENT = "users-changed"
+
+# Textos de las ventanas de confirmación; `blocked` es su descripción cuando no se puede.
+RESET_TEXTS = {
+    "title": "Restablecer Contraseña",
+    "icon": "lock_reset",
+    "blocked": "No se puede restablecer la contraseña de esta cuenta.",
+}
+DEACTIVATE_TEXTS = {
+    "title": "Desactivar Usuario",
+    "icon": "person_off",
+    "blocked": "No se puede desactivar esta cuenta.",
+}
+ACTIVATE_TEXTS = {
+    "title": "Activar Usuario",
+    "icon": "person_check",
+    "blocked": "No se puede activar esta cuenta.",
+}
+ALREADY_INACTIVE = "Esta cuenta ya está desactivada."
+ALREADY_ACTIVE = "Esta cuenta ya está activa."
 
 
 def with_locked_account(view):
@@ -194,21 +214,20 @@ def update(request, pk):
     return _account_window(request, texts, account)
 
 
-def _reset_window(request, account, block_reason=None):
-    """La ventana que pide confirmar el restablecimiento, o explica por qué no se puede."""
+def _confirm_window(request, account, template, texts, block_reason=None, **extra):
+    """Una ventana que pide confirmar, o que explica por qué no se puede y solo deja cerrar."""
     context = {
         "account": account,
         "account_label": _account_label(account),
         "block_reason": block_reason,
-        "title": "Restablecer Contraseña",
-        "icon": "lock_reset",
+        "title": texts["title"],
+        "icon": texts["icon"],
         "description": (
-            "No se puede restablecer la contraseña de esta cuenta."
-            if block_reason
-            else "Revise las consecuencias antes de confirmar."
+            texts["blocked"] if block_reason else "Revise las consecuencias antes de confirmar."
         ),
+        **extra,
     }
-    return render(request, "users/_restablecer.html", context)
+    return render(request, template, context)
 
 
 @require_perm("users.manage")
@@ -219,16 +238,77 @@ def reset_password(request, pk):
     """Restablecimiento desde el menú de la tarjeta (spec 006, US4)."""
     account = get_object_or_404(selectors.visible_accounts(request.user), pk=pk)
     # Antes de mirar `HX-Request`: un envío directo sobre la cuenta propia también se niega.
-    services.require_password_reset(request.user, account)
+    services.require_other_account(request.user, account)
     # La ventana no tiene página propia.
     if not request.headers.get("HX-Request"):
         return redirect("users:directory")
     if request.method != "POST":
         reason = None if account.is_active else services.INACTIVE_ACCOUNT
-        return _reset_window(request, account, reason)
+        return _confirm_window(request, account, "users/_restablecer.html", RESET_TEXTS, reason)
     try:
         password = services.reset_account_password(request.user, account)
     except ValidationError as error:
         # Se desactivó con la ventana abierta.
-        return _reset_window(request, account, " ".join(error.messages))
+        reason = " ".join(error.messages)
+        return _confirm_window(request, account, "users/_restablecer.html", RESET_TEXTS, reason)
     return _password_window(request, "Contraseña nueva", account.username, password)
+
+
+def _employee_is_active(account):
+    """`True` o `False` según su empleado; `None` sin empleado."""
+    try:
+        return account.employee.is_active
+    except ObjectDoesNotExist:
+        return None
+
+
+@require_perm("users.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def deactivate(request, pk):
+    """Desactivación desde el menú de la tarjeta (spec 006, US5)."""
+    account = get_object_or_404(selectors.visible_accounts(request.user), pk=pk)
+    # Antes de mirar `HX-Request`: un envío directo sobre la cuenta propia también se niega.
+    services.require_other_account(request.user, account)
+    # La ventana no tiene página propia.
+    if not request.headers.get("HX-Request"):
+        return redirect("users:directory")
+    if request.method != "POST":
+        return _confirm_window(
+            request,
+            account,
+            "users/_desactivar.html",
+            DEACTIVATE_TEXTS,
+            None if account.is_active else ALREADY_INACTIVE,
+            # Con un empleado dado de baja no sería cierto que sigue en el directorio.
+            stays_in_directory=_employee_is_active(account) is True,
+        )
+    if not services.set_account_active(request.user, account, False):
+        return saved(request, ALREADY_INACTIVE, CHANGED_EVENT, level=messages.WARNING)
+    return saved(request, "Cuenta desactivada.", CHANGED_EVENT)
+
+
+@require_perm("users.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def activate(request, pk):
+    """Activación desde el menú de la tarjeta (spec 006, US5)."""
+    account = get_object_or_404(selectors.visible_accounts(request.user), pk=pk)
+    require(request.user, "users.manage", account)
+    # La ventana no tiene página propia.
+    if not request.headers.get("HX-Request"):
+        return redirect("users:directory")
+    reason = None
+    if request.method == "POST":
+        try:
+            if not services.set_account_active(request.user, account, True):
+                return saved(request, ALREADY_ACTIVE, CHANGED_EVENT, level=messages.WARNING)
+            return saved(request, "Cuenta activada.", CHANGED_EVENT)
+        except ValidationError as error:
+            # Su empleado está dado de baja.
+            reason = " ".join(error.messages)
+    elif account.is_active:
+        reason = ALREADY_ACTIVE
+    elif _employee_is_active(account) is False:
+        reason = services.ACCOUNT_EMPLOYEE_INACTIVE
+    return _confirm_window(request, account, "users/_activar.html", ACTIVATE_TEXTS, reason)

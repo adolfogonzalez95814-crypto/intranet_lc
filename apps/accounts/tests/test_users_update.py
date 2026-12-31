@@ -188,9 +188,8 @@ def test_card_menu_offers_edit(client, ti, ana, query):
     assert icons(button) == ["more_vert"]
     (menu,) = [n for n in node.walk() if n.attrs.get("class", "").startswith("dropdown-menu")]
     assert menu.attrs["aria-labelledby"] == f"user-{ana.pk}-menu"
-    option, *others = menu.by_tag("button")
-    # "Restablecer contraseña", solo en las activas (T627).
-    assert [n.attrs["data-ui"] for n in others] == ([] if query else ["card-reset-password"])
+    # Las demás opciones, según el estado, en test_users_status.py.
+    option = menu.by_tag("button")[0]
     assert option.text == "Editar"
     assert icons(option) == ["edit"]
     assert option.attrs == {

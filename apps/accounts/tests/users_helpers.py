@@ -147,12 +147,12 @@ def window_data(page):
     return data
 
 
-def assert_saved(response, text="Cambios guardados."):
+def assert_saved(response, text="Cambios guardados.", level="success"):
     """La ventana guardó: aviso, lista que se vuelve a pedir y ventana cerrada."""
     assert response.status_code == 200
     assert response["HX-Reswap"] == "none"
     assert response["HX-Trigger-After-Swap"] == "users-changed, modal-close"
     assert " ".join(response.content.decode().split()) == (
         '<div id="messages" class="messages" data-ui="messages" role="status"'
-        f' hx-swap-oob="innerHTML"> <div class="alert alert-success">{text}</div> </div>'
+        f' hx-swap-oob="innerHTML"> <div class="alert alert-{level}">{text}</div> </div>'
     )
