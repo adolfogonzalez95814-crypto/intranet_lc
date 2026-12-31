@@ -12,11 +12,12 @@ from apps.employees.selectors import linkable_employees
 from apps.org.selectors import all_branches, all_departments
 
 from .models import User, join_name
-from .services import access_state, link_block, set_password
+from .services import access_state, edit_state, link_block, seen_employee, set_password
 
 GENERIC_LOGIN_ERROR = "Usuario o contraseña incorrectos"
 # Valor de "Sin empleado": la opción sin valor es la de no haber elegido (006 research R7).
 NO_EMPLOYEE = "ninguno"
+NEW_PASSWORD_NOTICE = "Si lo cambia o lo quita, se generará una contraseña nueva."
 # El primero es el inicial.
 ACCOUNT_STATUS_CHOICES = (("activas", "Activas"), ("desactivadas", "Desactivadas"))
 
@@ -119,10 +120,11 @@ class AccountFilterForm(forms.Form):
 
 
 class AccountForm(forms.ModelForm):
-    """Alta desde "Usuarios en sistema" (006 FR-013 a FR-017).
+    """Alta y edición desde "Usuarios en sistema" (006 FR-013 a FR-018).
 
     Es un `ModelForm` para que valgan la normalización, las reglas y la unicidad del modelo. No
-    guarda: `cleaned_data` va a `services.create_account`.
+    guarda: `cleaned_data` va a `services.create_account` o `services.update_account`. Con una
+    cuenta guardada en `instance` es la edición; `own` dice que es la de quien edita.
     """
 
     # La elección se comprueba en `clean_employee`, con sus propios mensajes: un `ChoiceField`
@@ -138,6 +140,8 @@ class AccountForm(forms.ModelForm):
         label="Roles",
         widget=forms.CheckboxSelectMultiple,
     )
+    # Solo al editar: lo que mostró la ventana al abrirse (FR-020).
+    seen_state = forms.CharField(required=False, widget=forms.HiddenInput)
     field_order = ("username", "employee", "first_name", "last_name", "roles")
 
     class Meta:
@@ -149,18 +153,20 @@ class AccountForm(forms.ModelForm):
             "last_name": "Apellidos",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, own=False, **kwargs):
         super().__init__(*args, **kwargs)
-        self._linkable = {str(person.pk): person for person in linkable_employees()}
+        account = self.instance if self.instance.pk else None
+        self._linkable = {str(person.pk): person for person in linkable_employees(account)}
+        self.fields["roles"].queryset = assignable_roles()
+        if account is None:
+            del self.fields["seen_state"]
+        else:
+            self._load(account, own)
         self.fields["employee"].widget.choices = [
             ("", "Seleccione un empleado…"),
             (NO_EMPLOYEE, "Sin empleado"),
-            *(
-                (pk, f"{join_name(p.first_name, p.last_name)} ({p.employee_number})")
-                for pk, p in self._linkable.items()
-            ),
+            *((pk, self._employee_label(person)) for pk, person in self._linkable.items()),
         ]
-        self.fields["roles"].queryset = assignable_roles()
         for name in ("username", "first_name", "last_name"):
             self.fields[name].widget.attrs.update(
                 {"data-ui": f"{name.replace('_', '-')}-input", "autocomplete": "off"}
@@ -168,6 +174,56 @@ class AccountForm(forms.ModelForm):
         self.fields["username"].widget.attrs.update(
             autofocus=True, autocapitalize="none", spellcheck="false"
         )
+
+    def _load(self, account, own):
+        """Datos de la edición. El empleado y los roles se leen una sola vez: lo que se ve y el
+        estado que lo acompaña no pueden diferir."""
+        current = next((p for p in self._linkable.values() if p.user_id == account.pk), None)
+        roles = list(roles_of(account))
+        chosen = [role.pk for role in roles if role.system_key != Role.BASE]
+        self.initial.update(
+            employee=str(current.pk) if current else NO_EMPLOYEE,
+            roles=chosen,
+            seen_state=edit_state(account, current, roles),
+        )
+        if current and not own:
+            self.fields["employee"].help_text = NEW_PASSWORD_NOTICE
+        if own:
+            self._lock_own_fields(current, chosen)
+        if self.is_bound:
+            # El de la ventana puede haber dejado de ser el suyo: que llegue al servicio, que
+            # avisa de que los datos cambiaron, y que no se pierda al volver a dibujar.
+            seen = seen_employee(self.data.get("seen_state"))
+            if seen and self.data.get("employee") == str(seen.pk):
+                self._linkable.setdefault(str(seen.pk), seen)
+
+    def _lock_own_fields(self, current, chosen):
+        """Roles y empleado propios: se ven y no se editan (research R8).
+
+        Solo en el HTML: con `disabled=True`, Django descartaría en silencio un envío manipulado.
+        El navegador no envía un control deshabilitado, así que lo ausente es lo guardado; lo que
+        sí llega pasa al servicio, que lo niega.
+        """
+        stored = {"roles": [str(pk) for pk in chosen]}
+        if current:
+            stored["employee"] = str(current.pk)
+        for name in stored:
+            self.fields[name].widget.attrs["disabled"] = True
+        if self.is_bound:
+            data = self.data.copy()
+            for name, value in stored.items():
+                if name not in data:
+                    # Un `QueryDict` guarda las listas con `setlist`.
+                    put = data.__setitem__
+                    if isinstance(value, list):
+                        put = getattr(data, "setlist", put)
+                    put(name, value)
+            self.data = data
+
+    def _employee_label(self, person):
+        label = f"{join_name(person.first_name, person.last_name)} ({person.employee_number})"
+        # Solo el que la cuenta ya tiene puede estar dado de baja.
+        return label if person.is_active else f"{label} · Dado de baja"
 
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
@@ -184,11 +240,12 @@ class AccountForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        # Sin "Sin empleado", nombre y apellidos ni se ven: se ignoran, también si no valen.
+        # Sin "Sin empleado", nombre y apellidos ni se ven: se ignoran, también si no valen, y
+        # quedan los que la cuenta ya tenía.
         if self["employee"].value() != NO_EMPLOYEE:
             for name in ("first_name", "last_name"):
                 self.errors.pop(name, None)
-                data[name] = ""
+                data[name] = self.initial.get(name) or ""
         return data
 
 

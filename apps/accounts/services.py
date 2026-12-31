@@ -92,6 +92,18 @@ def edit_state(account, employee, roles):
     )
 
 
+def seen_employee(state):
+    """El empleado que mostró la ventana según su `edit_state`, o `None` si no se puede saber.
+
+    `state` llega del navegador: sirve para volver a dibujarlo, nunca para decidir.
+    """
+    try:
+        pk = json.loads(state)[1]
+    except (ValueError, TypeError, LookupError):
+        return None
+    return Employee.objects.filter(pk=pk).first() if isinstance(pk, int) else None
+
+
 def lock_accounts(pks):
     """Bloquea las cuentas indicadas y las devuelve como `{id: cuenta}`, leídas de la BD.
 
