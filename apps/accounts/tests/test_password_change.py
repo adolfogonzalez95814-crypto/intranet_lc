@@ -1,11 +1,15 @@
 """T210: cambio voluntario de contraseña (FR-012–FR-014)."""
 
 import datetime
+import sys
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.signals import got_request_exception
+from django.db import OperationalError, connection
 from django.test import Client
 from django.urls import reverse
+from django.views.debug import ExceptionReporter
 
 from apps.authz.models import Role
 from apps.authz.services import set_user_roles
@@ -240,3 +244,35 @@ def test_a_change_made_while_saving_the_password_survives(
     assert (stored.is_active, stored.is_staff, stored.is_superuser) == state
     assert stored.check_password(NEW)
     assert visitor.get("/admin/").status_code == console
+
+
+# --- T635: la cuenta se bloquea antes de entrar a la vista de Django (006 FR-021) ---
+
+
+@pytest.mark.parametrize("path", ["/cuenta/contrasena/", "/admin/password_change/"])
+def test_if_the_lock_fails_the_error_report_hides_the_passwords(ana, settings, path):
+    settings.DEBUG = False
+    set_user_roles(ana, [Role.objects.get(system_key=Role.IT)])
+    visitor = Client(raise_request_exception=False)
+    visitor.force_login(ana)
+    reports = []
+
+    def keep(sender, request=None, **kwargs):
+        reports.append(ExceptionReporter(request, *sys.exc_info()).get_traceback_text())
+
+    def fail(execute, sql, params, many, context):
+        if "FROM `users`" in sql and "FOR UPDATE" in sql:
+            raise OperationalError("sin bloqueo")
+        return execute(sql, params, many, context)
+
+    got_request_exception.connect(keep)
+    try:
+        with connection.execute_wrapper(fail):
+            data = {"old_password": OLD, "new_password1": NEW, "new_password2": NEW}
+            assert visitor.post(path, data).status_code == 500
+    finally:
+        got_request_exception.disconnect(keep)
+
+    [report] = reports
+    assert "sin bloqueo" in report
+    assert NEW not in report and OLD not in report

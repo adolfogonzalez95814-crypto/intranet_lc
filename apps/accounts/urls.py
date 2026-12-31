@@ -3,6 +3,7 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.urls import path, reverse_lazy
 
 from .forms import LoginForm
+from .views import with_locked_account
 
 
 class PasswordChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
@@ -24,6 +25,6 @@ urlpatterns = [
         ),
         name="login",
     ),
-    path("contrasena/", PasswordChangeView.as_view(), name="password_change"),
+    path("contrasena/", with_locked_account(PasswordChangeView.as_view()), name="password_change"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

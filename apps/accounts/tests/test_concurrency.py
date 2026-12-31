@@ -12,9 +12,12 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
+from django.test import Client
 
 from apps.accounts import services
+from apps.accounts.tests.users_helpers import save_window, shown
 from apps.audit.models import AuditLog
+from apps.authz.authorize import AccessDenied
 from apps.authz.models import Permission, Role, RolePermission, UserRole
 from apps.authz.services import delete_role, save_role, set_user_roles, sync_catalog
 from apps.core.tests.concurrency import (
@@ -494,3 +497,246 @@ def test_the_current_employee_is_read_as_committed_even_under_repeatable_read(ti
     [event] = AuditLog.objects.filter(user=actor)
     new = {"id": chosen.pk, "label": str(chosen)}
     assert event.data == {"changes": {"employee": {"old": None, "new": new}}}
+
+
+# --- T615: dos altas a la vez desde la intranet (006 FR-014, FR-015; research R4) ---
+
+
+@pytest.mark.parametrize(
+    ("usernames", "shared_employee", "field", "message"),
+    [
+        (("mruiz", "MRUIZ"), False, "username", "Ya existe un usuario con ese nombre de usuario."),
+        (("mruiz", "lperez"), True, "employee", "Ese empleado ya tiene usuario."),
+    ],
+    ids=["mismo-usuario", "mismo-empleado"],
+)
+def test_two_creations_that_collide_create_only_the_first(
+    ti_pair, usernames, shared_employee, field, message
+):
+    one, other = ti_pair
+    ana = employee("0001") if shared_employee else None
+
+    def create(actor, username):
+        chosen = Employee.objects.get(pk=ana.pk) if ana else None
+        data = {"username": username, "employee": chosen, "first_name": "", "last_name": ""}
+        services.create_account(User.objects.get(pk=actor.pk), data, [])
+
+    with worker(lambda: create(other, usernames[1])) as second:
+        with transaction.atomic(), paused_before(second, is_audit_insert):
+            create(one, usernames[0])
+
+    assert isinstance(second.error, ValidationError), repr(second.error)
+    assert second.error.message_dict == {field: [message]}
+    created = User.objects.exclude(pk__in=[one.pk, other.pk]).get()
+    assert created.username == "mruiz"
+    if ana:
+        assert Employee.objects.get(pk=ana.pk).user_id == created.pk
+    [event] = AuditLog.objects.filter(action="users.create")
+    assert (event.user_id, event.entity_id) == (one.pk, str(created.pk))
+
+
+# --- T617: ediciones desde la intranet a la vez que otros cambios (006 FR-020, FR-031, FR-037) ---
+
+
+@pytest.mark.parametrize("winner", [0, 1], ids=["gana-id-menor", "gana-id-mayor"])
+def test_two_it_people_removing_each_others_role_from_the_intranet(ti_pair, winner):
+    one, other = ti_pair[winner], ti_pair[1 - winner]
+    windows = {target.pk: shown(target) for target in ti_pair}
+
+    def remove(actor, target):
+        actor, target_now = (User.objects.get(pk=user.pk) for user in (actor, target))
+        save_window(actor, target_now, windows[target.pk], roles=[])
+
+    with worker(lambda: remove(other, one)) as second:
+        with transaction.atomic(), paused_before(second):
+            remove(one, other)
+
+    assert isinstance(second.error, AccessDenied), repr(second.error)
+    assert active_it_accounts() == [one.pk]
+    [event] = AuditLog.objects.all()
+    assert (event.action, event.user_id, event.entity_id) == (
+        "users.update",
+        one.pk,
+        str(other.pk),
+    )
+
+
+@pytest.mark.parametrize("leaving", ["actual", "nuevo"])
+@pytest.mark.parametrize("order", ["baja-primero", "cambio-primero"])
+def test_changing_the_employee_while_one_of_them_leaves(ti_pair, order, leaving):
+    remover, editor = ti_pair
+    target = User.objects.create_user("mruiz", password="clave-Segura-123")
+    set_user_roles(target, [])
+    current, new = employee("0001", user=target), employee("0002")
+    gone = current if leaving == "actual" else new
+    window = shown(target)
+    window[1]["employee"] = Employee.objects.get(pk=new.pk)  # leído antes de la baja
+
+    def change():
+        actor, stored = User.objects.get(pk=editor.pk), User.objects.get(pk=target.pk)
+        save_window(actor, stored, window)
+
+    def remove():
+        leave(remover, gone)
+
+    first, late = (remove, change) if order == "baja-primero" else (change, remove)
+    with worker(late) as second:
+        with transaction.atomic(), paused_before(second, is_audit_insert):
+            first()
+
+    stored = User.objects.get(pk=target.pk)
+    linked_now = Employee.objects.filter(user=target).get()
+    assert_no_active_account_of_who_left()
+    actions = sorted(AuditLog.objects.values_list("action", flat=True))
+    if order == "cambio-primero":
+        assert_rejected(second, "La cuenta de este empleado acaba de cambiar")
+        assert (linked_now.pk, stored.is_active) == (new.pk, True)
+        assert Employee.objects.get(pk=gone.pk).is_active
+        assert actions == ["users.reset_password", "users.update"]
+        return
+    expected = "cambiaron mientras la editaba" if leaving == "actual" else "está dado de baja"
+    assert_rejected(second, expected)
+    assert linked_now.pk == current.pk
+    assert stored.check_password("clave-Segura-123")
+    assert "users.reset_password" not in actions
+    assert not AuditLog.objects.filter(user=editor).exists()
+
+
+@pytest.mark.parametrize("field", ["username", "first_name"])
+def test_the_intranet_saves_nothing_if_the_console_saved_first(ti_pair, field):
+    """La consola solo compara roles y estado; la intranet, todo lo que mostró la ventana."""
+    console, intranet = ti_pair
+    target = User.objects.create_user("mruiz")
+    set_user_roles(target, [])
+    window = shown(target)
+
+    def save_in_console():
+        user = User.objects.get(pk=target.pk)
+        setattr(user, field, "consola")
+        services.update_user(User.objects.get(pk=console.pk), user, None, [])
+
+    def save_in_intranet():
+        actor, user = User.objects.get(pk=intranet.pk), User.objects.get(pk=target.pk)
+        save_window(actor, user, window, last_name="Intranet")
+
+    with worker(save_in_intranet) as second:
+        with transaction.atomic(), paused_before(second):
+            save_in_console()
+
+    assert_rejected(second, "cambiaron mientras la editaba")
+    stored = User.objects.get(pk=target.pk)
+    assert (getattr(stored, field), stored.last_name) == ("consola", "")
+    [event] = AuditLog.objects.all()
+    assert event.user_id == console.pk
+
+
+# --- T619: desactivarse mutuamente desde la intranet (006 FR-031, SC-007) ---
+
+
+@pytest.mark.parametrize("winner", [0, 1], ids=["gana-id-menor", "gana-id-mayor"])
+def test_two_it_people_deactivating_each_other_from_the_intranet(ti_pair, winner):
+    one, other = ti_pair[winner], ti_pair[1 - winner]
+
+    def switch_off(actor, target):
+        actor, target = (User.objects.get(pk=user.pk) for user in (actor, target))
+        services.set_account_active(actor, target, False)
+
+    with worker(lambda: switch_off(other, one)) as second:
+        with transaction.atomic(), paused_before(second):
+            switch_off(one, other)
+
+    assert isinstance(second.error, AccessDenied), repr(second.error)
+    assert active_it_accounts() == [one.pk]
+    [event] = AuditLog.objects.all()
+    assert (event.action, event.user_id, event.entity_id) == (
+        "users.update",
+        one.pk,
+        str(other.pk),
+    )
+
+
+# --- T620: orden de los bloqueos y transacción propia de los servicios de la intranet ---
+
+
+@pytest.mark.parametrize("operation", ["editar", "desactivar"])
+def test_the_intranet_locks_the_account_before_its_employee(ti_pair, operation):
+    """Con la cuenta ocupada, su empleado sigue libre: así no hay interbloqueo."""
+    actor, _ = ti_pair
+    target = User.objects.create_user("mruiz")
+    set_user_roles(target, [])
+    person = employee("0001", user=target)
+
+    def write():
+        who, stored = User.objects.get(pk=actor.pk), User.objects.get(pk=target.pk)
+        if operation == "editar":
+            save_window(who, stored, username="nuevo")
+        else:
+            services.set_account_active(who, stored, False)
+
+    with worker(write) as second:
+        with transaction.atomic():
+            User.objects.select_for_update().get(pk=target.pk)
+            second.start()
+            wait_until_blocked(second)
+            # Falla al instante si el hilo ya bloqueó al empleado.
+            Employee.objects.select_for_update(nowait=True).get(pk=person.pk)
+
+    assert second.error is None, repr(second.error)
+
+
+def test_a_reset_from_the_intranet_opens_its_own_transaction(ti_pair):
+    """Las demás pruebas corren dentro de una transacción y no notarían que falta."""
+    actor, target = ti_pair
+
+    password = services.reset_account_password(actor, target)
+
+    assert User.objects.get(pk=target.pk).check_password(password)
+    assert AuditLog.objects.filter(action="users.reset_password").count() == 1
+
+
+# --- T635: cambiar la propia contraseña no deshace lo que TI hizo a la vez (006 FR-037, SC-007) ---
+
+OLD, NEW = "clave-Vieja-123", "clave-Nueva-456-xyz"
+
+
+def is_password_update(sql):
+    return sql.startswith("UPDATE `users`") and "`password`" in sql
+
+
+@pytest.mark.parametrize("order", ["persona-primero", "ti-primero"])
+@pytest.mark.parametrize("path", ["/cuenta/contrasena/", "/admin/password_change/"])
+def test_changing_the_own_password_never_undoes_what_it_did_meanwhile(ti_pair, path, order):
+    """TI le quita el empleado y el nombre a la cuenta: manda la contraseña que vio TI."""
+    editor, target = ti_pair
+    target.set_password(OLD)
+    target.save()
+    employee("0001", user=target)
+    visitor = Client()
+    visitor.force_login(target)
+    shown_to_it, answers = [], []
+
+    def change_own_password():
+        data = {"old_password": OLD, "new_password1": NEW, "new_password2": NEW}
+        answers.append(visitor.post(path, data).status_code)
+
+    def take_the_account():
+        actor, stored = User.objects.get(pk=editor.pk), User.objects.get(pk=target.pk)
+        shown_to_it.append(save_window(actor, stored, employee=None, username="nuevo"))
+
+    if order == "persona-primero":
+        with worker(take_the_account) as second:
+            with paused_before(second, is_password_update):
+                change_own_password()
+    else:
+        with worker(change_own_password) as second:
+            with transaction.atomic(), paused_before(second, is_audit_insert):
+                take_the_account()
+
+    assert second.error is None, repr(second.error)
+    # Quien llegó tarde ve el error de siempre: la contraseña actual ya no es la suya.
+    assert answers == [302 if order == "persona-primero" else 200]
+    stored = User.objects.get(pk=target.pk)
+    assert stored.check_password(shown_to_it[0])
+    assert not stored.check_password(NEW)
+    assert stored.username == "nuevo"
+    assert visitor.get("/").status_code == 302  # su sesión ya no sirve

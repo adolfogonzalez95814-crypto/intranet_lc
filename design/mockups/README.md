@@ -355,9 +355,9 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 
 - Las tres llevan la descripción "Revise las consecuencias antes de confirmar." y "Cancelar" en el estilo secundario, con el foco inicial. La pregunta nombra el usuario y la persona.
 - **Restablecer:** título "Restablecer Contraseña", ícono `lock_reset`, "¿Restablecer la contraseña de ana.lopez (Ana López)?". Consecuencias: "La contraseña actual dejará de servir." y "Se cerrarán sus sesiones.". Botón "Restablecer" en `--color-primary`.
-- **Desactivar:** título "Desactivar Usuario", ícono `person_off`, "¿Desactivar a ana.lopez (Ana López)?". Consecuencias: "La persona ya no podrá entrar a la intranet.", "Se cerrarán sus sesiones." y, solo con empleado, "Seguirá en el directorio de empleados.". Botón "Desactivar" en `--color-danger`.
+- **Desactivar:** título "Desactivar Usuario", ícono `person_off`, "¿Desactivar a ana.lopez (Ana López)?". Consecuencias: "La persona ya no podrá entrar a la intranet.", "Se cerrarán sus sesiones." y, solo si su empleado está activo, "Seguirá en el directorio de empleados.". Botón "Desactivar" en `--color-danger`.
 - **Activar:** título "Activar Usuario", ícono `person_check`, "¿Activar a ana.lopez (Ana López)?". Consecuencia: "Entrará con su contraseña de siempre.". Botón "Activar" en `--color-primary`.
-- **Variante bloqueada** (sin consecuencias y solo "Cerrar", además de la X): al activar una cuenta cuyo empleado está dado de baja, "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."; si la cuenta cambió de estado, "Esta cuenta ya está activa." o "Esta cuenta ya está desactivada.".
+- **Variante bloqueada** (sin consecuencias y solo "Cerrar", además de la X), con la descripción "No se puede restablecer la contraseña de esta cuenta.", "No se puede desactivar esta cuenta." o "No se puede activar esta cuenta.": al restablecer en una cuenta desactivada, "Esta cuenta está desactivada; actívela primero."; al activar una cuenta cuyo empleado está dado de baja, "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."; si la cuenta cambió de estado, "Esta cuenta ya está activa." o "Esta cuenta ya está desactivada.".
 
 ## Pantallas sin boceto
 

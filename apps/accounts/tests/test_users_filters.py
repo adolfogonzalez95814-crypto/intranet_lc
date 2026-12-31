@@ -170,7 +170,6 @@ def test_filter_strip(client, viewer, company):
     assert controls(page) == CLEAN
     (noscript,) = form.by_tag("noscript")
     assert noscript.text == "Aplicar filtros"
-    assert page.all("user-new") == []
 
 
 def test_clear_filters_replaces_the_screen_and_keeps_the_size(client, viewer):

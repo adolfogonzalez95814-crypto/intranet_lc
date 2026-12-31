@@ -248,6 +248,30 @@
       "sessions": 9,
       "memories": 2,
       "prompts": 0
+    },
+    {
+      "id": "54226a3d",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-26T13:51:35.9870008Z",
+      "sessions": 1,
+      "memories": 2,
+      "prompts": 0
+    },
+    {
+      "id": "16707b7b",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-26T18:01:14.0807961Z",
+      "sessions": 11,
+      "memories": 3,
+      "prompts": 0
+    },
+    {
+      "id": "8d1ef5bd",
+      "created_by": "AGonzalez",
+      "created_at": "2026-12-31T19:02:24.8864642Z",
+      "sessions": 23,
+      "memories": 4,
+      "prompts": 0
     }
   ]
 }

@@ -1,0 +1,8 @@
+{# Cuerpo y pie de una confirmación que no se puede hacer: explica y solo deja cerrar. #}
+<div class="window__body">
+  <p class="window__lead">{{ account_label }}</p>
+  <p class="window__reason" data-ui="block-reason">{{ block_reason }}</p>
+</div>
+<div class="window__footer" data-ui="modal-footer">
+  <button type="button" class="window__cancel" data-bs-dismiss="modal" data-ui="modal-cancel" autofocus>Cerrar</button>
+</div>

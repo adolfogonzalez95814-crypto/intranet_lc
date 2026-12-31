@@ -8,7 +8,9 @@ from django.db.models import Q
 from django.template import Context, Template
 from django.test import RequestFactory
 
+from apps.accounts import services
 from apps.accounts.models import User
+from apps.accounts.tests.users_helpers import save_window
 from apps.authz import rules
 from apps.authz.authorize import AccessDenied, authorize, require
 from apps.authz.decorators import require_perm
@@ -209,6 +211,39 @@ def test_row_33_the_permission_given_to_another_role_does_not_work(org):
     again = User.objects.get(username="rh")
 
     assert doors(again, org.users["ana"]) == opened()
+
+
+def test_row_34_it_cannot_deactivate_their_own_account_in_the_intranet(org):
+    user = org.users["ti"]
+
+    with pytest.raises(AccessDenied) as denied:
+        services.set_account_active(user, user, False)
+
+    assert denied.value.perm == MANAGE
+    assert User.objects.get(pk=user.pk).is_active
+
+
+def test_row_35_it_cannot_reset_their_own_password_in_the_intranet(org):
+    user = org.users["ti"]
+    before = User.objects.get(pk=user.pk).password
+
+    with pytest.raises(AccessDenied) as denied:
+        services.reset_account_password(user, user)
+
+    assert denied.value.perm == MANAGE
+    assert User.objects.get(pk=user.pk).password == before
+
+
+@pytest.mark.parametrize("names", [[], ["TI", "RH"]], ids=["quitarse-ti", "darse-otro"])
+def test_row_36_it_cannot_change_their_own_roles_in_the_intranet(org, names):
+    user = org.users["ti"]
+    before = list(UserRole.objects.order_by("pk").values_list("user_id", "role_id"))
+
+    with pytest.raises(AccessDenied) as denied:
+        save_window(user, user, roles=list(Role.objects.filter(name__in=names)))
+
+    assert denied.value.perm == MANAGE
+    assert list(UserRole.objects.order_by("pk").values_list("user_id", "role_id")) == before
 
 
 def test_direct_manager_rule_only_grants_viewing_direct_reports(base_role_004, org):

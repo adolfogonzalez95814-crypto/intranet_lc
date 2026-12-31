@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Aprobada (2026-12-25)
+**Status**: Implementada (2026-12-31)
 
 **Input**: User description: "para la 006. La rama nueva sale de main. realiza las preguntas necesarias para desarrollar a detalle la spec"
 
@@ -319,7 +319,7 @@ que no entra; activarla y comprobar que entra con su contraseña de siempre.
   y las consecuencias: la contraseña actual deja de servir y se cierran sus sesiones. Al confirmar,
   genera otra y la muestra como en FR-021. No se ofrece en cuentas desactivadas.
 - **FR-023**: "Desactivar" DEBE pedir confirmación con sus consecuencias: la persona ya no podrá entrar,
-  se cerrarán sus sesiones y, si tiene empleado, seguirá en el directorio. El acceso se corta de
+  se cerrarán sus sesiones y, si su empleado está activo, seguirá en el directorio. El acceso se corta de
   inmediato. No borra la cuenta, sus roles ni su vínculo.
 - **FR-024**: "Activar" DEBE pedir confirmación y avisar que la persona entrará con su contraseña de
   siempre. Si su empleado está dado de baja, NO DEBE permitirse, con el mensaje de la 005 ("El empleado

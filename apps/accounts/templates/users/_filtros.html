@@ -1,4 +1,4 @@
-{# El formulario pide, y no cada campo: así van juntos sus valores y el "Mostrar" de la paginación. #}
+{% load authz %}{# El formulario pide, y no cada campo: así van juntos sus valores y el "Mostrar" de la paginación. #}
 <form class="directory__filters" id="user-filters" data-ui="filters" role="search" method="get" action="{% url 'users:directory' %}" autocomplete="off" hx-get="{% url 'users:directory' %}" hx-trigger="input changed delay:300ms from:#filter-search, change from:#filter-role, change from:#filter-branch, change from:#filter-department, change from:#filter-status, submit">
   <div class="directory__field directory__field--search">
     <label class="visually-hidden" for="filter-search">Buscar usuarios</label>
@@ -52,5 +52,12 @@
     <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
     <span>Limpiar filtros</span>
   </button>
+  {% if_can "users.manage" %}
+    {# Pide el formulario para la ventana común: no hereda nada de lo que `#user-directory` usa en la lista. #}
+    <button type="button" class="directory__new" id="user-new" data-ui="user-new" hx-get="{% url 'users:create' %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+      <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+      <span>+ Nuevo Usuario</span>
+    </button>
+  {% endif_can %}
   <noscript><button type="submit">Aplicar filtros</button></noscript>
 </form>

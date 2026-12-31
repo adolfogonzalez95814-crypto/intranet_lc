@@ -56,6 +56,8 @@
   // quedarse abierta con lo que ya se guardó. En ese caso se cierra al terminar de abrirse.
   var opening = false;
   var closeWhenShown = false;
+  var contentAt = 0;
+  var closed = null;
 
   function focusField() {
     var field = content.querySelector('[aria-invalid="true"], .error-card a') ||
@@ -67,6 +69,7 @@
   // quedar en el primer campo que falla.
   content.addEventListener("htmx:afterSettle", function (event) {
     if (event.detail.target !== content || !content.children.length) return;
+    contentAt = event.timeStamp;
     var source = event.detail.requestConfig.elt;
     // Con errores, quien pidió es el formulario ya reemplazado: no es quien abrió la ventana.
     if (source.isConnected && !content.contains(source)) {
@@ -74,11 +77,39 @@
       var menu = source.closest(".dropdown-menu");
       openerId = menu ? menu.getAttribute("aria-labelledby") : source.id;
     }
+    if (content.inert) return; // se está cerrando: lo que haya llegado se abre al terminar
     if (element.classList.contains("show")) focusField();
     else {
       opening = true;
       modal.show();
     }
+  });
+  function close() {
+    if (opening) closeWhenShown = true;
+    else modal.hide();
+  }
+  // Con `data-keep-open` (algo que solo se muestra una vez) la ventana no se cierra, ni con Escape,
+  // hasta que se pulsa su botón `data-modal-done`.
+  element.addEventListener("hide.bs.modal", function (event) {
+    if (content.querySelector("[data-keep-open]")) event.preventDefault();
+    else {
+      // Mientras se cierra, el formulario sigue a la vista: otro clic lo enviaría de nuevo.
+      content.inert = true;
+      closed = content.firstElementChild;
+    }
+  });
+  // Una respuesta que venía en camino (otra opción pulsada antes) no debe taparlo.
+  content.addEventListener("htmx:beforeSwap", function (event) {
+    if (content.querySelector("[data-keep-open]")) event.detail.shouldSwap = false;
+  });
+  content.addEventListener("click", function (event) {
+    if (!event.target.closest("[data-modal-done]")) return;
+    // "Listo" aparece donde estaba el botón que guardó: el segundo clic de un doble clic, o Enter
+    // sostenido, lo pulsaría antes de que nadie leyera la contraseña.
+    if (event.timeStamp - contentAt < 1000) return;
+    var kept = content.querySelector("[data-keep-open]");
+    if (kept) kept.removeAttribute("data-keep-open");
+    close();
   });
   element.addEventListener("shown.bs.modal", function () {
     opening = false;
@@ -87,6 +118,13 @@
     closeWhenShown = false;
   });
   element.addEventListener("hidden.bs.modal", function () {
+    content.inert = false;
+    // Mientras se cerraba llegó otro contenido; una contraseña se perdería sin que nadie la viera.
+    if (content.firstElementChild !== closed) {
+      opening = true;
+      modal.show();
+      return;
+    }
     content.replaceChildren();
     // Por su `id`: al guardar, la lista se redibuja y el botón puede ser otro.
     var opener = openerId && document.getElementById(openerId);
@@ -97,7 +135,6 @@
     // Si se cerró a mano con el guardado en camino, el formulario ya no está y htmx avisa desde
     // `body`: esa respuesta no debe cerrar otra ventana que se haya abierto después.
     if (!content.contains(event.target)) return;
-    if (opening) closeWhenShown = true;
-    else modal.hide();
+    close();
   });
 })();

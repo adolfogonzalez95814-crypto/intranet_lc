@@ -1,8 +1,48 @@
-<li class="employee-card" data-ui="user-card">
+{% load authz %}<li class="employee-card" data-ui="user-card">
   <div class="employee-card__avatar" data-ui="card-avatar"><span class="material-symbols-outlined" aria-hidden="true">person</span></div>
   {# `title`: el CSS recorta los textos largos. #}
   <h3 class="employee-card__name" data-ui="card-username" title="{{ account.username }}">{{ account.username }}</h3>
   <span class="employee-card__position" data-ui="card-roles" title="{{ account.role_label }}">{{ account.role_label }}</span>
+  {% if_can "users.manage" %}
+    {# El `id` del botón nombra al menú y es adonde vuelve el foco al cerrar la ventana (`app.js`). Cada opción pide para la ventana común: no hereda nada de lo que `#user-directory` usa en la lista. #}
+    <div class="employee-card__menu dropdown">
+      <button type="button" class="employee-card__menu-button" id="user-{{ account.pk }}-menu" data-ui="card-menu" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Opciones de {{ account.username }}">
+        <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="user-{{ account.pk }}-menu">
+        <li>
+          <button type="button" class="dropdown-item" data-ui="card-edit" hx-get="{% url 'users:update' account.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            <span>Editar</span>
+          </button>
+        </li>
+        {# En la propia solo se edita (B7): la contraseña se cambia en "Cambiar contraseña", que pide la actual. #}
+        {% if account.pk != request.user.pk %}
+          {% if account.is_active %}
+          <li>
+            <button type="button" class="dropdown-item" data-ui="card-reset-password" hx-get="{% url 'users:reset_password' account.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+              <span class="material-symbols-outlined" aria-hidden="true">lock_reset</span>
+              <span>Restablecer contraseña</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="dropdown-item" data-ui="card-deactivate" hx-get="{% url 'users:deactivate' account.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+              <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+              <span>Desactivar</span>
+            </button>
+          </li>
+          {% else %}
+          <li>
+            <button type="button" class="dropdown-item" data-ui="card-activate" hx-get="{% url 'users:activate' account.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-sync="this:drop">
+              <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
+              <span>Activar</span>
+            </button>
+          </li>
+          {% endif %}
+        {% endif %}
+      </ul>
+    </div>
+  {% endif_can %}
   {# Sin empleado, `person` queda vacío y cada dato cae en su texto. #}
   {% with person=account.employee %}
   <div class="employee-card__data" data-ui="card-data">

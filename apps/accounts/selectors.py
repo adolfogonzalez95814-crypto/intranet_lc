@@ -30,10 +30,14 @@ def user_for_login(identifier):
     return users.filter(username=identifier).first()
 
 
+def visible_accounts(user):
+    """Cuentas que `user` puede ver. Es la única puerta de lectura del catálogo."""
+    return get_user_model().objects.filter(scope_filter(user, "users.view", "user"))
+
+
 def account_directory(user, *, q="", role=None, branch=None, department=None, active=True):
     """Cuentas que `user` puede ver, con la búsqueda y los filtros (todos se cumplen)."""
-    users = get_user_model().objects
-    accounts = users.filter(scope_filter(user, "users.view", "user"), is_active=active)
+    accounts = visible_accounts(user).filter(is_active=active)
     # Por palabras, para que "Ana López" combine nombre y apellidos. Mayúsculas y acentos los
     # ignora la intercalación de MySQL.
     for word in q.split():
