@@ -353,7 +353,13 @@ contraseña de siempre.
   - **Aceptado**: en la cuenta propia, otro empleado enviado con un estado de ventana falso responde "los datos
     cambiaron", sin `DENY` y sin guardar nada: no se distingue de una ventana vieja (T617). Y un envío sin HTMX sobre
     una cuenta ajena vuelve a la lista sin guardar: quien lo envía sí tiene permiso.
-- [ ] T633 Rendimiento con 2,000 cuentas según `specs/006-catalogo-usuarios/quickstart.md` §6, en una BD descartable: abrir, buscar, filtrar por rol, cambiar de página y abrir "+ Nuevo Usuario", con 48 tarjetas. Menos de 1 segundo cada uno y a lo más 14 consultas por petición de la lista. Las medidas se anotan aquí; si falta un índice, se detiene y se consulta, porque el plan no prevé cambios de tablas (SC-008)
+- [X] T633 Rendimiento con 2,000 cuentas según `specs/006-catalogo-usuarios/quickstart.md` §6, en una BD descartable: abrir, buscar, filtrar por rol, cambiar de página y abrir "+ Nuevo Usuario", con 48 tarjetas. Menos de 1 segundo cada uno y a lo más 14 consultas por petición de la lista. Las medidas se anotan aquí; si falta un índice, se detiene y se consulta, porque el plan no prevé cambios de tablas (SC-008)
+  - **Resultado (2026-12-31)**: SC-008 cumplido sin índices nuevos. Con 2,000 cuentas (1,899 activas), 48 tarjetas y el
+    servidor en el mismo equipo, medianas de cinco medidas en el navegador: abrir la pestaña, 240 ms; buscar "lopez",
+    429 ms, de los que 311 son la espera del campo; filtrar por rol, 126 ms; cambiar de página, 175 ms;
+    "Desactivadas", 110 ms; y "+ Nuevo Usuario", 111 ms más la animación, con 315 empleados en la lista. El máximo de
+    todas fue 565 ms. La lista usa 12 consultas con cualquier filtro. Falta medirlo en el NAS, con la red y el MySQL
+    aparte.
 - [ ] T634 Recorrido completo de `specs/006-catalogo-usuarios/quickstart.md` (§1 a §5), incluida la migración sobre una BD con la 005 y los tiempos de SC-001 a SC-003; ruff y cobertura (`apps/authz` 100 %, resto ≥ 80 %); capturas completas; comprobar que los documentos de FR-036 dicen lo que se construyó; estado de la 006 en `CONTEXTO_PROYECTO.md` §4, "Status" de `spec.md` en "Implementada" con su fecha y casillas de este archivo
 
 ---
