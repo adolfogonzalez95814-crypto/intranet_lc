@@ -6,7 +6,7 @@ Intranet corporativa de Lopez Castro. Monolito Django 5.2 + HTMX + Bootstrap 5.3
 
 - Python 3.13 y [uv](https://docs.astral.sh/uv/)
 - Docker (solo para el MySQL local de desarrollo)
-- En macOS, lo necesario para compilar `mysqlclient`, que solo trae versión compilada para Windows:
+- En macOS, lo necesario para compilar `mysqlclient`, que solo trae versión compilada para Windows. El `export` vale solo para esa terminal; para que quede fijo, agrégalo a `~/.zshrc`:
 
   ```bash
   xcode-select --install

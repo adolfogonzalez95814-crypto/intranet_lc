@@ -84,10 +84,10 @@ Toda historia con interfaz, **con o sin boceto**, tiene en su `spec.md` una **re
 ## Rituales de sesión
 
 - **Inicio:** traer lo último (abajo) → `mem_context` → fase activa de `tasks.md` → nada más hasta necesitarlo.
-- **Cierre:** marcar tareas → `mem_session_summary` → `engram sync` → incluir `.engram/` en el último commit de la sesión (o `chore(engram): sync` si ya no hay cambios de código) → recordar al usuario el `git push`: sin él, el otro equipo no ve nada.
+- **Cierre:** marcar tareas → `mem_session_summary` → `engram sync` → leer el paquete nuevo y comprobar que no lleve datos de la organización (el repositorio es público) → incluir `.engram/` en el último commit de la sesión (o `chore(engram): sync` si ya no hay cambios de código) → recordar al usuario el `git push`: sin él, el otro equipo no ve nada.
 
 **El usuario alterna entre Windows y una Mac.** Para no chocar:
-- **Traer lo último:** `git fetch`; si la rama está atrás, `git pull --ff-only` y `engram sync --import`. Si el pull falla, porque las ramas divergieron o hay cambios locales que chocan, no lo resuelvas solo: explícalo y pregunta.
+- **Traer lo último:** `git fetch`; si la rama está atrás, `git pull --ff-only`; y siempre `engram sync --import`, porque el usuario pudo haber hecho el pull. Si el pull falla, porque las ramas divergieron o hay cambios locales que chocan, no lo resuelvas solo: explícalo y pregunta.
 - **Una rama se trabaja en un solo equipo a la vez.** Se cambia de equipo con todo en commit y push hecho.
 - Los comandos y rutas de specs y documentos deben valer en los dos sistemas.
 - Preparar un equipo nuevo: `CONTEXTO_PROYECTO.md` §3.
