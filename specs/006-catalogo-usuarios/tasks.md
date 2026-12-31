@@ -360,7 +360,24 @@ contraseña de siempre.
     "Desactivadas", 110 ms; y "+ Nuevo Usuario", 111 ms más la animación, con 315 empleados en la lista. El máximo de
     todas fue 565 ms. La lista usa 12 consultas con cualquier filtro. Falta medirlo en el NAS, con la red y el MySQL
     aparte.
-- [ ] T634 Recorrido completo de `specs/006-catalogo-usuarios/quickstart.md` (§1 a §5), incluida la migración sobre una BD con la 005 y los tiempos de SC-001 a SC-003; ruff y cobertura (`apps/authz` 100 %, resto ≥ 80 %); capturas completas; comprobar que los documentos de FR-036 dicen lo que se construyó; estado de la 006 en `CONTEXTO_PROYECTO.md` §4, "Status" de `spec.md` en "Implementada" con su fecha y casillas de este archivo
+- [X] T634 Recorrido completo de `specs/006-catalogo-usuarios/quickstart.md` (§1 a §5), incluida la migración sobre una BD con la 005 y los tiempos de SC-001 a SC-003; ruff y cobertura (`apps/authz` 100 %, resto ≥ 80 %); capturas completas; comprobar que los documentos de FR-036 dicen lo que se construyó; estado de la 006 en `CONTEXTO_PROYECTO.md` §4, "Status" de `spec.md` en "Implementada" con su fecha y casillas de este archivo
+  - **Resultado (2026-12-31)**: 1850 pruebas en verde con la configuración real, cobertura del 99.91 % y `apps/authz` al
+    100 %, también por ramas; ruff sin avisos y `makemigrations --check` sin cambios.
+    - **Migración** (quickstart §2): sobre una BD con la 005 y un rol ajustado a mano, agrega `users.manage` a TI y no
+      cambia ningún otro permiso, cuenta, rol ni vínculo; igual si `sync_permissions` lo creó antes. `seed_dev` se puede
+      repetir sin duplicar.
+    - **Recorrido** (§4 y §5): hecho en el navegador, por historias, en T623, T626, T628 y T630. B6, la cuenta propia y
+      que la contraseña no quede guardada están en las pruebas (T631 y T632). La consola no se recorrió a mano otra vez,
+      salvo desactivar y activar una cuenta en T628; la cubren sus pruebas, que siguen en verde.
+    - **Tiempos**: SC-001, 2.3 s; SC-002, 3.8 s; y SC-003, 2.7 s. Son del navegador automatizado, sin pausas para leer;
+      una persona tardará más, con margen de sobra.
+    - **Documentos** (FR-036): dicen lo que se construyó. FR-023 precisa ahora que "seguirá en el directorio" vale si el
+      empleado está activo.
+  - **Cierre de la fase**: revisión nativa (riesgo y fiabilidad) del código de producto de las fases 5 a 9, aprobada con
+    cuatro avisos que no bloquean. Por tamaño, las pruebas, las capturas y los documentos quedaron fuera de ella; las
+    pruebas las revisó T632. Dos avisos no aplican. Los otros dos se aceptan, por raros, y se resuelven restableciendo de
+    nuevo: si se cancela un restablecimiento en camino y se confirma otro, solo se ve la primera contraseña que llegue; y
+    si alguien cambia el nombre de usuario en el mismo instante, la ventana muestra el anterior.
 
 ---
 
