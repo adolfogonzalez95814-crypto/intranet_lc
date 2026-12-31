@@ -1499,11 +1499,24 @@ a.pagination-bar__step:hover {
   margin: 0;
   accent-color: var(--color-primary);
 }
-/* En la cuenta propia, roles y empleado se ven sin poder cambiarse. */
-[data-ui="user-form"] select:disabled,
+/* En la cuenta propia, roles y empleado se ven sin poder cambiarse. El empleado, como un dato: con
+   fondo, flecha y gris parecería una lista sin elegir. */
+[data-ui="user-form"] select:disabled {
+  background-color: transparent;
+  color: var(--color-text);
+  opacity: 1;
+  cursor: default;
+}
+.form-field__control:has(select:disabled) .form-field__arrow {
+  display: none;
+}
 .role-list__option:has(input:disabled) {
   color: var(--color-text-muted);
   cursor: default;
+}
+/* El aviso general va antes de los campos, con la misma separación que hay entre ellos. */
+[data-ui="user-form"] .window__body > .form-field {
+  margin-bottom: var(--space-md);
 }
 .role-list__notice {
   color: var(--color-text-muted);

@@ -262,13 +262,21 @@ sesión y ver su nombre y su rol en la barra lateral.
 comprobar que las pierde.
 
 - [X] T624 [US3] Tests RED en `apps/accounts/tests/test_users_forms.py` y modo edición de `AccountForm` en `apps/accounts/forms.py`: datos cargados; "Empleado" ofrece además el actual; lo que la cuenta tenía al abrir (usuario, empleado, nombre, roles y estado), resumido en un campo oculto; una cuenta con empleado conserva su propio nombre y lo ofrece al elegir "Sin empleado". En la cuenta propia, los roles y el empleado que ya tiene se dibujan deshabilitados; si no llegan, valen los guardados, y si llegan distintos pasan al servicio, nunca se descartan en silencio (research R8; FR-013, FR-015, FR-016, FR-018, FR-037)
-  - **Resultado (2026-12-31)**: 28 pruebas nuevas. En la cuenta propia, lo que el navegador no envía vale lo guardado
+  - **Resultado (2026-12-31)**: 22 pruebas nuevas. En la cuenta propia, lo que el navegador no envía vale lo guardado
     en ese momento. Si el empleado con el que se abrió la ventana ya no es el de la cuenta, el formulario lo deja pasar
     para que el servicio avise de que los datos cambiaron, en lugar de culpar al campo.
 - [X] T625 [US3] Tests RED en `apps/accounts/tests/test_users_update.py` (nuevo) y edición en `/usuarios/<id>/editar/`: vista `update` con las mismas protecciones de T622, ruta, `_formulario.html` con el título, la descripción y el botón de edición y el aviso `employee-notice`, y menú ⋮ con "Editar" en `_tarjeta.html` (`{% if_can "users.manage" %}`), con las clases del directorio. Si cambió el empleado, responde `_contrasena.html`; si no, cierra la ventana con "Cambios guardados." y la lista conserva búsqueda, filtros y página. Casos: escenarios 1 a 6, con las sesiones reales de la otra persona (rol nuevo en su siguiente petición; sesión, contraseña y correo anteriores sin acceso); envío manipulado de la cuenta propia: 403, sin cambios y con `DENY`; cambio en dos pasos por "Sin empleado"; primera vinculación; quien edita pierde el rol TI con la ventana abierta; empleado que recibió cuenta o baja entre medias; otra persona cambió el empleado con la ventana abierta y aquí solo se marca un rol: aviso en `form-error`, y el nuevo empleado conserva su acceso; la advertencia junto a "Empleado" sale solo si la cuenta tiene empleado; misma prueba de fugas de T622 (FR-012, FR-013, FR-018 a FR-020, FR-029, FR-030, FR-037; SC-007)
-  - **Resultado (2026-12-31)**: 39 pruebas nuevas; 1746 en verde. La cuenta se carga con `visible_accounts`, que ahora
+  - **Resultado (2026-12-31)**: 45 pruebas nuevas; 1746 en verde. La cuenta se carga con `visible_accounts`, que ahora
     usa también la lista: con `users.manage` y sin `users.view`, la dirección responde 404, como en el directorio.
-- [ ] T626 [US3] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-edicion.png` y `menu-tarjeta.png` y la sección 006 de `design/mockups/README.md` (criterios 7 y 8): menú ⋮, edición de otra cuenta y de la propia, con sus campos deshabilitados, y contraseña nueva tras cambiar el empleado. Capturas `ventana-edicion*.png` en `specs/006-catalogo-usuarios/capturas/`
+- [X] T626 [US3] Verificación visual con `ui-verifier` contra `specs/005-empleados/capturas/ventana-edicion.png` y `menu-tarjeta.png` y la sección 006 de `design/mockups/README.md` (criterios 7 y 8): menú ⋮, edición de otra cuenta y de la propia, con sus campos deshabilitados, y contraseña nueva tras cambiar el empleado. Capturas `ventana-edicion*.png` en `specs/006-catalogo-usuarios/capturas/`
+  - **Resultado (2026-12-31)**: criterio 8 cumplido, y el 7 en la medida, el estilo y "Editar"; las demás opciones del
+    menú se miden en T628 y T630. 216 medidas iguales a las de empleados. Probado con sesiones reales: el rol nuevo vale
+    en el siguiente clic, el cambio de empleado cierra la sesión anterior y dos ventanas de TI con la misma cuenta no se
+    pisan.
+  - **Corregido aquí**: el aviso de que los datos cambiaron quedaba pegado al primer campo; y en la cuenta propia,
+    "Empleado" parecía una lista sin elegir: ahora va sin fondo ni flecha.
+  - **Sin comprobar**: elegir en las listas con el ratón. ego-browser no puede pulsar la lista nativa; se usó el
+    teclado, como en T623.
 
 **Checkpoint**: los cambios de puesto se atienden en la intranet.
 
