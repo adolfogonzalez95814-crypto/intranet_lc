@@ -359,6 +359,103 @@ Medidas del boceto a 1920×1080 (x, y · ancho×alto): barra de pestañas 288,88
 - **Activar:** título "Activar Usuario", ícono `person_check`, "¿Activar a ana.lopez (Ana López)?". Consecuencia: "Entrará con su contraseña de siempre.". Botón "Activar" en `--color-primary`.
 - **Variante bloqueada** (sin consecuencias y solo "Cerrar", además de la X), con la descripción "No se puede restablecer la contraseña de esta cuenta.", "No se puede desactivar esta cuenta." o "No se puede activar esta cuenta.": al restablecer en una cuenta desactivada, "Esta cuenta está desactivada; actívela primero."; al activar una cuenta cuyo empleado está dado de baja, "El empleado de esta cuenta está dado de baja; reactívalo primero en el directorio."; si la cuenta cambió de estado, "Esta cuenta ya está activa." o "Esta cuenta ya está desactivada.".
 
+## 007-expedientes / `expediente`
+
+- Se abre con "Ver expediente" desde la tarjeta del directorio; solo con `documents.view` (RH y TI). Define el patrón de las pantallas de **detalle**.
+- Dos listas independientes, "Personales" y "Responsivas", cada una con su propio catálogo. Al cambiar de pestaña, buscar o filtrar, el visor conserva el documento abierto.
+- "Salir" vuelve al directorio con la búsqueda, los filtros y la página que tenía.
+- El documento dibujado en el visor (folio, logotipo, firmas, "Página 1 de 3") es un ejemplo: ahí va el archivo real.
+
+Referencia: `007-expedientes/expediente.html`. Selectores comprobados con ego-browser a 1920×1080. `C` = `main > div:nth-child(2)`; `L` = `C > section:nth-child(1)`; `W` = `C > *:nth-child(2)`; `D` = `#document-list`.
+
+**Mapa de elementos**
+
+| Elemento | En el boceto (`expediente.html`) | En la intranet |
+|---|---|---|
+| Título | `main h1` | `[data-ui="record-title"]` |
+| Nombre y número | `main h1 + p` | `[data-ui="record-employee"]` |
+| "Salir" | `main > div:nth-child(1) button` | `[data-ui="record-exit"]` |
+| Panel de la lista | `L` | `[data-ui="record-list-panel"]` |
+| Pestaña "Personales" | `L > div:nth-child(1) > button:nth-child(1)` | `[data-ui="personal-tab"]` |
+| Pestaña "Responsivas" | `L > div:nth-child(1) > button:nth-child(2)` | `[data-ui="responsive-tab"]` |
+| Búsqueda | `L input` | `[data-ui="document-search"]` |
+| Filtro de estado | `L select` | `[data-ui="document-status"]` |
+| "Limpiar filtros" | `L select + button` | `[data-ui="document-filters-reset"]` |
+| Lista | `D` | `[data-ui="document-list"]` |
+| Renglón con archivo | `D > button:nth-child(1)` | `[data-ui="document-item"]` |
+| Renglón seleccionado | `D > button:nth-child(3)` | `[data-ui="document-item"][aria-current="true"]` |
+| Ícono del renglón | `D > button:nth-child(3) > div:nth-child(1)` | `[data-ui="document-icon"]` |
+| Nombre del documento | `D > button:nth-child(3) > div:nth-child(2) > p` | `[data-ui="document-name"]` |
+| Formato y fecha | `D > button:nth-child(1) > div:nth-child(2) > p:nth-child(2)` | `[data-ui="document-meta"]` |
+| "Pendiente de subir" | `D > button:nth-child(3) > div:nth-child(2) > div > span:nth-child(2)` | `[data-ui="document-pending"]` |
+| Panel del visor | `W` | `[data-ui="viewer"]` |
+| Encabezado del visor | `W > div:nth-child(1)` | `[data-ui="viewer-header"]` |
+| Nombre en el visor | `W > div:nth-child(1) > div:nth-child(1) > *:nth-child(1)` | `[data-ui="viewer-title"]` |
+| Formato y fecha en el visor | `W > div:nth-child(1) > div:nth-child(1) > *:nth-child(2)` | `[data-ui="viewer-meta"]` |
+| "Descargar" | `W > div:nth-child(1) > div:nth-child(2) > button:nth-child(1)` | `[data-ui="document-download"]` |
+| "Eliminar" | `W > div:nth-child(1) > div:nth-child(2) > button:nth-child(2)` | `[data-ui="document-delete"]` |
+| "Subir nuevo" | `W > div:nth-child(1) > div:nth-child(2) > button:nth-child(3)` | `[data-ui="document-upload"]` |
+| "Generar responsiva" | no existe | `[data-ui="responsive-generate"]` |
+| "Subir plantilla" | no existe | `[data-ui="template-upload"]` |
+| Barra del zoom (solo imágenes) | `W > div:nth-child(2) > div:nth-child(1)` | `[data-ui="viewer-toolbar"]` |
+| Zoom | `W > div:nth-child(2) > div:nth-child(1) > div:nth-child(2)` | `[data-ui="viewer-zoom"]` |
+| Área del documento | `W > div:nth-child(2) > div:nth-child(2)` | `[data-ui="viewer-content"]` |
+| Visor sin archivo | no existe | `[data-ui="viewer-empty"]` |
+
+Medidas del boceto a 1920×1080: panel de la lista de 552×868 y visor de 1024×868 (radio 12), con 24 de separación; pestañas de 275×50; búsqueda de 526×34; renglón de 520×68, o 77 si está pendiente (radio 8); ícono de 36×36; encabezado del visor de 75 de alto; barra del zoom de 63; "Salir" 79×34, "Descargar" 113×36, "Eliminar" 100×36 y "Subir nuevo" 120×34.
+
+**Diferencias intencionales**
+- Tipografía: la del proyecto (Inter, de `tokens.css`). La vista previa se ve con una letra con remates porque el boceto no la cargó.
+- Un PDF se muestra con el visor del navegador, con su propio zoom y sus páginas: sin la barra de zoom del boceto ni "Página 1 de 3". La barra de zoom aparece solo con imágenes.
+- "Tipo de documento" se sustituye por el formato del archivo: "PDF • 05/01/2027". Un pendiente lleva solo la etiqueta "Pendiente de subir".
+- Número de empleado sin el prefijo "EMP-", como en el directorio: "Ana López • ID: 1024".
+- En un pendiente, "Descargar" y "Eliminar" aparecen deshabilitados. Al entrar no hay nada seleccionado: el visor dice "Seleccione un documento de la lista.".
+- En una responsiva se agregan "Generar responsiva" y "Subir plantilla", con el estilo de "Descargar".
+- Con menos de 992 px de ancho, el visor va debajo de la lista.
+
+## 007-expedientes / `alta` (tres pasos)
+
+- La ventana de alta y de edición pasa a tener tres pasos: datos (`alta-1-datos`), documentación (`alta-2-documentos`) y equipos (`alta-3-equipos`). Nada se guarda hasta el botón final.
+- El paso 1 es la ventana de la 005, con sus campos, su orden y sus diferencias (sección `005-empleados / empleados-modal`, que manda sobre este boceto), más el bloque "Foto de perfil" y con "Siguiente" en lugar de "Registrar Empleado".
+
+Referencias: `007-expedientes/alta-1-datos.html`, `alta-2-documentos.html` y `alta-3-equipos.html`. Selectores comprobados con ego-browser a 1920×1080. `M` = `div:has(> #new-employee-form)`; `F` = `#new-employee-form`; `P` = `F > div:nth-child(1)`; `G` = `P > div:nth-child(2)`.
+
+**Mapa de elementos** (además de los de `empleados-modal`)
+
+| Elemento | En el boceto | En la intranet |
+|---|---|---|
+| Bloque "Foto de perfil" | `alta-1`: `P` | `[data-ui="photo-block"]` |
+| Foto o silueta | `alta-1`: `P > div:nth-child(1) > div:nth-child(1)` | `[data-ui="photo-preview"]` |
+| Ayuda de la foto | `alta-1`: `G > p` | `[data-ui="photo-help"]` |
+| "Cargar foto" | `alta-1`: `G > div:nth-child(3) > *:nth-child(1)` | `[data-ui="photo-upload"]` |
+| "Eliminar" foto | `alta-1`: `G > div:nth-child(3) > *:nth-child(2)` | `[data-ui="photo-delete"]` |
+| Título de la lista | `alta-2` y `alta-3`: `F h3` | `[data-ui="step-title"]` |
+| Contador | `alta-2` y `alta-3`: `F h3 + span` | `[data-ui="step-count"]` |
+| Casillas | `alta-2` y `alta-3`: `G` | `[data-ui="step-options"]` |
+| Una casilla | `alta-2` y `alta-3`: `G > label:nth-child(1)` | `[data-ui="step-option"]` |
+| "Cancelar" | los tres: `F > div:last-child > button:nth-child(1)` | `[data-ui="modal-cancel"]` |
+| "Anterior" | `alta-2` y `alta-3`: `F > div:last-child > button:nth-child(2)` | `[data-ui="modal-previous"]` |
+| "Siguiente" | `alta-1`: `F > div:last-child > button:nth-child(2)`; `alta-2`: `F > div:last-child > button:nth-child(3)` | `[data-ui="modal-next"]` |
+| "Registrar Empleado" | `alta-3`: `F > div:last-child > button:nth-child(3)` | `[data-ui="modal-submit"]` |
+
+Medidas del boceto a 1920×1080: bloque de la foto de 518×111 (radio 12) con un círculo de 64; casilla de 39 de alto (radio 12) con el cuadro de 16, en dos columnas con 10 de separación; lista de documentos con un máximo de 380 de alto y desplazamiento propio; "Anterior" 89×40, "Siguiente" 118×40 y "Registrar Empleado" 176×40.
+
+**Diferencias intencionales**
+- Los pasos 2 y 3 miden 576 de ancho, como el primero, y no 768 (petición del usuario): la ventana no cambia de ancho al avanzar. Cada casilla mide 251 de ancho y su texto puede ocupar dos renglones.
+- Paso 1: los campos, las etiquetas y los mensajes son los de la 005, no los del boceto.
+- Las casillas muestran los nombres del catálogo, sin numerarlos.
+- En la edición, el título es "Editar Empleado" y el botón final, "Guardar Cambios"; también se recorren los tres pasos.
+- El aviso verde del boceto ("¡Colaborador registrado exitosamente en el sistema!") no va: la confirmación es la de la 005.
+
+**Ventanas sin boceto** (encabezado, pie, rellenos y ancho de las de la 005):
+
+| Ventana | Referencia | En la intranet |
+|---|---|---|
+| Subir o reemplazar un documento, y subir una plantilla | `specs/005-empleados/capturas/ventana-alta.png` | `[data-ui="upload-modal"]` |
+| Eliminar un documento | `specs/005-empleados/capturas/ventana-baja.png` | `[data-ui="delete-modal"]` |
+
+**Directorio**: se agrega el filtro "Documentación" (`[data-ui="filter-documents"]`), con la forma del filtro de estado de la 005; y la foto sustituye a la silueta en la tarjeta (`card-avatar`) y en la barra lateral, con el mismo tamaño y recortada en círculo.
+
 ## Pantallas sin boceto
 
 No inventan estilo: usan `design/tokens.md`, el layout base y el patrón de una pantalla ya aprobada, que su `spec.md` indica como referencia visual (con la ruta de su captura en `specs/NNN-*/capturas/`):
