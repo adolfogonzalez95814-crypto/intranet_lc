@@ -115,7 +115,7 @@ Convención: `<modulo>.<accion>`, en minúsculas y en inglés. La columna "Alcan
 
 Fuera del catálogo (se hacen en la consola de TI, protegidas por `is_staff`): roles y permisos de rol, departamentos, sucursales, temas, y consultar la bitácora. Las cuentas y sus contraseñas, desde la 006, se administran en la intranet con `users.manage`; `/admin` se conserva como respaldo. Además, la baja de un empleado, con `employees.manage`, desactiva también su cuenta (spec 005).
 
-> **Pendiente (P5):** si el registro del empleado incluye datos sensibles (salario, NSS, CURP, cuenta bancaria, domicilio), se agrega `employees.view_sensitive` (all) solo para RH y TI.
+> Los datos sensibles (NSS, CURP, RFC, domicilio) no son campos del empleado: solo van dentro de los documentos de su expediente, protegidos por `documents.view`. Por eso no existe `employees.view_sensitive` (decisión 37).
 
 Este catálogo vive en `apps/authz/permissions.py` y es la **única fuente de verdad**. `sync_permissions` llena la BD a partir de él.
 
@@ -132,7 +132,7 @@ Cada tipo de recurso declara **un** campo de dueño y, si lo tiene, **un** campo
 | Empleado | `employee.user_id` | `employee.department_id` |
 | Cuenta (`user`, desde la 006) | `user.id`: la propia cuenta | no tiene |
 | Solicitud de vacaciones | `request.user_id` | departamento del empleado solicitante |
-| Documento | `document.owner_user_id` | departamento del empleado dueño |
+| Documento | `user_id` del empleado dueño (puede no tener cuenta) | departamento del empleado dueño |
 | Ticket | `ticket.requester_id` | `ticket.department_id` (área que lo atiende) |
 
 La 004 declara solo Empleado y la 006, Cuenta; cada uno de los demás recursos se declara con su módulo (Documento, en la 007).
