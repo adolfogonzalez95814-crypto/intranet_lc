@@ -122,7 +122,8 @@ provocado (permiso, auditoría, base de datos). Los borrados se ejecutan en la p
   - Resultado (2027-01-01): ventana de eliminar y botón entre "Descargar" y "Subir nuevo". En un pendiente se apaga con `aria-disabled`, para que el foco pueda volver a él después de eliminar. Si el archivo se perdió en el disco, se puede eliminar.
 - [X] T722 [US2] Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de T718 a T721 contra FR-009 a FR-014 y FR-041: pérdida de archivos, archivos sueltos y carreras. Los hallazgos se corrigen antes de la fase 5
   - Resultado (2027-01-01): sin pérdidas de archivos ni interbloqueos en 6550 pasos al azar con fallos provocados y 120 repeticiones de cada par concurrente. Corregido un hallazgo medio: con el visor atrasado, la ventana actuaba sobre un archivo que la persona no había visto y borraba el que sí veía; ahora avisa. Corregido también un archivo suelto si MySQL deshace la transacción entera dentro de otra mayor.
-- [ ] T723 [US2] Verificación visual con `ui-verifier`: criterio 5 y las ventanas de subir y eliminar contra `specs/005-empleados/capturas/ventana-alta.png` y `ventana-baja.png`. Capturas `ventana-subir*.png` y `ventana-eliminar.png` en `specs/007-expedientes/capturas/`
+- [X] T723 [US2] Verificación visual con `ui-verifier`: criterio 5 y las ventanas de subir y eliminar contra `specs/005-empleados/capturas/ventana-alta.png` y `ventana-baja.png`. Capturas `ventana-subir*.png` y `ventana-eliminar.png` en `specs/007-expedientes/capturas/`
+  - Resultado (2027-01-01): criterio 5 cumplido; los tres botones y las dos ventanas miden lo mismo que el boceto y las de la 005, y nada se encima a 1920, 1366, 1024 ni 390 px. Corregido: el botón del campo de archivo usa el estilo del proyecto y la etiqueta lleva la marca de obligatorio. Capturas del expediente repetidas con los tres botones.
 
 **Checkpoint**: producto mínimo completo: el expediente se consulta y se llena.
 

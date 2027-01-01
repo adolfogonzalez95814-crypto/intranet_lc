@@ -454,6 +454,8 @@ Medidas del boceto a 1920×1080: bloque de la foto de 518×111 (radio 12) con un
 | Subir o reemplazar un documento, y subir una plantilla | `specs/005-empleados/capturas/ventana-alta.png` | `[data-ui="upload-modal"]` |
 | Eliminar un documento | `specs/005-empleados/capturas/ventana-baja.png` | `[data-ui="delete-modal"]` |
 
+En la de subir, el botón del campo de archivo lleva el estilo del proyecto; su texto ("Elegir archivo") lo pone el navegador en su idioma.
+
 **Directorio**: se agrega el filtro "Documentación" (`[data-ui="filter-documents"]`), con la forma del filtro de estado de la 005; y la foto sustituye a la silueta en la tarjeta (`card-avatar`) y en la barra lateral, con el mismo tamaño y recortada en círculo.
 
 ## Pantallas sin boceto
