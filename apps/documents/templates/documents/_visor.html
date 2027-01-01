@@ -25,13 +25,14 @@
           </button>
         {% endif %}
         {% if_can "documents.manage" document.employee %}
+          {# Las dos ventanas reciben el archivo que se está viendo (`visto`): si ya es otro, no dejan seguir. #}
           {# En un pendiente se apaga con `aria-disabled` y no con `disabled`: tras eliminar, el foco vuelve a este `id` y no se pierde. #}
-          <button type="button" class="record__button viewer__button viewer__button--danger" id="document-delete" data-ui="document-delete"{% if document.current_file %} hx-get="{% url 'documents:delete' document.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop"{% else %} aria-disabled="true"{% endif %}>
+          <button type="button" class="record__button viewer__button viewer__button--danger" id="document-delete" data-ui="document-delete"{% if document.current_file %} hx-get="{% url 'documents:delete' document.pk %}?visto={{ document.current_file.pk|default_if_none:'' }}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop"{% else %} aria-disabled="true"{% endif %}>
             <span class="material-symbols-outlined" aria-hidden="true">delete</span>
             <span>Eliminar</span>
           </button>
           {# Con `id`: al cerrar la ventana el foco vuelve aquí, aunque el visor se haya redibujado. #}
-          <button type="button" class="record__button viewer__button viewer__button--primary" id="document-upload" data-ui="document-upload" hx-get="{% url 'documents:upload' document.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop">
+          <button type="button" class="record__button viewer__button viewer__button--primary" id="document-upload" data-ui="document-upload" hx-get="{% url 'documents:upload' document.pk %}?visto={{ document.current_file.pk|default_if_none:'' }}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop">
             <span class="material-symbols-outlined" aria-hidden="true">upload</span>
             <span>Subir nuevo</span>
           </button>

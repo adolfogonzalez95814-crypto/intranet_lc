@@ -67,8 +67,10 @@ En la última fila, el actual está vacío: la versión anterior se conserva.
   `django_capture_on_commit_callbacks(execute=True)`, sin recurrir a `transaction=True`.
 - **Razón**: un fallo no puede dejar un registro sin archivo. Lo peor posible, si se corta la luz en el
   instante justo, es un archivo sin registro: ocupa espacio, pero nadie lo ve.
-- **Versión a la vista (FR-014)**: la ventana envía el `id` del archivo actual que mostró; si ya no coincide, no
-  se guarda y se avisa.
+- **Versión a la vista (FR-014)**: el visor pasa a la ventana el `id` del archivo que está mostrando, y la ventana
+  lo envía. Si al abrirla o al guardar ya es otro, no se guarda y se avisa. No basta con el actual al abrir la
+  ventana: con el visor atrasado se eliminaría uno que la persona no vio, y el que sí veía se borraría
+  definitivamente (T722).
 - **Descartado**: `django-cleanup` y similares (dependencia); borrar primero y guardar después.
 
 ## R6. Dónde se guardan

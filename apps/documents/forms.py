@@ -1,6 +1,7 @@
 from django import forms
 from django.http import QueryDict
 
+from .files import NO_FILE
 from .selectors import PENDING, PERSONAL, RESPONSIVE, UPLOADED
 
 TAB_CHOICES = ((PERSONAL, "Personales"), (RESPONSIVE, "Responsivas"))
@@ -14,7 +15,7 @@ class SeenForm(forms.Form):
 
     def seen(self):
         """El id visto, `None` si estaba pendiente y -1 (ninguno) si llegó alterado."""
-        self.is_valid()  # ningún campo es obligatorio: las reglas son del servicio
+        self.is_valid()
         value = self.cleaned_data["visto"]
         if not value:
             return None
@@ -30,7 +31,9 @@ class UploadForm(SeenForm):
     """
 
     # `Field` y no `FileField`: este rechaza un archivo vacío con su propio mensaje.
-    archivo = forms.Field(label="Archivo", required=False, widget=forms.FileInput)
+    archivo = forms.Field(
+        label="Archivo", widget=forms.FileInput, error_messages={"required": NO_FILE}
+    )
 
     def __init__(self, *args, photo=False, **kwargs):
         super().__init__(*args, **kwargs)

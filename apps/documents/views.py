@@ -262,6 +262,17 @@ def _window(request, template, context, conflict=None):
     return response
 
 
+def _stale_view(request, document):
+    """El aviso, si el visor desde el que se abre la ventana ya no muestra el archivo actual.
+
+    La versión a la vista es la del visor, no la que haya al abrir la ventana: si no, se
+    reemplazaría o eliminaría un archivo que la persona nunca vio (FR-014).
+    """
+    if SeenForm(request.GET).seen() != document.current_file_id:
+        return services.CHANGED_MEANWHILE
+    return None
+
+
 def _upload_window(request, document, form, conflict=None):
     context = {
         "form": form,
@@ -287,12 +298,14 @@ def upload(request, pk):
     photo = kind is not None and kind.key == DocumentType.PHOTO_KEY
     if request.method != "POST":
         form = UploadForm(initial={"visto": document.current_file_id}, photo=photo)
-        return _upload_window(request, document, form)
+        return _upload_window(request, document, form, conflict=_stale_view(request, document))
 
     form = UploadForm(request.POST, request.FILES, photo=photo)
-    seen = form.seen()
+    if not form.is_valid():
+        return _upload_window(request, document, form)
+    file, seen = form.cleaned_data["archivo"], form.seen()
     try:
-        services.store_file(request.user, document, form.cleaned_data["archivo"], seen=seen)
+        services.store_file(request.user, document, file, seen=seen)
     except ValidationError as error:
         if getattr(error, "code", None) != services.CHANGED:
             form.add_error("archivo", error)
@@ -331,9 +344,11 @@ def delete(request, pk):
         return _back_to_record(document)
 
     if request.method != "POST":
+        conflict = _stale_view(request, document)
         # El botón está apagado en un pendiente: si no hay archivo es que cambió mientras tanto.
-        gone = None if document.current_file else services.CHANGED_MEANWHILE
-        return _delete_window(request, document, conflict=gone)
+        if document.current_file is None:
+            conflict = services.CHANGED_MEANWHILE
+        return _delete_window(request, document, conflict=conflict)
     try:
         services.delete_file(request.user, document, seen=SeenForm(request.POST).seen())
     except ValidationError as error:

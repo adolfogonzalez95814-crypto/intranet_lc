@@ -69,6 +69,9 @@ def files_discarded_on_failure():
         yield
     except BaseException:
         _discard(names)
+        # Si MySQL deshizo la transacción entera, aquí no se pudo comprobar: lo intenta el de fuera.
+        if outer is not None:
+            outer.extend(names)
         raise
     else:
         if outer is not None:

@@ -24,6 +24,7 @@ _IMAGE_FORMATS = {"JPEG": "JPG", "MPO": "JPG", "PNG": "PNG"}
 # Marca de un segmento JPG: dentro de los datos, 0xFF va seguido de 0x00 o de D0 a D7.
 _JPG_MARKER = re.compile(rb"\xff[\x01-\xcf\xd8-\xfe]")
 _SCAN, _END = 0xDA, 0xD9
+NO_FILE = "Seleccione un archivo."
 _TOO_MANY_PIXELS = "La imagen es demasiado grande. Redúzcala e inténtelo de nuevo."
 
 
@@ -33,7 +34,7 @@ def check_file(upload, *, photo=False):
     El archivo queda al principio, listo para guardarse.
     """
     if upload is None:
-        raise ValidationError("Seleccione un archivo.")
+        raise ValidationError(NO_FILE)
     if not upload.size:
         raise ValidationError("El archivo está vacío.")
     if upload.size > (MAX_PHOTO_BYTES if photo else MAX_DOCUMENT_BYTES):

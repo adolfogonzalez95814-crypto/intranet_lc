@@ -35,8 +35,14 @@ def send(client, document, seen, headers=HX):
     return client.post(address(document), {"visto": seen or ""}, headers=headers)
 
 
+def opener(client, document):
+    """La dirección con la que el botón del visor abre la ventana."""
+    viewer = reverse("documents:viewer", args=[document.pk])
+    return by_id(window(client.get(viewer, headers=HX)), "document-delete").attrs["hx-get"]
+
+
 def opened(client, document):
-    return window(client.get(address(document), headers=HX)).one("delete-modal")
+    return window(client.get(opener(client, document), headers=HX)).one("delete-modal")
 
 
 def reread(document):
@@ -92,7 +98,7 @@ def uploaded(ana):
 def test_the_window_asks_before_deleting(client, rh, uploaded):
     assert address(uploaded) == f"/expedientes/documentos/{uploaded.pk}/eliminar/"
 
-    response = client.get(address(uploaded), headers=HX)
+    response = client.get(opener(client, uploaded), headers=HX)
     modal = window(response).one("delete-modal")
 
     assert "no-store" in response["Cache-Control"]
@@ -160,7 +166,10 @@ def test_a_file_lost_on_disk_can_be_deleted(
     uploaded.previous_file.file.storage.delete(uploaded.previous_file.file.name)
 
     page = page_of(client.get(record(uploaded), {"documento": uploaded.pk}))
-    assert page.one("document-delete").attrs["hx-get"] == address(uploaded)
+    assert (
+        page.one("document-delete").attrs["hx-get"]
+        == f"{address(uploaded)}?visto={uploaded.current_file_id}"
+    )
     with django_capture_on_commit_callbacks(execute=True):
         assert send(client, uploaded, current.pk).status_code == 200
 
@@ -254,7 +263,7 @@ def test_the_button_sits_between_download_and_upload(client, rh, uploaded):
             "Subir nuevo",
         ]
         assert delete.attrs["id"] == "document-delete"  # el foco vuelve por aquí
-        assert delete.attrs["hx-get"] == address(uploaded)
+        assert delete.attrs["hx-get"] == f"{address(uploaded)}?visto={uploaded.current_file_id}"
         assert (delete.attrs["hx-target"], delete.attrs["hx-swap"]) == (
             "#modal-content",
             "innerHTML",
@@ -278,3 +287,12 @@ def test_only_who_can_manage_sees_it(client, uploaded):
 
     for found in buttons(client, uploaded):
         assert [b.attrs["data-ui"] for b in found] == ["document-download"]
+
+
+def test_from_a_stale_viewer_the_window_only_explains(client, rh, uploaded):
+    # Quien la abre todavía ve el anterior: eliminar ahora borraría justo ese para siempre.
+    stale = opener(client, uploaded)
+    uploaded.previous_file, uploaded.current_file = uploaded.current_file, saved_file(samples.pdf())
+    uploaded.save()
+
+    assert_conflict(client.get(stale, headers=HX))

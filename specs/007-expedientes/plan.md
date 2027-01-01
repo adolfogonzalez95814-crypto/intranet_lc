@@ -48,7 +48,8 @@ Cambian, con la misma dirección y permiso: `/empleados/nuevo/` y `/empleados/<i
 
 Como en la 005 y la 006: un GET sin HTMX a una ventana o al visor redirige a su pantalla; sin permiso, 403. Una
 solicitud desmarcada o de un tipo retirado responde 404, también en sus archivos. Única excepción: el envío de
-una ventana de subir que ya estaba abierta se guarda, para no perder el archivo (spec, casos límite).
+una ventana de subir que ya estaba abierta se guarda, para no perder el archivo (spec, casos límite). Solo
+llega ahí quien tiene `documents.manage` sobre ese empleado, y queda registrado.
 
 ## Constitution Check
 

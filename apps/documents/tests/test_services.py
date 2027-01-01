@@ -7,7 +7,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, OperationalError, connection, transaction
 from django.db.models import ProtectedError
 
 from apps.audit.models import AuditLog
@@ -528,3 +528,19 @@ def test_an_error_after_the_commit_keeps_the_saved_file(real, private_files):
 
     current = reread(real[1]).current_file
     assert content(current) == samples.pdf("C")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_deadlock_inside_a_bigger_transaction_leaves_no_file(real, private_files):
+    def deadlock(execute, sql, params, many, context):
+        if sql.startswith("INSERT INTO `audit_log`"):
+            execute("ROLLBACK", None, False, context)  # MySQL deshace la transacción entera
+            raise OperationalError(1213, "Deadlock found")
+        return execute(sql, params, many, context)
+
+    with pytest.raises(OperationalError), connection.execute_wrapper(deadlock):
+        with services.files_discarded_on_failure(), transaction.atomic():
+            replace(real)
+
+    connection.close()
+    assert_disk_matches_database(private_files)

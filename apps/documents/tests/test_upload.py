@@ -49,8 +49,14 @@ def send(client, document, file=None, seen="", headers=HX):
     return client.post(address(document), data, headers=headers)
 
 
+def opener(client, document):
+    """La dirección con la que el botón del visor abre la ventana."""
+    viewer = reverse("documents:viewer", args=[document.pk])
+    return by_id(window(client.get(viewer, headers=HX)), "document-upload").attrs["hx-get"]
+
+
 def opened(client, document):
-    return window(client.get(address(document), headers=HX)).one("upload-modal")
+    return window(client.get(opener(client, document), headers=HX)).one("upload-modal")
 
 
 def seen_by(modal):
@@ -127,7 +133,7 @@ def test_the_window_of_a_pending_document(client, rh, asked):
     field = by_id(modal, "id_archivo")
     assert (field.attrs["type"], field.attrs["accept"]) == ("file", ".pdf,.jpg,.jpeg,.png")
     assert "autofocus" in field.attrs
-    assert by_id(modal, "id_archivo_label").text == "Archivo"
+    assert by_id(modal, "id_archivo_label").text == "Archivo *"
     assert by_id(modal, "id_archivo_helptext").text == "PDF, JPG o PNG de hasta 10 MB."
     assert seen_by(modal) == ""
     assert consequences(modal) == []
@@ -304,7 +310,7 @@ def test_the_button_only_for_who_can_manage(client, rh, asked, uploaded):
     for button in (found := buttons()):
         assert button.text == "Subir nuevo"
         assert button.attrs["id"] == "document-upload"  # el foco vuelve por aquí
-        assert button.attrs["hx-get"] == address(asked)
+        assert button.attrs["hx-get"] == f"{address(asked)}?visto={asked.current_file_id}"
         assert (button.attrs["hx-target"], button.attrs["hx-swap"]) == (
             "#modal-content",
             "innerHTML",
@@ -335,3 +341,18 @@ def test_the_screen_asks_for_itself_after_saving(client, rh, uploaded):
     again = page_of(client.get(record(uploaded), {"documento": uploaded.pk}, headers=HX))
     assert by_id(again, "viewer-document").one("viewer-title").text == "Copia INE"
     assert by_id(again, "record-list") and by_id(again, "record-tabs")
+
+
+def test_from_a_stale_viewer_the_window_only_explains(client, rh, asked):
+    stale = opener(client, asked)  # lo ve pendiente
+    asked.current_file = saved_file(samples.pdf())
+    asked.save()
+
+    modal = window(client.get(stale, headers=HX)).one("upload-modal")
+
+    assert modal.one("conflict-reason").text == CHANGED
+    assert modal.by_tag("form") == []
+
+
+def test_the_file_is_marked_as_required(client, rh, asked):
+    assert "*" in opened(client, asked).one("upload-file-label").text
