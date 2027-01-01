@@ -1,3 +1,57 @@
-{# El documento abierto viaja con los filtros y las pestañas: cambiar la lista no toca el visor. #}
-<input type="hidden" id="open-document" name="documento" value="{{ opened|default_if_none:'' }}" form="record-filters">
-<p class="record__message" data-ui="viewer-empty">Seleccione un documento de la lista.</p>
+<div class="record__document" id="viewer-document">
+  {# El documento abierto viaja con los filtros y las pestañas: cambiar la lista no toca el visor. #}
+  <input type="hidden" id="open-document" name="documento" value="{{ document.pk|default_if_none:'' }}" form="record-filters">
+  {% if not document %}
+    <p class="record__message" data-ui="viewer-empty">Seleccione un documento de la lista.</p>
+  {% else %}
+    <div class="viewer__header" data-ui="viewer-header">
+      <div class="viewer__heading">
+        <h2 class="viewer__title" data-ui="viewer-title">{{ document.name }}</h2>
+        {% if document.current_file %}
+          <p class="viewer__meta" data-ui="viewer-meta">{{ document.current_file.format }} • {{ document.current_file.uploaded_at|date:"d/m/Y" }}</p>
+        {% endif %}
+      </div>
+      <div class="viewer__actions">
+        {% if document.current_file and not lost %}
+          <a class="record__button viewer__button" data-ui="document-download" href="{% url 'documents:download' document.pk %}">
+            <span class="material-symbols-outlined" aria-hidden="true">download</span>
+            <span>Descargar</span>
+          </a>
+        {% else %}
+          <button type="button" class="record__button viewer__button" data-ui="document-download" disabled>
+            <span class="material-symbols-outlined" aria-hidden="true">download</span>
+            <span>Descargar</span>
+          </button>
+        {% endif %}
+      </div>
+    </div>
+    {% if not document.current_file %}
+      <p class="record__message" data-ui="viewer-empty">Este documento está pendiente de subir.</p>
+    {% elif lost %}
+      <p class="record__message" data-ui="viewer-empty">El archivo no está disponible. Avise a TI.</p>
+    {% elif document.current_file.format == "PDF" %}
+      <div class="viewer__content" data-ui="viewer-content">
+        {# `view=FitH`: el navegador abre la página ajustada al ancho. #}
+        <object class="viewer__pdf" type="application/pdf" data="{% url 'documents:view' document.pk %}#view=FitH" aria-label="{{ document.name }}">
+          <p>Este navegador no puede mostrar el PDF. <a href="{% url 'documents:download' document.pk %}">Descargar</a></p>
+        </object>
+      </div>
+    {% else %}
+      {# Escondida hasta que `records.js` la muestra: sin JavaScript no haría nada. #}
+      <div class="viewer__toolbar" data-ui="viewer-toolbar" hidden>
+        <div class="viewer__zoom" data-ui="viewer-zoom" role="group" aria-label="Zoom de la imagen">
+          <button type="button" data-zoom="-25" aria-label="Alejar">
+            <span class="material-symbols-outlined" aria-hidden="true">zoom_out</span>
+          </button>
+          <output aria-live="polite">100%</output>
+          <button type="button" data-zoom="25" aria-label="Acercar">
+            <span class="material-symbols-outlined" aria-hidden="true">zoom_in</span>
+          </button>
+        </div>
+      </div>
+      <div class="viewer__content viewer__content--image" data-ui="viewer-content" tabindex="0" role="region" aria-label="Imagen del documento">
+        <img class="viewer__image" src="{% url 'documents:view' document.pk %}" alt="{{ document.name }} de {{ document.employee.first_name }} {{ document.employee.last_name }}">
+      </div>
+    {% endif %}
+  {% endif %}
+</div>

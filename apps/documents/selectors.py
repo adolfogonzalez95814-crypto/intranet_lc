@@ -59,6 +59,15 @@ def request_in_force(user, pk):
     )
 
 
+def file_is_available(stored):
+    """Si el archivo sigue en el disco, para avisarlo antes de que el visor lo pida."""
+    try:
+        return stored.file.storage.exists(stored.file.name)
+    except OSError:
+        logger.exception("No se pudo comprobar el archivo %s", stored.file.name)
+        return False
+
+
 def open_file(stored):
     """El archivo abierto para leerlo en trozos; `None` si no se puede abrir en el disco."""
     try:

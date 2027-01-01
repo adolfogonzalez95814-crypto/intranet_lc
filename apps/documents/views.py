@@ -2,7 +2,7 @@ import re
 import unicodedata
 
 from django.http import FileResponse, Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_safe
@@ -41,17 +41,27 @@ def record(request, employee_pk):
     require(request.user, "documents.view", employee)
 
     filters = RecordFilterForm(request.GET).effective()
-    tab, q, status = filters["tab"], filters["q"], filters["status"]
     # El documento abierto puede ser de cualquiera de las dos pestañas, pero solo de este empleado.
-    opened = None
+    document = None
     if filters["document"]:
         found = selectors.request_in_force(request.user, filters["document"])
         if found is not None and found.employee_id == employee.pk:
-            opened = found.pk
+            document = found
 
+    context = _record_context(employee, filters, document)
+    partial = request.headers.get("HX-Request")
+    template = "documents/_lista.html" if partial else "documents/expediente.html"
+    return render(request, template, context)
+
+
+def _record_context(employee, filters, document):
+    """Lo que pintan la lista, las pestañas y el visor con esos filtros y ese documento abierto."""
+    tab, q, status = filters["tab"], filters["q"], filters["status"]
+    opened = document.pk if document else None
     rows = list(selectors.record_list(employee, tab=tab, q=q, status=status))
     values = {"q": q, "estado": status, "documento": opened}
-    context = {
+    stored = document.current_file if document else None
+    return {
         "employee": employee,
         "url": reverse("documents:record", args=[employee.pk]),
         "tab": tab,
@@ -72,18 +82,48 @@ def record(request, employee_pk):
         "empty_text": None if rows else _empty_text(employee, tab, bool(q or status)),
         "row_query": record_query(lista=tab, q=q, estado=status),
         "reset_query": record_query(lista=tab, documento=opened),
+        "document": document,
+        "lost": stored is not None and not selectors.file_is_available(stored),
     }
-    partial = request.headers.get("HX-Request")
-    template = "documents/_lista.html" if partial else "documents/expediente.html"
-    return render(request, template, context)
 
 
-def _requested_file(request, pk):
-    """La solicitud vigente y con archivo que `request.user` puede ver; si no, 404 o 403."""
+@require_safe
+@require_perm("documents.view")
+@never_cache
+def viewer(request, pk):
+    """El documento elegido en el visor, con la lista que lo marca (spec 007, US1)."""
+    document = _visible_request(request, pk)
+    employee = document.employee
+    filters = RecordFilterForm(request.GET).effective()
+    # Sin pestaña en la dirección, la del documento.
+    if not request.GET.get("lista"):
+        filters["tab"] = selectors.PERSONAL if document.document_type_id else selectors.RESPONSIVE
+    query = record_query(
+        lista=filters["tab"], q=filters["q"], estado=filters["status"], documento=document.pk
+    )
+    address = f"{reverse('documents:record', args=[employee.pk])}?{query}"
+    if not request.headers.get("HX-Request"):
+        return redirect(address)
+
+    context = _record_context(employee, filters, document)
+    response = render(request, "documents/_respuesta_visor.html", context)
+    # La del expediente, no la del visor: así recargar o volver a entrar conserva lo que se veía.
+    response["HX-Replace-Url"] = address
+    return response
+
+
+def _visible_request(request, pk):
+    """La solicitud vigente que `request.user` puede ver; si no, 404 o 403."""
     document = selectors.request_in_force(request.user, pk)
     if document is None:
         raise Http404
     require(request.user, "documents.view", document.employee)
+    return document
+
+
+def _requested_file(request, pk):
+    """Como `_visible_request`, y además con archivo actual."""
+    document = _visible_request(request, pk)
     if document.current_file is None:
         raise Http404
     return document

@@ -20,5 +20,7 @@
       {% include "documents/_visor.html" %}
     </section>
   </div>
+  {# Está siempre en la página para que el lector de pantalla anuncie el cambio. #}
+  <p class="visually-hidden" id="viewer-announce" aria-live="polite"></p>
 </div>
 {% endblock %}
