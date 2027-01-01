@@ -1,6 +1,7 @@
 """La ventana de eliminar (spec 007: FR-009, FR-012, FR-014; escenarios 3, 5 y 6)."""
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
@@ -296,3 +297,34 @@ def test_from_a_stale_viewer_the_window_only_explains(client, rh, uploaded):
     uploaded.save()
 
     assert_conflict(client.get(stale, headers=HX))
+
+
+def test_a_tampered_version_is_a_conflict_and_not_an_error(client, rh, uploaded):
+    before = state()
+
+    for seen in ("x", "\0", "-1", "9" * 5000):
+        assert_conflict(client.get(address(uploaded), {"visto": seen}, headers=HX))
+        assert_conflict(send(client, uploaded, seen))
+
+    assert state() == before
+
+
+def test_a_signed_responsive_is_uploaded_and_deleted_like_a_document(
+    client, rh, ana, private_files, django_capture_on_commit_callbacks
+):
+    signed = request_for(ana, "Monitor")
+    upload = SimpleUploadedFile("firmada.pdf", samples.pdf())
+    url = reverse("documents:upload", args=[signed.pk])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(url, {"visto": "", "archivo": upload}, headers=HX)
+        send(client, signed, reread(signed).current_file_id)
+
+    after = reread(signed)
+    assert after.current_file is None and after.previous_file is not None
+    records = AuditLog.objects.filter(entity="document", entity_id=signed.pk).order_by("pk")
+    assert [(r.action, r.data["document"]["label"]) for r in records] == [
+        ("documents.upload", "FO-RSC-18 - monitor"),
+        ("documents.delete", "FO-RSC-18 - monitor"),
+    ]
+    assert_disk_matches_database(private_files)

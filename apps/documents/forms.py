@@ -16,7 +16,8 @@ class SeenForm(forms.Form):
     def seen(self):
         """El id visto, `None` si estaba pendiente y -1 (ninguno) si llegó alterado."""
         self.is_valid()
-        value = self.cleaned_data["visto"]
+        # Django descarta un valor con caracteres nulos: también llegó alterado.
+        value = self.cleaned_data.get("visto", "-1")
         if not value:
             return None
         try:
