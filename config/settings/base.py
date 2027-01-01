@@ -132,4 +132,13 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").is_dir() else []
 
+# Archivos de expedientes: fuera de toda dirección pública (FR-039; research R6 de la 007).
+PRIVATE_MEDIA_ROOT = env("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_media"))
+# Definir STORAGES sustituye los valores de Django: los dos primeros son los suyos.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    "private": {"BACKEND": "apps.documents.storage.PrivateStorage"},
+}
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

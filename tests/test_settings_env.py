@@ -16,7 +16,7 @@ PROD_REQUIRED = {
     "DB_HOST": "db.local",
 }
 DEV_REQUIRED = {"DB_NAME": "intranet", "DB_USER": "usuario", "DB_PASSWORD": "clave"}
-ALL_VARS = [*PROD_REQUIRED, "DEBUG", "DB_PORT"]
+ALL_VARS = [*PROD_REQUIRED, "DEBUG", "DB_PORT", "PRIVATE_MEDIA_ROOT"]
 
 
 def load(module, monkeypatch, env):
@@ -66,6 +66,13 @@ def test_prod_csrf_origins_only_from_env(monkeypatch):
 def test_db_port_from_env(monkeypatch):
     s = load("config.settings.prod", monkeypatch, {**PROD_REQUIRED, "DB_PORT": "3307"})
     assert s.DATABASES["default"]["PORT"] == "3307"
+
+
+def test_private_files_folder_comes_from_env(monkeypatch, tmp_path):
+    s = load("config.settings.prod", monkeypatch, PROD_REQUIRED)
+    assert s.PRIVATE_MEDIA_ROOT == str(s.BASE_DIR / "private_media")
+    env = {**PROD_REQUIRED, "PRIVATE_MEDIA_ROOT": str(tmp_path)}
+    assert load("config.settings.prod", monkeypatch, env).PRIVATE_MEDIA_ROOT == str(tmp_path)
 
 
 def test_dev_defaults(monkeypatch):
