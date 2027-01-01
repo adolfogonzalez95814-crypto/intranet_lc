@@ -196,8 +196,8 @@ DEV_DEACTIVATED = "E-0137"  # Ximena Alvarado
 DEV_LAPTOP, DEV_PHONE = "Computadora / laptop", "Celular"
 DEV_RECORDS_SUMMARY = (
     "Expedientes ficticios: completos Adriana Cantú y Alberto Garza; a medias Ana María López; "
-    "con equipos Carlos Eduardo Ramírez; de baja con archivos Ximena Alvarado; sin documentos "
-    "solicitados Marcela Osuna; los demás, pendientes."
+    "con equipos Carlos Eduardo Ramírez; de baja con archivos Ximena Alvarado; {empty}los demás, "
+    "pendientes."
 )
 
 
@@ -387,7 +387,10 @@ class Command(BaseCommand):
             self._upload(request, "PDF", _sample("PDF", request.document_type.name))
         self._laptop_template()
         self._save_uploads()
-        return DEV_RECORDS_SUMMARY
+        # En una base sembrada antes de la 007, la migración ya se los había pedido.
+        nothing = employees[DEV_NOTHING_REQUESTED].document_requests.filter(is_requested=True)
+        empty = "" if nothing.exists() else "sin documentos solicitados Marcela Osuna; "
+        return DEV_RECORDS_SUMMARY.format(empty=empty)
 
     def _request_defaults(self, employees, types):
         """Lo mismo que recibe quien se registra (FR-037); con solicitudes, no se toca nada."""

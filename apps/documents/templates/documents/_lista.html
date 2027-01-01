@@ -16,12 +16,15 @@
       <input class="record__control" type="search" id="record-search" name="q" value="{{ q }}" placeholder="Buscar por nombre…" maxlength="100" autocomplete="off" data-ui="document-search">
     </div>
     <label class="visually-hidden" for="record-status">Estado</label>
-    <select class="record__control record__status" id="record-status" name="estado" data-ui="document-status">
-      <option value="">Todos los estados</option>
-      {% for value, label in status_choices %}
-        <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
+    <div class="record__status">
+      <select class="record__control" id="record-status" name="estado" data-ui="document-status">
+        <option value="">Todos los estados</option>
+        {% for value, label in status_choices %}
+          <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+    </div>
     {# Limpiar también redibuja los controles. Sin JavaScript es un enlace. #}
     <a class="record__control record__reset" id="record-reset" data-ui="document-filters-reset" href="?{{ reset_query }}" hx-get="{{ url }}{% if back %}?{{ back_query }}{% endif %}" hx-include="#record-tab-value, #open-document" hx-select-oob="#record-tabs, #record-filters">
       <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
@@ -34,8 +37,8 @@
       <ul class="record__items">
         {% for row in rows %}
           <li>
-            {# Con `id`, htmx le devuelve el foco al redibujar la lista. El de la última fila pulsada gana. #}
-            <a class="record-item" id="record-item-{{ row.pk }}" data-ui="document-item" href="?{{ row_query }}&amp;documento={{ row.pk }}"{% if row.pk == opened %} aria-current="true"{% endif %} hx-get="{% url 'documents:viewer' row.pk %}{% if back %}?{{ back_query }}{% endif %}" hx-include="#record-tab-value, #record-search, #record-status" hx-target="#viewer" hx-select="#viewer-document" hx-swap="innerHTML" hx-select-oob="#record-tabs, #record-list:innerHTML, #viewer-announce:innerHTML" hx-sync="closest [data-ui='record-list-panel']:replace">
+            {# Con `id`, htmx le devuelve el foco al redibujar la lista. El de la última fila pulsada gana. La dirección nueva la manda el servidor, y solo si salió bien. #}
+            <a class="record-item" id="record-item-{{ row.pk }}" data-ui="document-item" href="?{{ row_query }}&amp;documento={{ row.pk }}"{% if row.pk == opened %} aria-current="true"{% endif %} hx-get="{% url 'documents:viewer' row.pk %}{% if back %}?{{ back_query }}{% endif %}" hx-include="#record-tab-value, #record-search, #record-status" hx-target="#viewer" hx-select="#viewer-document" hx-swap="innerHTML" hx-replace-url="false" hx-select-oob="#record-tabs, #record-list:innerHTML, #viewer-announce:innerHTML" hx-sync="closest [data-ui='record-list-panel']:replace">
               <span class="record-item__icon" data-ui="document-icon"><span class="material-symbols-outlined" aria-hidden="true">description</span></span>
               <span class="record-item__text">
                 <span class="record-item__name" data-ui="document-name" title="{{ row.name }}">{{ row.name }}</span>

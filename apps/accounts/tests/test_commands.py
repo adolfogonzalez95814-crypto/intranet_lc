@@ -811,3 +811,15 @@ def test_seed_dev_says_whose_records_show_each_case(settings):
         "Ximena Alvarado",
     ):
         assert name in line
+
+
+def test_seed_dev_does_not_announce_an_empty_record_that_has_requests(settings):
+    # Una base sembrada antes de la 007: la migración ya le pidió los documentos.
+    settings.DEBUG = True
+    _seed()
+    person = Employee.objects.get(employee_number="E-0127")
+    DocumentRequest.objects.filter(employee=person).update(is_requested=True)
+
+    line = next(row for row in _seed().splitlines() if row.startswith("Expedientes"))
+
+    assert "Marcela Osuna" not in line

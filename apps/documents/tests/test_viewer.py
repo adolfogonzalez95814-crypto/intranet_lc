@@ -96,6 +96,8 @@ def test_choosing_a_pdf_shows_it_and_marks_its_row(client, rh, ana):
     assert by_id(page, "viewer-announce").text == "Documento abierto: Copia INE."
     # Las pestañas vuelven con el documento nuevo en sus enlaces.
     assert params(page.one("responsive-tab").attrs["href"])["documento"] == str(chosen.pk)
+    # Si el servidor no la manda (un error), la dirección se queda en la del expediente.
+    assert page.all("document-item")[0].attrs["hx-replace-url"] == "false"
     replaced = response["HX-Replace-Url"]
     assert replaced.startswith(record_of(ana) + "?")
     assert params(replaced) == {"lista": "personales", "documento": str(chosen.pk)}
