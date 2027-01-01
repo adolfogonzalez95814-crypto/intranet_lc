@@ -231,3 +231,10 @@ class DocumentRequest(models.Model):
 
     def __str__(self):
         return f"{self.employee}: {self.document_type or self.equipment_type}"
+
+    @property
+    def name(self):
+        """Como se llama en el expediente: el documento, o la responsiva del equipo."""
+        if self.document_type_id:
+            return self.document_type.name
+        return self.equipment_type.responsive_name

@@ -1,0 +1,55 @@
+"""Lecturas de los expedientes (research R2: el permiso se decide sobre el empleado)."""
+
+from django.db.models import Q
+
+from apps.employees.selectors import visible_employees
+
+from .models import DocumentRequest
+
+# Las pestañas, como viajan en la dirección. La primera es la inicial.
+PERSONAL = "personales"
+RESPONSIVE = "responsivas"
+
+UPLOADED = "subido"
+PENDING = "pendiente"
+
+# Por pestaña: el catálogo y el campo que da el nombre (el de `DocumentRequest.name`).
+TAB_FIELDS = {
+    PERSONAL: ("document_type", "name"),
+    RESPONSIVE: ("equipment_type", "responsive_name"),
+}
+
+# Vigente: solicitado y con su tipo activo (data-model.md).
+IN_FORCE = Q(is_requested=True) & (
+    Q(document_type__is_active=True) | Q(equipment_type__is_active=True)
+)
+
+RELATED = ("document_type", "equipment_type", "current_file")
+
+
+def record_list(employee, *, tab, q="", status=""):
+    """Lo solicitado y vigente de una pestaña del expediente, en el orden del catálogo."""
+    catalog, name = TAB_FIELDS[tab]
+    requests = DocumentRequest.objects.filter(
+        IN_FORCE, employee=employee, **{f"{catalog}__isnull": False}
+    )
+    # Por palabras, como el directorio. Mayúsculas y acentos los ignora la intercalación de MySQL.
+    for word in q.split():
+        requests = requests.filter(**{f"{catalog}__{name}__icontains": word})
+    if status:
+        requests = requests.filter(current_file__isnull=status == PENDING)
+    return requests.select_related(*RELATED).order_by(
+        f"{catalog}__position", f"{catalog}__{name}", "pk"
+    )
+
+
+def request_in_force(user, pk):
+    """La solicitud `pk` si está vigente y `user` puede ver a su empleado; si no, `None`.
+
+    No comprueba `documents.view`: eso lo hace quien la pide, sobre `solicitud.employee`.
+    """
+    return (
+        DocumentRequest.objects.filter(IN_FORCE, pk=pk, employee__in=visible_employees(user))
+        .select_related("employee", *RELATED)
+        .first()
+    )
