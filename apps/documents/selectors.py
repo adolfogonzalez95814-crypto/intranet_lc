@@ -47,16 +47,27 @@ def record_list(employee, *, tab, q="", status=""):
     )
 
 
+def _visible_requests(user, pk):
+    return DocumentRequest.objects.filter(
+        pk=pk, employee__in=visible_employees(user)
+    ).select_related("employee", *RELATED)
+
+
 def request_in_force(user, pk):
     """La solicitud `pk` si está vigente y `user` puede ver a su empleado; si no, `None`.
 
     No comprueba `documents.view`: eso lo hace quien la pide, sobre `solicitud.employee`.
     """
-    return (
-        DocumentRequest.objects.filter(IN_FORCE, pk=pk, employee__in=visible_employees(user))
-        .select_related("employee", *RELATED)
-        .first()
-    )
+    return _visible_requests(user, pk).filter(IN_FORCE).first()
+
+
+def visible_request(user, pk):
+    """Como `request_in_force`, esté vigente o no.
+
+    Solo para recibir el archivo de una ventana abierta antes de que se desmarcara: se guarda
+    para no perderlo (spec 007, casos límite).
+    """
+    return _visible_requests(user, pk).first()
 
 
 def file_is_available(stored):

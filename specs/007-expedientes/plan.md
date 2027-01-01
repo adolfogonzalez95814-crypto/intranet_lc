@@ -47,7 +47,8 @@ Cambian, con la misma dirección y permiso: `/empleados/nuevo/` y `/empleados/<i
 `paso=1` solo valida) y `/empleados/` (filtro "Documentación", fotos y "Ver expediente" activo).
 
 Como en la 005 y la 006: un GET sin HTMX a una ventana o al visor redirige a su pantalla; sin permiso, 403. Una
-solicitud desmarcada o de un tipo retirado responde 404, también en sus archivos.
+solicitud desmarcada o de un tipo retirado responde 404, también en sus archivos. Única excepción: el envío de
+una ventana de subir que ya estaba abierta se guarda, para no perder el archivo (spec, casos límite).
 
 ## Constitution Check
 

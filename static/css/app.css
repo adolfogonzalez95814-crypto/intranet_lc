@@ -1338,6 +1338,10 @@ a.pagination-bar__step:hover {
   padding-left: var(--space-lg);
 }
 
+.window__consequences--spaced {
+  margin-top: var(--space-md);
+}
+
 /* Campos de formulario en dos columnas (spec 005) */
 .form-grid {
   display: grid;
@@ -1397,6 +1401,10 @@ a.pagination-bar__step:hover {
 /* Las opciones de la lista abierta no heredan el gris de "sin elegir". */
 .form-field__control option {
   color: var(--color-text);
+}
+.form-field__control input[type="file"] {
+  padding: 7px 12px;
+  line-height: 24px;
 }
 .form-field__control input:focus-visible,
 .form-field__control select:focus-visible {
@@ -1857,6 +1865,16 @@ a.pagination-bar__step:hover {
   height: 36px;
   padding: 0 14px;
   font-size: 12px;
+}
+.viewer__button--primary,
+.viewer__button--primary:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+}
+.viewer__button--primary:hover {
+  border-color: var(--color-primary-hover);
+  background-color: var(--color-primary-hover);
 }
 .viewer__button:disabled {
   background-color: var(--color-surface);

@@ -1,3 +1,4 @@
+{% load authz %}
 <div class="record__document" id="viewer-document">
   {# El documento abierto viaja con los filtros y las pestañas: cambiar la lista no toca el visor. #}
   <input type="hidden" id="open-document" name="documento" value="{{ document.pk|default_if_none:'' }}" form="record-filters">
@@ -23,6 +24,13 @@
             <span>Descargar</span>
           </button>
         {% endif %}
+        {% if_can "documents.manage" document.employee %}
+          {# Con `id`: al cerrar la ventana el foco vuelve aquí, aunque el visor se haya redibujado. #}
+          <button type="button" class="record__button viewer__button viewer__button--primary" id="document-upload" data-ui="document-upload" hx-get="{% url 'documents:upload' document.pk %}" hx-target="#modal-content" hx-swap="innerHTML" hx-sync="this:drop">
+            <span class="material-symbols-outlined" aria-hidden="true">upload</span>
+            <span>Subir nuevo</span>
+          </button>
+        {% endif_can %}
       </div>
     </div>
     {% if not document.current_file %}
@@ -31,8 +39,8 @@
       <p class="record__message" data-ui="viewer-empty">El archivo no está disponible. Avise a TI.</p>
     {% elif document.current_file.format == "PDF" %}
       <div class="viewer__content" data-ui="viewer-content">
-        {# `view=FitH`: el navegador abre la página ajustada al ancho. #}
-        <object class="viewer__pdf" type="application/pdf" data="{% url 'documents:view' document.pk %}#view=FitH" aria-label="{{ document.name }}">
+        {# `view=FitH`: el navegador abre la página ajustada al ancho. `v` cambia con el archivo: con la misma dirección, al reemplazarlo se seguiría viendo el anterior. #}
+        <object class="viewer__pdf" type="application/pdf" data="{% url 'documents:view' document.pk %}?v={{ document.current_file.pk }}#view=FitH" aria-label="{{ document.name }}">
           <p>Este navegador no puede mostrar el PDF. <a href="{% url 'documents:download' document.pk %}">Descargar</a></p>
         </object>
       </div>
@@ -50,7 +58,7 @@
         </div>
       </div>
       <div class="viewer__content viewer__content--image" data-ui="viewer-content" tabindex="0" role="region" aria-label="Imagen del documento">
-        <img class="viewer__image" src="{% url 'documents:view' document.pk %}" alt="{{ document.name }} de {{ document.employee.first_name }} {{ document.employee.last_name }}">
+        <img class="viewer__image" src="{% url 'documents:view' document.pk %}?v={{ document.current_file.pk }}" alt="{{ document.name }} de {{ document.employee.first_name }} {{ document.employee.last_name }}">
       </div>
     {% endif %}
   {% endif %}

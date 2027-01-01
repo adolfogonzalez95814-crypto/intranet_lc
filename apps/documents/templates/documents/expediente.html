@@ -21,6 +21,8 @@
       {% include "documents/_visor.html" %}
     </section>
   </div>
+  {# Al guardar en una ventana se vuelven a pedir el visor y la lista, con lo que está puesto. #}
+  <div id="record-refresh" hidden hx-get="{{ url }}{% if back %}?{{ back_query }}{% endif %}" hx-trigger="documents-changed from:body" hx-include="#record-tab-value, #record-search, #record-status, #open-document" hx-target="#viewer" hx-select="#viewer-document" hx-swap="innerHTML" hx-select-oob="#record-tabs, #record-list:innerHTML" hx-sync="[data-ui='record-list-panel']:replace"></div>
   {# Está siempre en la página para que el lector de pantalla anuncie el cambio. #}
   <p class="visually-hidden" id="viewer-announce" aria-live="polite"></p>
 </div>

@@ -1,25 +1,31 @@
 import re
 import unicodedata
 
+from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_safe
+from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from apps.authz.authorize import require
 from apps.authz.decorators import require_perm
+from apps.core.windows import saved
 from apps.employees.forms import back_to_directory
 from apps.employees.selectors import visible_employees
 
 from . import selectors, services
-from .forms import STATUS_CHOICES, TAB_CHOICES, RecordFilterForm, record_query
+from .forms import STATUS_CHOICES, TAB_CHOICES, RecordFilterForm, UploadForm, record_query
+from .models import DocumentType
 
 # Texto de una pestaña sin nada solicitado, y el `data-ui` de cada una.
 TAB_TEXTS = {
     selectors.PERSONAL: ("personal-tab", "No hay documentos solicitados."),
     selectors.RESPONSIVE: ("responsive-tab", "No hay equipos asignados."),
 }
+
+# Hace que la pantalla del expediente vuelva a pedir el visor y la lista.
+CHANGED_EVENT = "documents-changed"
 
 # Por el formato guardado, que salió del contenido; nunca se adivina por el nombre.
 CONTENT_TYPES = {"PDF": "application/pdf", "JPG": "image/jpeg", "PNG": "image/png"}
@@ -50,8 +56,9 @@ def record(request, employee_pk):
             document = found
 
     context = _record_context(employee, filters, document, _way_back(request))
+    # Un solo parcial, y cada control toma su parte (ARQUITECTURA.md §9.1).
     partial = request.headers.get("HX-Request")
-    template = "documents/_lista.html" if partial else "documents/expediente.html"
+    template = "documents/_respuesta_visor.html" if partial else "documents/expediente.html"
     return render(request, template, context)
 
 
@@ -200,3 +207,67 @@ def download(request, pk):
         handle.close()
         raise
     return _file_response(document, handle, attachment=True)
+
+
+def _versions_notice(document):
+    """Lo que le pasa a lo guardado al reemplazar; en un pendiente no se pierde nada."""
+    if document.current_file is None:
+        return []
+    notice = ["El archivo actual se guardará como versión anterior."]
+    if document.previous_file_id:
+        notice.append("La versión anterior que estaba guardada se borrará definitivamente.")
+    return notice
+
+
+def _upload_window(request, document, form, conflict=None):
+    employee = document.employee
+    context = {
+        "form": form,
+        "action": reverse("documents:upload", args=[document.pk]),
+        "consequences": _versions_notice(document),
+        "conflict": conflict,
+        "title": "Subir Documento",
+        "icon": "upload_file",
+        "description": (
+            f"{document.name} de {employee.first_name} {employee.last_name} "
+            f"({employee.employee_number})"
+        ),
+    }
+    return render(request, "documents/_subir.html", context)
+
+
+@require_perm("documents.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def upload(request, pk):
+    """Ventana para subir o reemplazar el archivo de un documento (spec 007, US2)."""
+    post = request.method == "POST"
+    find = selectors.visible_request if post else selectors.request_in_force
+    document = find(request.user, pk)
+    if document is None:
+        raise Http404
+    require(request.user, "documents.manage", document.employee)
+    # La ventana no tiene página propia.
+    if not request.headers.get("HX-Request"):
+        address = reverse("documents:record", args=[document.employee_id])
+        return redirect(f"{address}?{record_query(documento=document.pk)}")
+
+    kind = document.document_type
+    photo = kind is not None and kind.key == DocumentType.PHOTO_KEY
+    if not post:
+        form = UploadForm(initial={"visto": document.current_file_id}, photo=photo)
+        return _upload_window(request, document, form)
+
+    form = UploadForm(request.POST, request.FILES, photo=photo)
+    form.is_valid()  # ningún campo es obligatorio: las reglas son del servicio
+    try:
+        services.store_file(request.user, document, form.cleaned_data["archivo"], seen=form.seen())
+    except ValidationError as error:
+        if getattr(error, "code", None) != services.CHANGED:
+            form.add_error("archivo", error)
+            return _upload_window(request, document, form)
+        # Sin reintento: la pantalla se vuelve a pedir para que se mire el actual.
+        response = _upload_window(request, document, form, conflict=error.message)
+        response["HX-Trigger-After-Swap"] = CHANGED_EVENT
+        return response
+    return saved(request, "Documento guardado.", CHANGED_EVENT)

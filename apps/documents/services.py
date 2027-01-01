@@ -22,6 +22,8 @@ from .storage import private_storage
 
 logger = logging.getLogger(__name__)
 
+# Código del error, para que la pantalla lo distinga de un archivo rechazado.
+CHANGED = "changed"
 CHANGED_MEANWHILE = (
     "Este documento cambió mientras lo tenía abierto. No se guardó nada: revise el actual "
     "y vuelva a intentarlo."
@@ -131,7 +133,7 @@ def _lock_for_change(actor, document, seen):
     locked = DocumentRequest.objects.select_for_update().get(pk=document.pk)
     require(account, "documents.manage", locked.employee)
     if locked.current_file_id != seen:
-        raise ValidationError(CHANGED_MEANWHILE)
+        raise ValidationError(CHANGED_MEANWHILE, code=CHANGED)
     return account, locked
 
 
@@ -181,7 +183,7 @@ def delete_file(actor, document, *, seen):
         _, locked = _lock_for_change(actor, document, seen)
         # Aparte del bloqueo: filtrarlo en él bloquearía también el tipo del catálogo.
         if seen is None or not DocumentRequest.objects.filter(IN_FORCE, pk=locked.pk).exists():
-            raise ValidationError(CHANGED_MEANWHILE)
+            raise ValidationError(CHANGED_MEANWHILE, code=CHANGED)
 
         current, displaced = locked.current_file, locked.previous_file
         locked.current_file, locked.previous_file = None, current

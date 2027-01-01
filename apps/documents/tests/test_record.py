@@ -151,8 +151,9 @@ def test_htmx_gets_only_the_list_zone_and_never_replaces_the_viewer(client, rh, 
 
     partial = window(response)
     used = [t.name for t in response.templates]
-    assert "documents/_lista.html" in used
-    assert "base.html" not in used and "documents/_visor.html" not in used
+    # El parcial trae también el visor (lo toma quien guarda en una ventana); los controles de la
+    # lista no, como se comprueba abajo.
+    assert "documents/_lista.html" in used and "base.html" not in used
     assert partial.all("viewer") == []
     assert current(partial) == ["Copia INE"]
 

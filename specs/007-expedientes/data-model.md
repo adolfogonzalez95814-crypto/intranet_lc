@@ -124,7 +124,7 @@ plantilla actual se sustituirá.".
 | | `documento` | solicitud abierta |
 | | `volver` | filtros del directorio |
 | Directorio | `documentacion` | vacío, `pendientes`; solo con `documents.view` |
-| Foto | `v` | archivo; solo sirve para la caché |
+| Ver documento y foto | `v` | archivo; solo sirve para la caché |
 
 Un valor inválido se ignora, como en la 005.
 

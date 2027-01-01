@@ -7,6 +7,34 @@ TAB_CHOICES = ((PERSONAL, "Personales"), (RESPONSIVE, "Responsivas"))
 STATUS_CHOICES = ((UPLOADED, "Subido"), (PENDING, "Pendiente de subir"))
 
 
+class UploadForm(forms.Form):
+    """El archivo de la ventana de subir y el actual que la persona tenía a la vista.
+
+    No valida el archivo: lo hace el servicio, con los textos de data-model.md.
+    """
+
+    # `Field` y no `FileField`: este rechaza un archivo vacío con su propio mensaje.
+    archivo = forms.Field(label="Archivo", required=False, widget=forms.FileInput)
+    visto = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, photo=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["archivo"]
+        field.widget.attrs["autofocus"] = True
+        field.widget.attrs["accept"] = ".jpg,.jpeg,.png" if photo else ".pdf,.jpg,.jpeg,.png"
+        field.help_text = "JPG o PNG de hasta 2 MB." if photo else "PDF, JPG o PNG de hasta 10 MB."
+
+    def seen(self):
+        """El id visto, `None` si estaba pendiente y -1 (ninguno) si llegó alterado."""
+        value = self.cleaned_data["visto"]
+        if not value:
+            return None
+        try:
+            return int(value)
+        except ValueError:
+            return -1
+
+
 class RecordFilterForm(forms.Form):
     """Pestaña, búsqueda, estado y documento abierto que viajan en la dirección del expediente.
 

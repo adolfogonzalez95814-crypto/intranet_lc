@@ -1,4 +1,4 @@
-{# Al elegir un documento, cada fila toma de aquí el visor, las pestañas, la lista y el aviso. #}
+{# La respuesta con HTMX del expediente y del visor: cada control toma de aquí su parte. #}
 {% include "documents/_visor.html" %}
 {% include "documents/_lista.html" %}
-<p id="viewer-announce">Documento abierto: {{ document.name }}.</p>
+<p id="viewer-announce">{% if document %}Documento abierto: {{ document.name }}.{% endif %}</p>

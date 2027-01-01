@@ -82,15 +82,14 @@ def test_choosing_a_pdf_shows_it_and_marks_its_row(client, rh, ana):
     (pdf,) = shown.by_tag("object")
     assert (pdf.attrs["type"], pdf.attrs["data"]) == (
         "application/pdf",
-        f"{view}#view=FitH",  # ajustado al ancho
+        f"{view}?v={chosen.current_file_id}#view=FitH",  # ajustado al ancho
     )
     assert "Este navegador no puede mostrar el PDF." in pdf.text
     assert [a.attrs["href"] for a in pdf.by_tag("a")] == [download]
     link = shown.one("document-download")
     assert (link.tag, link.attrs["href"], link.text) == ("a", download, "Descargar")
     assert shown.all("viewer-toolbar") == [] and shown.by_tag("img") == []
-    # Eliminar y Subir nuevo llegan con su tarea.
-    assert shown.all("document-delete") == [] and shown.all("document-upload") == []
+    assert shown.all("document-delete") == []  # llega con su tarea
 
     assert current(page) == ["Copia INE"]
     assert by_id(page, "viewer-announce").text == "Documento abierto: Copia INE."
@@ -112,7 +111,9 @@ def test_an_image_has_its_zoom_bar(client, rh, ana, format, content):
     shown = by_id(page, "viewer-document")
     assert shown.by_tag("object") == []
     (image,) = shown.one("viewer-content").by_tag("img")
-    assert image.attrs["src"] == reverse("documents:view", args=[chosen.pk])
+    view = reverse("documents:view", args=[chosen.pk])
+    # Cambia con el archivo: con la misma dirección el navegador repite la imagen anterior.
+    assert image.attrs["src"] == f"{view}?v={chosen.current_file_id}"
     assert image.attrs["alt"] == "Copia INE de Ana López"
     toolbar = shown.one("viewer-toolbar")
     # Sin JavaScript no haría nada: llega escondida y `records.js` la muestra.
