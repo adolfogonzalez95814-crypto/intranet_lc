@@ -383,7 +383,7 @@ Referencia: `007-expedientes/expediente.html`. Selectores comprobados con ego-br
 | "Limpiar filtros" | `L select + button` | `[data-ui="document-filters-reset"]` |
 | Lista | `D` | `[data-ui="document-list"]` |
 | Renglón con archivo | `D > button:nth-child(1)` | `[data-ui="document-item"]` |
-| Renglón seleccionado | `D > button:nth-child(3)` | `[data-ui="document-item"][aria-current="true"]` |
+| Renglón seleccionado | `D > button:nth-child(1)` | `[data-ui="document-item"][aria-current="true"]` |
 | Ícono del renglón | `D > button:nth-child(3) > div:nth-child(1)` | `[data-ui="document-icon"]` |
 | Nombre del documento | `D > button:nth-child(3) > div:nth-child(2) > p` | `[data-ui="document-name"]` |
 | Formato y fecha | `D > button:nth-child(1) > div:nth-child(2) > p:nth-child(2)` | `[data-ui="document-meta"]` |
@@ -465,7 +465,7 @@ No inventan estilo: usan `design/tokens.md`, el layout base y el patrón de una 
 | Listado con filtros y paginación | Directorio de empleados (005) |
 | Alta o edición | Modal de empleado (005), con errores en línea |
 | Campo de fecha | Tres listas: día, mes con nombre y año (005; `docs/ARQUITECTURA.md` §9.5) |
-| Detalle | El que defina la 007 ("Ver expediente") cuando exista |
+| Detalle | Expediente del empleado (007): `specs/007-expedientes/capturas/expediente-pdf.png` |
 
 Si una pantalla nueva no encaja en ningún patrón, conviene pedir un boceto antes de especificarla.
 
