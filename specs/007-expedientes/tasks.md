@@ -63,6 +63,7 @@ de [data-model.md](data-model.md#validaciones-y-mensajes).
   - Resultado (2027-01-01): PDF, JPG, PNG y plantilla con campos, en memoria y siempre iguales (salvo la plantilla con contraseña).
 - [X] T708 Revisión independiente (`gentle-ai-verify`, lentes risk y reliability) de T702 a T706 contra FR-010, FR-011, FR-025, FR-035 a FR-037 y FR-039. Comprobar que ninguna decisión de permisos anterior cambió. Los hallazgos se corrigen antes de la fase 3 y se anotan aquí
   - Resultado (2027-01-01): sin hallazgos graves ni medios; ninguna decisión de permisos anterior cambió (45 mil pares comparados con la base). Corregido: un usuario sin guardar ya no es dueño de lo que no tiene dueño; los JPG de muchos barridos ya no agotan tiempo ni memoria, y se aceptan con datos tras el fin; el actual y el anterior no pueden ser el mismo archivo; en el disco solo lee la aplicación. Anotado en T735, T738 y T744 lo que les toca.
+    Revisión nativa aprobada (lentes risk y reliability); de sus avisos se corrigió uno: una foto de teléfono con video se podía rechazar por azar, y ahora se recorre solo la imagen principal.
 
 **Checkpoint**: cada empleado tiene su lista en la base de datos. Todavía no hay pantalla.
 

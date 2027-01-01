@@ -141,7 +141,8 @@ docs/              PERMISOS.md §4, §10, §12   ARQUITECTURA.md §5, §6, §10,
 
 La 007 se desarrolla y se prueba solo en local (decisión del usuario, 2026-12-31): no cambia `deploy/` ni el
 `Dockerfile`. Queda para el día del despliegue:
-1. Volumen de archivos en `deploy/compose.yml`, con escritura para el UID 1000, y su respaldo junto con el de
+1. Volumen de archivos en `deploy/compose.yml`, en la ruta de `PRIVATE_MEDIA_ROOT` (sin él se perderían al recrear
+   el contenedor), con escritura para el UID 1000, y su respaldo junto con el de
    MySQL; y respaldo de MySQL antes de migrar.
 2. Tiempo límite de Gunicorn de 90 s: los 30 s de fábrica pueden cortar una subida de 10 MB.
 3. Si hay proxy, que acepte cuerpos de al menos 12 MB (P18).

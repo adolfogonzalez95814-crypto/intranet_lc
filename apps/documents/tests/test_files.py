@@ -187,8 +187,36 @@ def progressive(size=(5000, 4000)):
     return output.getvalue()
 
 
-def test_big_progressive_jpg_may_carry_data_after_its_end():
-    assert check_file(upload("a.jpg", progressive() + b"\0" * 2048)) == "JPG"
+# Un teléfono puede añadir un video tras la foto: ahí las marcas aparecen por azar.
+VIDEO = b"\xff\xd9" + b"\xff\xda" * 200
+
+
+@pytest.mark.parametrize("make", [samples.jpg, progressive])
+def test_what_follows_the_image_is_not_looked_at(make):
+    assert check_file(upload("a.jpg", make() + VIDEO)) == "JPG"
+
+
+def test_big_photo_with_a_preview_inside_is_still_decoded(monkeypatch):
+    # La vista previa que guarda la cámara trae sus propias marcas: no cuentan.
+    exif = Image.Exif()
+    exif[0x501B] = samples.jpg(size=(160, 120))
+    output = BytesIO()
+    Image.new("RGB", (5000, 4000)).save(output, "JPEG", exif=exif)
+    decoded = []
+    monkeypatch.setattr(ImageFile.ImageFile, "load", lambda image: decoded.append(image.size))
+
+    assert output.getvalue().count(b"\xff\xda") > 1
+    check_file(upload("a.jpg", output.getvalue()))
+    assert decoded == [(625, 500)]
+
+
+def test_big_progressive_jpg_with_a_single_scan_is_not_decoded(monkeypatch):
+    data = progressive()
+    first = data.index(b"\xff\xda")
+    second = data.index(b"\xff\xc4", first)
+    monkeypatch.setattr(ImageFile.ImageFile, "load", pytest.fail)
+
+    assert check_file(upload("a.jpg", data[:second] + b"\xff\xd9")) == "JPG"
 
 
 def test_jpg_made_of_countless_scans_is_rejected_without_decoding(monkeypatch):

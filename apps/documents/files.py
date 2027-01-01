@@ -4,6 +4,7 @@ El formato sale del contenido, no del nombre, y no se decodifica más de lo
 necesario: el contenedor tiene 512 MB.
 """
 
+import re
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
@@ -20,6 +21,9 @@ MAX_SCANS = 100
 _EXTENSIONS = {".pdf": "PDF", ".jpg": "JPG", ".jpeg": "JPG", ".png": "PNG"}
 # MPO es el JPG con varias imágenes que guardan muchos teléfonos.
 _IMAGE_FORMATS = {"JPEG": "JPG", "MPO": "JPG", "PNG": "PNG"}
+# Marca de un segmento JPG: dentro de los datos, 0xFF va seguido de 0x00 o de D0 a D7.
+_JPG_MARKER = re.compile(rb"\xff[\x01-\xcf\xd8-\xfe]")
+_SCAN, _END = 0xDA, 0xD9
 _TOO_MANY_PIXELS = "La imagen es demasiado grande. Redúzcala e inténtelo de nuevo."
 
 
@@ -77,9 +81,11 @@ def _image_format(upload):
             if found == "PNG":
                 # Revisa la suma de cada bloque sin decodificar.
                 image.verify()
-            elif (scans := _scans(upload)) is None:
+            elif (structure := _read_jpg(upload)) is None:
                 return None
-            elif scans > 1 and width * height > MAX_MULTISCAN_PIXELS:
+            elif width * height > MAX_MULTISCAN_PIXELS and (
+                image.info.get("progressive") or structure != (1, len(image.getbands()))
+            ):
                 pass  # no está cortado, y decodificarlo agotaría la memoria
             else:
                 # `verify` no revisa un JPG: hay que leerlo entero, a un
@@ -95,14 +101,26 @@ def _image_format(upload):
     return found
 
 
-def _scans(upload):
-    """Cuántos barridos trae un JPG, o `None` si está cortado o son demasiados."""
+def _read_jpg(upload):
+    """(barridos, componentes del primero) de la imagen principal, o `None` si está cortada.
+
+    Se recorren sus segmentos: la vista previa de la cámara y lo que venga después de la imagen
+    (otra foto o un video del teléfono) traen sus propias marcas y no cuentan.
+    """
     position = upload.tell()
     upload.seek(0)
     data = upload.read()
     upload.seek(position)  # Pillow sigue leyendo desde donde iba
-    scans = data.count(b"\xff\xda")
-    # La marca de fin va después del último barrido; detrás puede haber datos del teléfono.
-    if scans > MAX_SCANS or data.rfind(b"\xff\xd9") < data.rfind(b"\xff\xda"):
-        return None
-    return scans
+    scans, components = 0, 0
+    cursor = 2
+    while marker := _JPG_MARKER.search(data, cursor):
+        kind, cursor = data[marker.end() - 1], marker.end()
+        if kind == _END:
+            return scans, components
+        if kind == _SCAN:
+            scans += 1
+            if scans > MAX_SCANS:
+                return None
+            components = components or data[cursor + 2]
+        cursor += max(2, int.from_bytes(data[cursor : cursor + 2]))
+    return None
