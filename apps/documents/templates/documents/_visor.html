@@ -1,0 +1,3 @@
+{# El documento abierto viaja con los filtros y las pestañas: cambiar la lista no toca el visor. #}
+<input type="hidden" id="open-document" name="documento" value="{{ opened|default_if_none:'' }}" form="record-filters">
+<p class="record__message" data-ui="viewer-empty">Seleccione un documento de la lista.</p>

@@ -1550,3 +1550,278 @@ a.pagination-bar__step:hover {
   margin: 0;
   font-weight: 500;
 }
+
+/* Expediente (spec 007). En escritorio llena la pantalla y solo se desplazan la lista y el
+   documento, no la página. */
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+.record__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.record__title {
+  margin: 0 0 var(--space-xs);
+  font-size: 28px;
+  line-height: 36px;
+  letter-spacing: -0.015em;
+}
+.record__employee {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.record__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-secondary);
+  font-weight: 500;
+  text-decoration: none;
+}
+.record__button .material-symbols-outlined {
+  font-size: 18px;
+}
+.record__button:hover {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.record__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+}
+.record__panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+.record__tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--color-border);
+}
+.record__tab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  color: var(--color-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+.record__tab:hover {
+  background-color: var(--color-primary-soft);
+  color: var(--color-text);
+}
+.record__tab[aria-current] {
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+  font-weight: 600;
+}
+/* El panel recorta lo que sobresale: el contorno del foco va por dentro. */
+.record__tab:focus-visible,
+.record-item:focus-visible {
+  outline-offset: -4px;
+}
+.record__tab[aria-current]:focus-visible {
+  outline-color: var(--color-surface);
+}
+.record__filters {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: 12px 12px var(--space-sm);
+  border-bottom: 1px solid var(--color-border);
+}
+.record__search {
+  position: relative;
+  flex: 1 1 100%;
+}
+.record__search .material-symbols-outlined {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+.record__control {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+.record__search .record__control {
+  width: 100%;
+  padding-left: 36px;
+}
+.record__status {
+  flex: 2 1 160px;
+  min-width: 0;
+  height: 36px;
+}
+.record__reset {
+  display: flex;
+  flex: 1 1 140px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  height: 36px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.record__reset .material-symbols-outlined {
+  font-size: 16px;
+}
+.record__reset:hover {
+  background-color: var(--color-primary-soft);
+  color: var(--color-text);
+}
+.record__list {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+/* Barra delgada, como la del boceto: la del sistema le quita ancho a los renglones. */
+.record__list::-webkit-scrollbar {
+  width: 6px;
+}
+.record__list::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+}
+.record__items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.record-item:hover {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+.record-item[aria-current="true"] {
+  border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  background-color: var(--color-primary-soft);
+}
+.record-item__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 2px;
+  border-radius: var(--radius);
+  background-color: var(--color-primary-soft);
+  color: var(--color-text-muted);
+}
+.record-item[aria-current="true"] .record-item__icon {
+  background-color: var(--color-primary);
+  color: var(--color-surface);
+}
+.record-item__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.record-item__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-item[aria-current="true"] .record-item__name {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.record-item__meta {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-feature-settings: "tnum" 1;
+}
+.record-item__pending {
+  margin-top: var(--space-xs);
+  padding: 2px var(--space-sm);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+  border-radius: var(--radius-full);
+  background-color: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: 11px;
+  line-height: 17px;
+  font-weight: 500;
+}
+.record__message {
+  margin: auto;
+  padding: var(--space-xl) var(--space-lg);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+@media (max-width: 991.98px) {
+  /* Apilados: la lista no crece sin fin, para que el visor siga a la mano. */
+  .record__body .record__panel:first-child {
+    max-height: 70vh;
+  }
+  .record__body #viewer {
+    min-height: 60vh;
+  }
+}
+@media (min-width: 992px) {
+  .content__inner:has(> .record) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--topbar-height));
+    height: calc(100dvh - var(--topbar-height));
+    padding: var(--space-xl) 0;
+  }
+  .record {
+    flex: 1;
+    min-height: 0;
+  }
+  .record__body {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(320px, 552px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}

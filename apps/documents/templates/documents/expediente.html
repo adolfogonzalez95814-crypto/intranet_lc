@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Expediente del Empleado · Intranet LC{% endblock %}
+
+{% block content %}
+<div class="record">
+  <header class="record__header">
+    <div>
+      <h1 class="record__title" data-ui="record-title">Expediente del Empleado</h1>
+      <p class="record__employee" data-ui="record-employee">{{ employee.first_name }} {{ employee.last_name }} • ID: {{ employee.employee_number }}</p>
+    </div>
+    <a class="record__button" data-ui="record-exit" href="{% url 'employees:directory' %}">
+      <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+      <span>Salir</span>
+    </a>
+  </header>
+  <div class="record__body">
+    {% include "documents/_lista.html" %}
+    <section class="record__panel" id="viewer" data-ui="viewer" aria-label="Visor de documentos">
+      {% include "documents/_visor.html" %}
+    </section>
+  </div>
+</div>
+{% endblock %}

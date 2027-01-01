@@ -1,0 +1,53 @@
+{# Cada control toma de la respuesta solo lo que cambia (ARQUITECTURA.md §9.1): el contenido de la lista, sin reemplazar lo que se desplaza, y las pestañas. Los atributos se heredan, y `hx-sync` hace que la petición nueva cancele la anterior. #}
+<section class="record__panel" data-ui="record-list-panel" aria-label="Lista de documentos" hx-target="#record-list" hx-select="#record-list > *" hx-swap="innerHTML scroll:top" hx-select-oob="#record-tabs" hx-replace-url="true" hx-sync="this:replace">
+  <nav class="record__tabs" id="record-tabs" aria-label="Listas del expediente">
+    {% for item in tabs %}
+      <a class="record__tab" id="record-tab-{{ item.value }}" data-ui="{{ item.ui }}" href="?{{ item.query }}"{% if item.value == tab %} aria-current="true"{% endif %} hx-get="{{ url }}?lista={{ item.value }}" hx-include="#record-search, #record-status, #open-document">{{ item.label }}</a>
+    {% endfor %}
+    {# Con las pestañas, para que se actualice al cambiar de una a otra sin redibujar los filtros. #}
+    <input type="hidden" id="record-tab-value" name="lista" value="{{ tab }}" form="record-filters">
+  </nav>
+  <form class="record__filters" id="record-filters" role="search" method="get" action="{{ url }}" autocomplete="off" hx-get="{{ url }}" hx-trigger="input changed delay:300ms from:#record-search, change from:#record-status, submit">
+    <div class="record__search">
+      <label class="visually-hidden" for="record-search">Buscar documentos</label>
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input class="record__control" type="search" id="record-search" name="q" value="{{ q }}" placeholder="Buscar por nombre…" maxlength="100" autocomplete="off" data-ui="document-search">
+    </div>
+    <label class="visually-hidden" for="record-status">Estado</label>
+    <select class="record__control record__status" id="record-status" name="estado" data-ui="document-status">
+      <option value="">Todos los estados</option>
+      {% for value, label in status_choices %}
+        <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {# Limpiar también redibuja los controles. Sin JavaScript es un enlace. #}
+    <a class="record__control record__reset" id="record-reset" data-ui="document-filters-reset" href="?{{ reset_query }}" hx-get="{{ url }}" hx-include="#record-tab-value, #open-document" hx-select-oob="#record-tabs, #record-filters">
+      <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
+      <span>Limpiar filtros</span>
+    </a>
+    <noscript><button type="submit">Aplicar filtros</button></noscript>
+  </form>
+  <div class="record__list" id="record-list" data-ui="document-list">
+    {% if rows %}
+      <ul class="record__items">
+        {% for row in rows %}
+          <li>
+            <a class="record-item" data-ui="document-item" href="?{{ row_query }}&amp;documento={{ row.pk }}"{% if row.pk == opened %} aria-current="true"{% endif %}>
+              <span class="record-item__icon" data-ui="document-icon"><span class="material-symbols-outlined" aria-hidden="true">description</span></span>
+              <span class="record-item__text">
+                <span class="record-item__name" data-ui="document-name" title="{{ row.name }}">{{ row.name }}</span>
+                {% if row.current_file %}
+                  <span class="record-item__meta" data-ui="document-meta">{{ row.current_file.format }} • {{ row.current_file.uploaded_at|date:"d/m/Y" }}</span>
+                {% else %}
+                  <span class="record-item__pending" data-ui="document-pending">Pendiente de subir</span>
+                {% endif %}
+              </span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="record__message" data-ui="list-empty">{{ empty_text }}</p>
+    {% endif %}
+  </div>
+</section>
