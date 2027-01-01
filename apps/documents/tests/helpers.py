@@ -29,3 +29,15 @@ def request_for(person, kind, **extra):
         )
     field = "document_type" if isinstance(kind, DocumentType) else "equipment_type"
     return DocumentRequest.objects.create(employee=person, **{field: kind}, **extra)
+
+
+def assert_disk_matches_database(folder):
+    """En disco están exactamente los archivos que señala la base, y no sobra ningún registro."""
+    rows = list(StoredFile.objects.all())
+    referenced = set()
+    for current, previous in DocumentRequest.objects.values_list("current_file", "previous_file"):
+        referenced |= {current, previous} - {None}
+    assert {row.pk for row in rows} == referenced
+    expected = {name for row in rows for name in (row.file.name, row.thumbnail.name) if name}
+    found = {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
+    assert found == expected
