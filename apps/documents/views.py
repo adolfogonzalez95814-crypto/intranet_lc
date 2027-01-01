@@ -15,7 +15,14 @@ from apps.employees.forms import back_to_directory
 from apps.employees.selectors import visible_employees
 
 from . import selectors, services
-from .forms import STATUS_CHOICES, TAB_CHOICES, RecordFilterForm, UploadForm, record_query
+from .forms import (
+    STATUS_CHOICES,
+    TAB_CHOICES,
+    RecordFilterForm,
+    SeenForm,
+    UploadForm,
+    record_query,
+)
 from .models import DocumentType
 
 # Texto de una pestaña sin nada solicitado, y el `data-ui` de cada una.
@@ -210,7 +217,7 @@ def download(request, pk):
 
 
 def _versions_notice(document):
-    """Lo que le pasa a lo guardado al reemplazar; en un pendiente no se pierde nada."""
+    """Lo que le pasa a lo guardado cuando el actual deja de serlo; sin actual no se pierde nada."""
     if document.current_file is None:
         return []
     notice = ["El archivo actual se guardará como versión anterior."]
@@ -219,21 +226,52 @@ def _versions_notice(document):
     return notice
 
 
-def _upload_window(request, document, form, conflict=None):
+def _window_document(request, pk):
+    """La solicitud sobre la que actúa una ventana, ya comprobado el permiso."""
+    # Al enviar se admite la que dejó de estar vigente con la ventana abierta: el servicio decide.
+    post = request.method == "POST"
+    find = selectors.visible_request if post else selectors.request_in_force
+    document = find(request.user, pk)
+    if document is None:
+        raise Http404
+    require(request.user, "documents.manage", document.employee)
+    return document
+
+
+def _back_to_record(document):
+    """Las ventanas no tienen página propia."""
+    address = reverse("documents:record", args=[document.employee_id])
+    return redirect(f"{address}?{record_query(documento=document.pk)}")
+
+
+def _named(document):
+    """ "Copia INE de Ana López (1024)"."""
     employee = document.employee
+    return (
+        f"{document.name} de {employee.first_name} {employee.last_name} "
+        f"({employee.employee_number})"
+    )
+
+
+def _window(request, template, context, conflict=None):
+    """Dibuja la ventana; con `conflict` solo explica por qué no se guardó."""
+    response = render(request, template, {**context, "conflict": conflict})
+    if conflict:
+        # Sin reintento: la pantalla se vuelve a pedir para que se mire lo que hay ahora.
+        response["HX-Trigger-After-Swap"] = CHANGED_EVENT
+    return response
+
+
+def _upload_window(request, document, form, conflict=None):
     context = {
         "form": form,
         "action": reverse("documents:upload", args=[document.pk]),
         "consequences": _versions_notice(document),
-        "conflict": conflict,
         "title": "Subir Documento",
         "icon": "upload_file",
-        "description": (
-            f"{document.name} de {employee.first_name} {employee.last_name} "
-            f"({employee.employee_number})"
-        ),
+        "description": _named(document),
     }
-    return render(request, "documents/_subir.html", context)
+    return _window(request, "documents/_subir.html", context, conflict)
 
 
 @require_perm("documents.manage")
@@ -241,33 +279,63 @@ def _upload_window(request, document, form, conflict=None):
 @require_http_methods(["GET", "HEAD", "POST"])
 def upload(request, pk):
     """Ventana para subir o reemplazar el archivo de un documento (spec 007, US2)."""
-    post = request.method == "POST"
-    find = selectors.visible_request if post else selectors.request_in_force
-    document = find(request.user, pk)
-    if document is None:
-        raise Http404
-    require(request.user, "documents.manage", document.employee)
-    # La ventana no tiene página propia.
+    document = _window_document(request, pk)
     if not request.headers.get("HX-Request"):
-        address = reverse("documents:record", args=[document.employee_id])
-        return redirect(f"{address}?{record_query(documento=document.pk)}")
+        return _back_to_record(document)
 
     kind = document.document_type
     photo = kind is not None and kind.key == DocumentType.PHOTO_KEY
-    if not post:
+    if request.method != "POST":
         form = UploadForm(initial={"visto": document.current_file_id}, photo=photo)
         return _upload_window(request, document, form)
 
     form = UploadForm(request.POST, request.FILES, photo=photo)
-    form.is_valid()  # ningún campo es obligatorio: las reglas son del servicio
+    seen = form.seen()
     try:
-        services.store_file(request.user, document, form.cleaned_data["archivo"], seen=form.seen())
+        services.store_file(request.user, document, form.cleaned_data["archivo"], seen=seen)
     except ValidationError as error:
         if getattr(error, "code", None) != services.CHANGED:
             form.add_error("archivo", error)
             return _upload_window(request, document, form)
-        # Sin reintento: la pantalla se vuelve a pedir para que se mire el actual.
-        response = _upload_window(request, document, form, conflict=error.message)
-        response["HX-Trigger-After-Swap"] = CHANGED_EVENT
-        return response
+        return _upload_window(request, document, form, conflict=error.message)
     return saved(request, "Documento guardado.", CHANGED_EVENT)
+
+
+def _delete_window(request, document, conflict=None):
+    employee = document.employee
+    context = {
+        "form": SeenForm(initial={"visto": document.current_file_id}),
+        "action": reverse("documents:delete", args=[document.pk]),
+        "question": (
+            f'¿Eliminar "{document.name}" de {employee.first_name} {employee.last_name} '
+            f"({employee.employee_number})?"
+        ),
+        "consequences": ["Quedará como pendiente de subir.", *_versions_notice(document)],
+        "title": "Eliminar Documento",
+        "icon": "delete",
+        # Si ya no se puede eliminar, basta con decir de qué documento se trataba.
+        "description": (
+            _named(document) if conflict else "Revise las consecuencias antes de confirmar."
+        ),
+    }
+    return _window(request, "documents/_eliminar.html", context, conflict)
+
+
+@require_perm("documents.manage")
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+def delete(request, pk):
+    """Ventana de confirmación para eliminar el archivo actual (spec 007, US2)."""
+    document = _window_document(request, pk)
+    if not request.headers.get("HX-Request"):
+        return _back_to_record(document)
+
+    if request.method != "POST":
+        # El botón está apagado en un pendiente: si no hay archivo es que cambió mientras tanto.
+        gone = None if document.current_file else services.CHANGED_MEANWHILE
+        return _delete_window(request, document, conflict=gone)
+    try:
+        services.delete_file(request.user, document, seen=SeenForm(request.POST).seen())
+    except ValidationError as error:
+        return _delete_window(request, document, conflict=error.message)
+    return saved(request, "Documento eliminado.", CHANGED_EVENT)

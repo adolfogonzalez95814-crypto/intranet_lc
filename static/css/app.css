@@ -1876,7 +1876,17 @@ a.pagination-bar__step:hover {
   border-color: var(--color-primary-hover);
   background-color: var(--color-primary-hover);
 }
-.viewer__button:disabled {
+.viewer__button--danger,
+.viewer__button--danger:hover {
+  border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-surface));
+  color: var(--color-danger);
+}
+.viewer__button--danger:hover {
+  background-color: var(--color-danger-soft);
+}
+.viewer__button:disabled,
+.viewer__button[aria-disabled="true"] {
+  border-color: var(--color-border);
   background-color: var(--color-surface);
   color: var(--color-secondary);
   opacity: 0.55;

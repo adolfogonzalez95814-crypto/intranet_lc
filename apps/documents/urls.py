@@ -9,4 +9,5 @@ urlpatterns = [
     path("documentos/<int:pk>/ver/", views.view_file, name="view"),
     path("documentos/<int:pk>/descargar/", views.download, name="download"),
     path("documentos/<int:pk>/subir/", views.upload, name="upload"),
+    path("documentos/<int:pk>/eliminar/", views.delete, name="delete"),
 ]

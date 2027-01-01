@@ -89,7 +89,6 @@ def test_choosing_a_pdf_shows_it_and_marks_its_row(client, rh, ana):
     link = shown.one("document-download")
     assert (link.tag, link.attrs["href"], link.text) == ("a", download, "Descargar")
     assert shown.all("viewer-toolbar") == [] and shown.by_tag("img") == []
-    assert shown.all("document-delete") == []  # llega con su tarea
 
     assert current(page) == ["Copia INE"]
     assert by_id(page, "viewer-announce").text == "Documento abierto: Copia INE."
