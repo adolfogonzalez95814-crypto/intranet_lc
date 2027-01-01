@@ -40,6 +40,18 @@
     if (button.disabled) toolbar.querySelector("button[data-zoom]:not(:disabled)").focus();
   });
 
+  // Si se pulsa antes de que llegue la imagen no hay con qué medir: se aplica al llegar.
+  // `load` no sube por el documento, por eso se escucha al bajar.
+  document.addEventListener(
+    "load",
+    function (event) {
+      if (!event.target.matches || !event.target.matches(".viewer__image")) return;
+      var toolbar = document.querySelector('[data-ui="viewer-toolbar"]');
+      if (toolbar && toolbar.dataset.level) setZoom(toolbar, Number(toolbar.dataset.level));
+    },
+    true
+  );
+
   document.addEventListener("htmx:load", function (event) {
     var shown = event.detail.elt;
     if (shown.id !== "viewer-document") return;

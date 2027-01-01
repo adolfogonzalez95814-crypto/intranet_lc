@@ -241,3 +241,12 @@ def test_the_record_page_loads_its_script_last(client, rh, ana):
     page = page_of(client.get(record_of(ana)))
 
     assert page.by_tag("script")[-1].attrs["src"].endswith("js/records.js")
+
+
+def test_an_invalid_tab_opens_the_one_of_the_document(client, rh, ana):
+    responsive = request_for(ana, "Monitor")
+    client.force_login(rh)
+
+    for query in ("", "?lista=otra"):
+        address = client.get(reverse("documents:viewer", args=[responsive.pk]) + query)["Location"]
+        assert params(address)["lista"] == "responsivas"

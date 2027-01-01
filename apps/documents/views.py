@@ -105,8 +105,8 @@ def viewer(request, pk):
     document = _visible_request(request, pk)
     employee = document.employee
     filters = RecordFilterForm(request.GET).effective()
-    # Sin pestaña en la dirección, la del documento.
-    if not request.GET.get("lista"):
+    # Sin una pestaña válida en la dirección, la del documento.
+    if request.GET.get("lista") not in selectors.TAB_FIELDS:
         filters["tab"] = selectors.PERSONAL if document.document_type_id else selectors.RESPONSIVE
     back = _way_back(request)
     query = record_query(
