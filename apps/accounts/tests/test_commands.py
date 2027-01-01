@@ -1,10 +1,15 @@
 import pytest
 from django.contrib.auth import SESSION_KEY, get_user_model
+from django.core.files.base import ContentFile
 from django.core.management import call_command
 from django.urls import reverse
+from PIL import Image
+from pypdf import PdfReader
 
 from apps.authz.models import Role, UserRole
 from apps.authz.services import set_user_roles
+from apps.documents.files import check_file
+from apps.documents.models import DocumentRequest, DocumentType, EquipmentType, StoredFile
 from apps.employees.models import Employee
 from apps.org.models import Branch, Department
 
@@ -373,6 +378,7 @@ def test_seed_dev_reuses_a_directory_email_captured_by_hand(settings):
     settings.DEBUG = True
     _seed()
     email = Employee.objects.get(employee_number="E-0101").email
+    DocumentRequest.objects.all().delete()  # el expediente protege a su empleado
     Employee.objects.all().delete()
     _employee("100", email)
 
@@ -540,7 +546,7 @@ def test_seed_dev_prints_one_summary_line_for_the_extra_accounts(settings):
     first, second = _seed().splitlines(), _seed().splitlines()
 
     for lines, new in ((first, 23), (second, 0)):
-        assert len(lines) == 5
+        assert len(lines) == 6
         assert EXTRA_PASSWORD in lines[-1]
         assert lines[-1].endswith(f"nuevas: {new}")
 
@@ -595,3 +601,213 @@ def test_seed_dev_skips_an_employee_that_already_has_another_account(settings):
     assert _employee_of("otra").employee_number == "100"
     assert _roles(["otra"]) == {}
     assert out.splitlines()[-1].endswith("nuevas: 22")
+
+
+# --- T709: expedientes ficticios (007 FR-038, research R17) ---
+
+# Por número: Adriana Cantú y Alberto Garza, Ana María López, Carlos Eduardo Ramírez, Andrés Núñez,
+# Marcela Osuna y Ximena Alvarado (dada de baja).
+COMPLETE, HALF, EQUIPPED = ("E-0101", "E-0102"), "E-0103", "E-0106"
+EMPTY, NOTHING, GONE = "E-0104", "E-0127", "E-0137"
+
+
+def _record(number):
+    """Solicitudes de documentos marcadas de un empleado, en el orden del catálogo."""
+    return list(
+        DocumentRequest.objects.filter(
+            employee__employee_number=number, is_requested=True, document_type__isnull=False
+        )
+        .select_related("document_type", "current_file", "previous_file")
+        .order_by("document_type__position")
+    )
+
+
+def _on_disk(folder):
+    return {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+
+
+def _files_state(folder):
+    rows = (DocumentRequest, StoredFile, EquipmentType)
+    return [list(m.objects.order_by("pk").values()) for m in rows], _on_disk(folder)
+
+
+def _default_types():
+    return set(DocumentType.objects.filter(checked_by_default=True).values_list("pk", flat=True))
+
+
+def test_seed_dev_asks_everyone_for_the_default_documents(settings):
+    settings.DEBUG = True
+    _seed()
+    defaults = _default_types()
+
+    assert len(defaults) == 23
+    for number in Employee.objects.values_list("employee_number", flat=True):
+        expected = set() if number == NOTHING else defaults
+        assert {r.document_type_id for r in _record(number)} == expected, number
+    assert DocumentRequest.objects.filter(employee__employee_number=NOTHING).count() == 23
+    equipped = DocumentRequest.objects.filter(equipment_type__isnull=False)
+    assert {r.employee.employee_number for r in equipped} == {EQUIPPED}
+
+
+def test_seed_dev_records_cover_the_cases_the_screens_must_show(settings):
+    settings.DEBUG = True
+    _seed()
+
+    for number in COMPLETE:
+        assert all(r.current_file for r in _record(number))
+    half = _record(HALF)
+    uploaded = [r for r in half if r.current_file]
+    assert 0 < len(uploaded) < len(half)
+    assert {r.current_file.format for r in uploaded} == {"PDF", "JPG", "PNG"}
+    assert any(r.previous_file for r in uploaded)
+    assert not any(r.current_file or r.previous_file for r in _record(EMPTY))
+    assert any(r.current_file for r in _record(GONE))
+    assert not Employee.objects.get(employee_number=GONE).is_active
+
+    responsives = {
+        r.equipment_type.name: r.current_file
+        for r in DocumentRequest.objects.filter(equipment_type__isnull=False)
+    }
+    assert responsives["Computadora / laptop"] and responsives["Celular"] is None
+
+    # Para probar el visor: PDF de varias páginas, una imagen muy ancha y otra muy alta.
+    pages, shapes = [], []
+    for request in uploaded:
+        with request.current_file.file.open("rb") as content:
+            if request.current_file.format == "PDF":
+                pages.append(len(PdfReader(content).pages))
+            else:
+                width, height = Image.open(content).size
+                shapes.append(width / height)
+    assert max(pages) > 1
+    assert max(shapes) >= 2 and min(shapes) <= 0.5
+
+
+def test_seed_dev_gives_each_request_its_own_valid_file(settings, private_files):
+    settings.DEBUG = True
+    _seed()
+    stored = list(StoredFile.objects.select_related("current_of", "previous_of"))
+    laptop = EquipmentType.objects.get(name="Computadora / laptop")
+
+    assert _on_disk(private_files) == {s.file.name for s in stored} | {laptop.template.name}
+    assert len({s.file.name for s in stored}) == len(stored)
+    for item in stored:
+        request = getattr(item, "current_of", None) or item.previous_of
+        photo = request.document_type is not None and request.document_type.key == "photo"
+        with item.file.open("rb") as content:
+            content.name = item.file.name
+            assert check_file(content, photo=photo) == item.format
+        assert item.size == item.file.size
+        assert item.uploaded_by.username == "rh"
+        assert item.uploaded_at < timezone.now()
+    assert len({s.uploaded_at.date() for s in stored}) > 5
+    for request in DocumentRequest.objects.exclude(previous_file=None):
+        assert request.previous_file.uploaded_at < request.current_file.uploaded_at
+    assert laptop.template_uploaded_at and laptop.template_uploaded_by.username == "rh"
+    with laptop.template.open("rb") as content:
+        assert {"nombre", "marca", "serie"} <= set(PdfReader(content).get_fields())
+
+
+def test_seed_dev_twice_duplicates_neither_requests_nor_files(settings, private_files):
+    settings.DEBUG = True
+    _seed()
+    before = _files_state(private_files)
+    _seed()
+    assert _files_state(private_files) == before
+
+
+def test_seed_dev_does_not_restore_what_was_changed_in_a_record(settings, private_files):
+    """Un documento eliminado (queda como versión anterior) y otro desmarcado."""
+    settings.DEBUG = True
+    _seed()
+    deleted, unchecked = [r for r in _record(HALF) if r.current_file and not r.previous_file][:2]
+    DocumentRequest.objects.filter(pk=deleted.pk).update(
+        current_file=None, previous_file=deleted.current_file
+    )
+    DocumentRequest.objects.filter(pk=unchecked.pk).update(is_requested=False)
+    before = _files_state(private_files)
+
+    _seed()
+
+    assert _files_state(private_files) == before
+
+
+def test_seed_dev_keeps_the_requests_an_employee_already_had(settings):
+    settings.DEBUG = True
+    person = _employee("E-0105", "otra@dev.local")
+    kind = DocumentType.objects.get(name="Carta Laboral")
+    DocumentRequest.objects.create(employee=person, document_type=kind, is_requested=False)
+    before = list(DocumentRequest.objects.values())
+
+    _seed()
+
+    assert list(DocumentRequest.objects.filter(employee=person).values()) == before
+
+
+def test_seed_dev_fills_records_that_have_requests_but_never_had_a_file(settings):
+    """BD sembrada antes de la 007: la migración ya pidió los documentos a todos."""
+    settings.DEBUG = True
+    person = _employee("E-0103", "ana.maria.lopez@dev.local")
+    DocumentRequest.objects.bulk_create(
+        DocumentRequest(employee=person, document_type_id=kind) for kind in _default_types()
+    )
+    ids = set(DocumentRequest.objects.values_list("pk", flat=True))
+
+    _seed()
+
+    assert set(DocumentRequest.objects.filter(employee=person).values_list("pk", flat=True)) == ids
+    assert any(r.current_file for r in _record(HALF))
+
+
+def test_seed_dev_does_not_replace_a_laptop_template(settings, private_files):
+    settings.DEBUG = True
+    laptop = EquipmentType.objects.get(name="Computadora / laptop")
+    laptop.template.save("propia.pdf", ContentFile(b"%PDF-propia"))
+    name = laptop.template.name
+
+    _seed()
+
+    laptop.refresh_from_db()
+    assert laptop.template.name == name and laptop.template_uploaded_at is None
+
+
+def test_seed_dev_works_with_empty_catalogs(settings, private_files):
+    settings.DEBUG = True
+    DocumentType.objects.all().delete()
+    EquipmentType.objects.all().delete()
+
+    out = _seed()
+
+    assert "no hay catálogo" in out
+    assert not DocumentRequest.objects.exists() and not _on_disk(private_files)
+
+
+def test_seed_dev_leaves_no_loose_files_when_it_fails(settings, private_files, monkeypatch):
+    settings.DEBUG = True
+
+    def failing(*args, **kwargs):
+        assert _on_disk(private_files)  # los archivos ya están escritos
+        raise RuntimeError("falla")
+
+    # La última escritura del expediente.
+    monkeypatch.setattr(DocumentRequest.objects, "bulk_update", failing)
+
+    with pytest.raises(RuntimeError):
+        _seed()
+
+    assert not _on_disk(private_files)
+    assert not StoredFile.objects.exists() and not Employee.objects.exists()
+
+
+def test_seed_dev_says_whose_records_show_each_case(settings):
+    settings.DEBUG = True
+    line = next(row for row in _seed().splitlines() if row.startswith("Expedientes"))
+    for name in (
+        "Adriana Cantú",
+        "Alberto Garza",
+        "Ana María López",
+        "Carlos Eduardo Ramírez",
+        "Marcela Osuna",
+        "Ximena Alvarado",
+    ):
+        assert name in line
