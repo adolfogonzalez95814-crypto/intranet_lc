@@ -233,3 +233,9 @@ def test_it_only_reads_and_needs_a_session(client, ana):
     assert client.get(address(chosen))["Location"].startswith("/cuenta/login/")
     client.force_login(account("rh", "RH"))
     assert client.post(address(chosen)).status_code == 405
+
+
+def test_the_record_page_loads_its_script_last(client, rh, ana):
+    page = page_of(client.get(record_of(ana)))
+
+    assert page.by_tag("script")[-1].attrs["src"].endswith("js/records.js")

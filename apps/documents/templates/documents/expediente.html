@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Expediente del Empleado · Intranet LC{% endblock %}
 
@@ -23,4 +24,8 @@
   {# Está siempre en la página para que el lector de pantalla anuncie el cambio. #}
   <p class="visually-hidden" id="viewer-announce" aria-live="polite"></p>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/records.js' %}"></script>
 {% endblock %}
