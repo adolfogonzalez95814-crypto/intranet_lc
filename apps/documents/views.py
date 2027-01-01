@@ -9,6 +9,7 @@ from django.views.decorators.http import require_GET, require_safe
 
 from apps.authz.authorize import require
 from apps.authz.decorators import require_perm
+from apps.employees.forms import back_to_directory
 from apps.employees.selectors import visible_employees
 
 from . import selectors, services
@@ -48,18 +49,23 @@ def record(request, employee_pk):
         if found is not None and found.employee_id == employee.pk:
             document = found
 
-    context = _record_context(employee, filters, document)
+    context = _record_context(employee, filters, document, _way_back(request))
     partial = request.headers.get("HX-Request")
     template = "documents/_lista.html" if partial else "documents/expediente.html"
     return render(request, template, context)
 
 
-def _record_context(employee, filters, document):
+def _way_back(request):
+    """Los filtros del directorio que viajan en `volver`, ya comprobados (research R9)."""
+    return back_to_directory(request.GET.getlist("volver"), user=request.user)
+
+
+def _record_context(employee, filters, document, back):
     """Lo que pintan la lista, las pestañas y el visor con esos filtros y ese documento abierto."""
     tab, q, status = filters["tab"], filters["q"], filters["status"]
     opened = document.pk if document else None
     rows = list(selectors.record_list(employee, tab=tab, q=q, status=status))
-    values = {"q": q, "estado": status, "documento": opened}
+    values = {"q": q, "estado": status, "documento": opened, "volver": back}
     stored = document.current_file if document else None
     return {
         "employee": employee,
@@ -71,6 +77,7 @@ def _record_context(employee, filters, document):
                 "label": label,
                 "ui": TAB_TEXTS[value][0],
                 "query": record_query(lista=value, **values),
+                "hx_query": record_query(lista=value, volver=back),
             }
             for value, label in TAB_CHOICES
         ],
@@ -80,8 +87,11 @@ def _record_context(employee, filters, document):
         "opened": opened,
         "rows": rows,
         "empty_text": None if rows else _empty_text(employee, tab, bool(q or status)),
-        "row_query": record_query(lista=tab, q=q, estado=status),
-        "reset_query": record_query(lista=tab, documento=opened),
+        "row_query": record_query(lista=tab, q=q, estado=status, volver=back),
+        "reset_query": record_query(lista=tab, documento=opened, volver=back),
+        "back": back,
+        # Lo que agrega `volver` a las direcciones que pide HTMX sin él en sus campos.
+        "back_query": record_query(volver=back),
         "document": document,
         "lost": stored is not None and not selectors.file_is_available(stored),
     }
@@ -98,14 +108,19 @@ def viewer(request, pk):
     # Sin pestaña en la dirección, la del documento.
     if not request.GET.get("lista"):
         filters["tab"] = selectors.PERSONAL if document.document_type_id else selectors.RESPONSIVE
+    back = _way_back(request)
     query = record_query(
-        lista=filters["tab"], q=filters["q"], estado=filters["status"], documento=document.pk
+        lista=filters["tab"],
+        q=filters["q"],
+        estado=filters["status"],
+        documento=document.pk,
+        volver=back,
     )
     address = f"{reverse('documents:record', args=[employee.pk])}?{query}"
     if not request.headers.get("HX-Request"):
         return redirect(address)
 
-    context = _record_context(employee, filters, document)
+    context = _record_context(employee, filters, document, back)
     response = render(request, "documents/_respuesta_visor.html", context)
     # La del expediente, no la del visor: así recargar o volver a entrar conserva lo que se veía.
     response["HX-Replace-Url"] = address

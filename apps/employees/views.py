@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -41,7 +43,12 @@ def directory(request):
     account_count = None
     if authorize(request.user, "users.view"):
         account_count = account_selectors.account_directory(request.user).count()
+    link_params = form.link_params()
+    # "Ver expediente" lleva los filtros y la página a la vista, para volver a ellos (007 FR-008).
+    back = link_params.copy()
+    back["pagina"] = page.number
     context = {
+        "record_query": urlencode({"volver": back.urlencode()}),
         "filters": filters,
         # Las mismas listas con las que se validó, sin volver a leerlas.
         "branches": form.fields["sucursal"].queryset,
@@ -49,7 +56,7 @@ def directory(request):
         "page": page,
         "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1),
         "page_sizes": PAGE_SIZES,
-        "link_params": form.link_params(),
+        "link_params": link_params,
         # El total es de todos los activos que la persona ve, sin importar los filtros (FR-008).
         "employee_count": selectors.directory(request.user).count(),
         "account_count": account_count,

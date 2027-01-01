@@ -1,7 +1,7 @@
 """Pantalla del expediente (spec 007, US1: FR-001 a FR-004, FR-040)."""
 
 from datetime import UTC, datetime
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from django.db import connection
@@ -13,6 +13,7 @@ from apps.authz.services import set_user_roles
 from apps.documents.models import DocumentType
 from apps.documents.tests.helpers import request_for, stored_file
 from apps.employees.tests.helpers import HX, account, by_id, employee, page_of, window
+from apps.org.models import Branch
 
 pytestmark = pytest.mark.django_db
 
@@ -263,3 +264,86 @@ def test_the_number_of_queries_does_not_depend_on_the_rows(client, rh):
 
     assert len(page.all("document-item")) == 27
     assert len(many) == len(one)
+
+
+def back_query(volver):
+    return "?" + urlencode({"volver": volver})
+
+
+def exit_of(page):
+    return page.one("record-exit").attrs["href"]
+
+
+def test_the_exit_goes_back_to_the_directory_as_it_was(client, rh, ana):
+    branch = Branch.objects.create(name="Matriz")
+    volver = f"q=Ana+L%C3%B3pez&sucursal={branch.pk}&estado=bajas&mostrar=6&pagina=2"
+
+    page = page_of(get_record(client, rh, ana, back_query(volver)))
+
+    assert exit_of(page) == f"/empleados/?{volver}"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "",
+        back_query(""),
+        back_query("basura"),
+        back_query("https://ejemplo.test/robo"),
+        back_query("//ejemplo.test/?next=/admin/"),
+        back_query("q=" + "a" * 3000),
+        back_query("&" * 1500),
+        back_query("q=ana&q=otra"),
+        back_query("q=ana") + "&" + back_query("q=otra")[1:],
+    ],
+)
+def test_anything_else_goes_back_to_the_plain_directory(client, rh, ana, query):
+    page = page_of(get_record(client, rh, ana, query))
+
+    assert exit_of(page) == "/empleados/"
+
+
+def test_only_valid_filters_survive(client, rh, ana):
+    volver = "q=ana&sucursal=999&departamento=x&mostrar=7&pagina=-1&next=https://ejemplo.test"
+
+    page = page_of(get_record(client, rh, ana, back_query(volver)))
+
+    assert exit_of(page) == "/empleados/?q=ana&mostrar=12"
+
+
+def test_the_way_back_travels_through_every_interaction(client, rh, ana):
+    volver = "q=ana&mostrar=6&pagina=2"
+    ine = ana.document_requests.get(document_type__name="Copia INE")
+    client.force_login(rh)
+
+    def carried(link):
+        return params(link).get("volver")
+
+    page = page_of(client.get(address(ana) + back_query(volver)))
+    for ui in ("personal-tab", "responsive-tab"):
+        tab = page.one(ui)
+        assert carried(tab.attrs["href"]) == carried(tab.attrs["hx-get"]) == volver
+    reset = page.one("document-filters-reset")
+    assert carried(reset.attrs["href"]) == carried(reset.attrs["hx-get"]) == volver
+    row = page.all("document-item")[1]
+    assert carried(row.attrs["href"]) == carried(row.attrs["hx-get"]) == volver
+    # Los filtros lo envían con el formulario.
+    (hidden,) = [
+        n for n in by_id(page, "record-filters").by_tag("input") if n.attrs["name"] == "volver"
+    ]
+    assert hidden.attrs["value"] == volver
+
+    viewer = reverse("documents:viewer", args=[ine.pk])
+    chosen = client.get(viewer + back_query(volver), headers=HX)
+    assert carried(chosen["HX-Replace-Url"]) == volver
+    assert carried(window(chosen).one("personal-tab").attrs["href"]) == volver
+    assert carried(client.get(viewer + back_query(volver))["Location"]) == volver
+    # Lo que no es válido no se arrastra.
+    assert carried(client.get(viewer + back_query("basura"))["Location"]) is None
+
+
+def test_the_menu_marks_the_directory_on_the_record(client, rh, ana):
+    page = page_of(get_record(client, rh, ana))
+
+    marked = [n.text for n in page.one("nav").all("nav-item") if "aria-current" in n.attrs]
+    assert marked == ["Empleados/Usuarios"]

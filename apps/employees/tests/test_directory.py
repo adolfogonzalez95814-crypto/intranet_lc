@@ -1,6 +1,7 @@
 """Pantalla del directorio y su entrada en el menú (spec 005, US1)."""
 
 from datetime import date
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.db import connection
@@ -86,23 +87,43 @@ def test_screen_and_menu_for_each_role(client, role):
     assert "Cuentas de Usuarios de Sistema" not in text
 
 
+def record_link(page):
+    """A dónde lleva "Ver expediente": la dirección y los filtros con los que se volverá."""
+    link = page.all("card-record")[0]
+    assert (link.tag, link.text) == ("a", "Ver expediente")
+    address = urlsplit(link.attrs["href"])
+    (back,) = parse_qs(address.query)["volver"]
+    return address.path, {name: values for name, values in parse_qs(back).items()}
+
+
 @pytest.mark.parametrize("role", ["RH", "TI"])
-def test_record_button_is_shown_disabled_to_who_can_see_documents(client, role):
-    employee("0001")
+def test_record_link_is_offered_to_who_can_see_documents(client, role):
+    person = employee("0001")
 
     page = page_of(get_directory(client, account("lector", role)))
 
-    button = page.one("card-record")
-    assert button.tag == "button"
-    assert button.attrs["type"] == "button"
-    assert "disabled" in button.attrs
-    assert "href" not in button.attrs
-    assert button.text == "Ver expediente"
-    card = page.one("employee-card")
-    (wrapper,) = [n for n in card.walk() if n.attrs.get("title") == "Disponible próximamente"]
-    assert button in wrapper.children
-    assert "Disponible próximamente" in wrapper.spoken
-    assert all("Ver expediente" not in a.text for a in card.by_tag("a"))
+    path, back = record_link(page)
+    assert path == f"/expedientes/{person.pk}/"
+    assert back == {"mostrar": ["12"], "pagina": ["1"]}
+    assert "Disponible próximamente" not in page.spoken
+
+
+def test_record_link_carries_the_filters_and_the_page_in_view(client):
+    department = Department.objects.create(name="Sistemas")
+    for number in range(8):
+        employee(f"1{number}", first_name=f"Persona{number}", department=department)
+    user = account("gestor", "RH")
+    query = f"?q=Persona&departamento={department.pk}&mostrar=6&pagina=99&sucursal=abc&x=1"
+
+    _, back = record_link(page_of(get_directory(client, user, query)))
+
+    # Solo lo que de verdad se aplicó, con la página que se ve.
+    assert back == {
+        "q": ["Persona"],
+        "departamento": [str(department.pk)],
+        "mostrar": ["6"],
+        "pagina": ["2"],
+    }
 
 
 @pytest.mark.parametrize("role", ["Empleado", "Jefe"])

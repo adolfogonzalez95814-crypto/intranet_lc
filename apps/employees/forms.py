@@ -65,6 +65,33 @@ class DirectoryFilterForm(forms.Form):
         return params
 
 
+# Lo que puede traer una vuelta al directorio. Más largo que esto no lo arma la intranet: la
+# búsqueda admite 100 caracteres.
+BACK_PARAMS = ("q", "sucursal", "departamento", "estado", "mostrar", "pagina")
+MAX_BACK_LENGTH = 2000
+
+
+def back_to_directory(values, *, user):
+    """La consulta con la que se vuelve al directorio, rehecha desde los `volver` recibidos.
+
+    Solo pasan filtros válidos, así que nunca lleva a otra dirección ni crece al arrastrarla.
+    Cadena vacía: el directorio sin nada.
+    """
+    if len(values) != 1 or len(values[0]) > MAX_BACK_LENGTH:
+        return ""
+    # Antes de interpretarla: con más separadores que parámetros hay algo repetido o ajeno.
+    if values[0].count("&") >= len(BACK_PARAMS):
+        return ""
+    data = QueryDict(values[0])
+    if data.keys().isdisjoint(BACK_PARAMS) or any(len(found) > 1 for _, found in data.lists()):
+        return ""
+    params = DirectoryFilterForm(data, user=user).link_params()
+    page = data.get("pagina", "")
+    if page.isascii() and page.isdigit() and len(page) <= 9 and int(page):
+        params["pagina"] = int(page)
+    return params.urlencode()
+
+
 class EmployeeBaseForm(forms.ModelForm):
     """Lo común a la consola y a la intranet: los campos y las sucursales asignables (FR-007)."""
 

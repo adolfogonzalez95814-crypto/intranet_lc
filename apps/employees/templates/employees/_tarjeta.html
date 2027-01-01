@@ -64,14 +64,10 @@
     <span class="employee-card__number" data-ui="card-number">ID: {{ employee.employee_number }}</span>
     {% if not employee.is_active %}<span class="employee-card__status" data-ui="card-status">Dado de baja</span>{% endif %}
     {% if_can "documents.view" employee %}
-      {# Los documentos llegan con la spec 007. El botón deshabilitado no recibe el foco: el aviso va aparte. #}
-      <span class="employee-card__record" title="Disponible próximamente">
-        <button type="button" class="employee-card__record-button" data-ui="card-record" disabled>
-          <span>Ver expediente</span>
-          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-        </button>
-        <span class="visually-hidden">Disponible próximamente</span>
-      </span>
+      <a class="employee-card__record" data-ui="card-record" href="{% url 'documents:record' employee.pk %}?{{ record_query }}">
+        <span>Ver expediente</span>
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+      </a>
     {% endif_can %}
   </div>
 </li>

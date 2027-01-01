@@ -1045,27 +1045,24 @@ button.sidebar__item--logout:hover {
   margin-block: -2px;
 }
 .employee-card__record {
-  margin-left: auto;
-  cursor: not-allowed;
-}
-.employee-card__record-button {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
   padding: 6px 14px;
-  border: 0;
   border-radius: var(--radius);
   background-color: var(--color-primary-soft);
   color: var(--color-primary);
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
+  text-decoration: none;
 }
-.employee-card__record-button:disabled {
-  opacity: 0.55;
-  pointer-events: none; /* el aviso de "Disponible próximamente" lo da el contenedor */
+.employee-card__record:hover {
+  background-color: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface));
+  color: var(--color-primary);
 }
-.employee-card__record-button .material-symbols-outlined {
+.employee-card__record .material-symbols-outlined {
   font-size: 16px;
 }
 .pagination-bar {

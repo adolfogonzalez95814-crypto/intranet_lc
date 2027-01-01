@@ -87,7 +87,7 @@ Medidas del boceto a 1920×1080 (T212; la intranet coincide con ellas): barra su
 - Filtros: búsqueda (nombre, puesto o correo), **sucursal** y departamento; "Limpiar filtros". Paginación de 12 por página; el selector "Mostrar" permite 6, 12, 24 o 48. Todo con HTMX (la lista se actualiza sin recargar).
 - Tarjeta: nombre, puesto, fecha de nacimiento y edad, correo y teléfono empresariales, departamento, sucursal, número de empleado: la ven todos (decisión 30). "Ver expediente" y el menú ⋮ (editar y dar de baja; en los dados de baja, editar y reactivar) solo aparecen para RH y TI; el resto no los ve.
 - "+ Nuevo Empleado" solo aparece con `employees.manage` (`{% if_can %}`).
-- **"Ver expediente" queda deshabilitado en la spec 005**, para quienes lo ven (RH y TI). La pantalla real (los documentos del empleado) es la spec 007; el usuario ya tiene su boceto, que se agrega al repositorio al especificarla. No inventarla.
+- **"Ver expediente"** estuvo deshabilitado hasta la spec 007; desde entonces abre el expediente (sección `007-expedientes / expediente`). Lo ven RH y TI.
 
 Referencia: `005-empleados/empleados.html`. Selectores comprobados con ego-browser a 1920×1080. `V` = `#view-employees`; `T` = `V > div:nth-child(2) > div:first-child` (la primera tarjeta).
 

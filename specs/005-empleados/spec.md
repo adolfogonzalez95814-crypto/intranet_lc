@@ -365,7 +365,8 @@ que vuelve al directorio para todos, y que su cuenta sigue sin entrar hasta que 
 
 - **FR-026**: "Ver expediente" DEBE mostrarse solo a quien tenga `documents.view` (con los roles
   iniciales, RH y TI) y DEBE estar deshabilitado, con la indicación "Disponible próximamente", hasta la
-  spec 007.
+  spec 007. Desde la 007 está activo y abre el expediente
+  ([007 FR-001 y FR-008](../007-expedientes/spec.md)).
 
 **Permisos y auditoría**
 
