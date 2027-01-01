@@ -1,13 +1,17 @@
+import re
+import unicodedata
+
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_GET, require_safe
 
 from apps.authz.authorize import require
 from apps.authz.decorators import require_perm
 from apps.employees.selectors import visible_employees
 
-from . import selectors
+from . import selectors, services
 from .forms import STATUS_CHOICES, TAB_CHOICES, RecordFilterForm, record_query
 
 # Texto de una pestaña sin nada solicitado, y el `data-ui` de cada una.
@@ -15,6 +19,9 @@ TAB_TEXTS = {
     selectors.PERSONAL: ("personal-tab", "No hay documentos solicitados."),
     selectors.RESPONSIVE: ("responsive-tab", "No hay equipos asignados."),
 }
+
+# Por el formato guardado, que salió del contenido; nunca se adivina por el nombre.
+CONTENT_TYPES = {"PDF": "application/pdf", "JPG": "image/jpeg", "PNG": "image/png"}
 
 
 def _empty_text(employee, tab, filtered):
@@ -69,3 +76,72 @@ def record(request, employee_pk):
     partial = request.headers.get("HX-Request")
     template = "documents/_lista.html" if partial else "documents/expediente.html"
     return render(request, template, context)
+
+
+def _requested_file(request, pk):
+    """La solicitud vigente y con archivo que `request.user` puede ver; si no, 404 o 403."""
+    document = selectors.request_in_force(request.user, pk)
+    if document is None:
+        raise Http404
+    require(request.user, "documents.view", document.employee)
+    if document.current_file is None:
+        raise Http404
+    return document
+
+
+def _download_name(document):
+    """ "Copia INE - 1024.pdf": lo arma el sistema, sin lo que un nombre de archivo no admite."""
+    name = f"{document.name} - {document.employee.employee_number}"
+    # Primero los saltos y tabuladores, que son espacios; después los demás caracteres de control.
+    name = re.sub(r"[/\\]", "-", " ".join(name.split()))
+    name = "".join(c for c in name if c not in '<>:"|?*' and unicodedata.category(c)[0] != "C")
+    return f"{' '.join(name.split()).strip('. ')}.{document.current_file.format.lower()}"
+
+
+def _lost_file(request):
+    response = render(request, "documents/archivo_no_disponible.html", status=404)
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def _file_response(document, handle, *, attachment):
+    """El archivo en trozos, con el tipo guardado y el nombre que pone el sistema (research R7)."""
+    response = FileResponse(
+        handle,
+        as_attachment=attachment,
+        filename=_download_name(document),
+        content_type=CONTENT_TYPES[document.current_file.format],
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@require_safe
+@require_perm("documents.view")
+def view_file(request, pk):
+    """El archivo actual, para el visor. Verlo no se registra (FR-042)."""
+    document = _requested_file(request, pk)
+    handle = selectors.open_file(document.current_file)
+    if handle is None:
+        return _lost_file(request)
+    response = _file_response(document, handle, attachment=False)
+    # Solo el archivo se puede mostrar dentro de la intranet; lo demás sigue en `DENY`.
+    response["X-Frame-Options"] = "SAMEORIGIN"
+    return response
+
+
+# Solo GET: un HEAD no entrega nada y no debe dejar registro de descarga.
+@require_GET
+@require_perm("documents.view")
+def download(request, pk):
+    """Descarga del archivo actual: permiso, archivo, registro y entrega, en ese orden."""
+    document = _requested_file(request, pk)
+    handle = selectors.open_file(document.current_file)
+    if handle is None:
+        return _lost_file(request)
+    try:
+        services.record_download(request.user, document)
+    except Exception:
+        handle.close()
+        raise
+    return _file_response(document, handle, attachment=True)

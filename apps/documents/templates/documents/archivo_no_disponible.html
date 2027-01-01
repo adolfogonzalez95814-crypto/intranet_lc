@@ -1,0 +1,10 @@
+{% extends "base_public.html" %}
+{% block title %}Archivo no disponible · Intranet LC{% endblock %}
+{% block content %}
+{# Como las páginas de error: htmx toma la `.error-card` (ARQUITECTURA.md §9.1). #}
+<section class="error-card">
+  <p class="error-card__code" data-ui="error-code">404</p>
+  <h1>El archivo no está disponible. Avise a TI.</h1>
+  <a class="btn btn-primary" href="{% url 'core:home' %}">Ir al inicio</a>
+</section>
+{% endblock %}

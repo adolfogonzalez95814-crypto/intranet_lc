@@ -1,10 +1,14 @@
 """Lecturas de los expedientes (research R2: el permiso se decide sobre el empleado)."""
 
+import logging
+
 from django.db.models import Q
 
 from apps.employees.selectors import visible_employees
 
 from .models import DocumentRequest
+
+logger = logging.getLogger(__name__)
 
 # Las pestañas, como viajan en la dirección. La primera es la inicial.
 PERSONAL = "personales"
@@ -53,3 +57,13 @@ def request_in_force(user, pk):
         .select_related("employee", *RELATED)
         .first()
     )
+
+
+def open_file(stored):
+    """El archivo abierto para leerlo en trozos; `None` si no se puede abrir en el disco."""
+    try:
+        return stored.file.storage.open(stored.file.name, "rb")
+    except OSError:
+        # El nombre en disco es un UUID: no lleva datos de la persona y TI puede buscarlo.
+        logger.exception("No se pudo abrir el archivo %s", stored.file.name)
+        return None

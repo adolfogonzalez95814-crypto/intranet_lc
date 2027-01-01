@@ -340,7 +340,7 @@ Al escribir una regla nueva:
 
 Se registra en `audit_log` (vía `log_event()` dentro de los `services`):
 - Aprobaciones y rechazos de vacaciones.
-- Altas, bajas y descargas de documentos.
+- Documentos de los expedientes: altas, bajas y descargas. Cada descarga (spec 007) queda como `documents.download` con el empleado, el documento y el formato, y se registra antes de entregar: sin registro no hay descarga. Ver un documento en el visor no se registra. Nunca se guarda el contenido ni el nombre original del archivo.
 - Cambios de estado y asignaciones de tickets.
 - Altas y bajas de empleados, y cambios de departamento o de jefe.
 - Altas y ediciones de departamentos y sucursales hechas en la consola de TI (spec 003): `departments.create`, `departments.update`, `branches.create` y `branches.update`.
