@@ -496,8 +496,10 @@ los bocetos:
   - `employees.manage`: alta y edición (sin cambios). `employees.view`: ver la foto en el directorio.
 - **Permisos nuevos**: ninguno. No se crea `employees.view_sensitive`: esos datos solo van dentro de los
   documentos.
-- **Recurso nuevo**: el documento del expediente. Su propietario y su departamento son los de su empleado,
-  aunque este no tenga cuenta. Se sigue el checklist de `docs/PERMISOS.md` §11.2.
+- **Sobre qué se decide**: un documento no es un recurso aparte: el permiso se comprueba sobre su empleado, que
+  le da dueño y departamento, aunque no tenga cuenta (precisado en `plan.md`).
+- **Recurso nuevo**: el tipo de equipo, por su plantilla. No tiene dueño ni departamento, así que solo lo
+  alcanza el alcance a todos (FR-025).
 - **Matriz de roles**: sin cambios.
 
   | Rol | `documents.view` | `documents.manage` |

@@ -132,10 +132,10 @@ Cada tipo de recurso declara **un** campo de dueño y, si lo tiene, **un** campo
 | Empleado | `employee.user_id` | `employee.department_id` |
 | Cuenta (`user`, desde la 006) | `user.id`: la propia cuenta | no tiene |
 | Solicitud de vacaciones | `request.user_id` | departamento del empleado solicitante |
-| Documento | `user_id` del empleado dueño (puede no tener cuenta) | departamento del empleado dueño |
+| Tipo de equipo (`equipment_type`, desde la 007) | no tiene | no tiene: solo lo alcanza `all` |
 | Ticket | `ticket.requester_id` | `ticket.department_id` (área que lo atiende) |
 
-La 004 declara solo Empleado y la 006, Cuenta; cada uno de los demás recursos se declara con su módulo (Documento, en la 007).
+La 004 declara solo Empleado; la 006, Cuenta, y la 007, Tipo de equipo; cada uno de los demás recursos se declara con su módulo. Un **documento** del expediente no es un recurso aparte: `documents.*` se decide sobre su empleado, que le da dueño y departamento.
 
 Evaluación:
 - `own` → `recurso.dueño == usuario.id`
