@@ -38,7 +38,8 @@ de [data-model.md](data-model.md#validaciones-y-mensajes).
 
 ## Phase 1: Setup (dependencias y almacenamiento) ⚠️ riesgo (b)
 
-- [ ] T701 Dependencias aprobadas con `uv add pypdf pillow` (`pyproject.toml`, `uv.lock`) y app `apps/documents` vacía registrada en `config/settings/base.py`, con su espacio de nombres `documents` en `apps/documents/urls.py` y `config/urls.py`. Commit `build: T701 …`
+- [X] T701 Dependencias aprobadas con `uv add pypdf pillow` (`pyproject.toml`, `uv.lock`) y app `apps/documents` vacía registrada en `config/settings/base.py`, con su espacio de nombres `documents` en `apps/documents/urls.py` y `config/urls.py`. Commit `build: T701 …`
+  - Resultado (2027-01-01): `pypdf` 7.4.2 y `pillow` 13.0.0. Suite: 1852 pruebas en verde.
 - [ ] T702 Tests RED en `tests/test_settings_env.py` y `apps/documents/tests/test_storage.py` (nuevo), y almacenamiento privado según research R6: `PRIVATE_MEDIA_ROOT` y `STORAGES` en `config/settings/base.py` con `default` y `staticfiles` escritos como los de hoy y `private` sin `base_url`; fixture automático en `conftest.py` (raíz) que lo apunta a una carpeta temporal en toda la suite. Casos: las páginas siguen cargando sus estáticos; pedir la dirección de un archivo falla; ninguna ruta de la intranet entrega la carpeta; la variable de entorno cambia la ubicación (FR-039). El usuario agrega `PRIVATE_MEDIA_ROOT` a `.env.example`: el agente no toca `.env*`
 
 **Checkpoint**: hay dónde guardar archivos y nadie puede pedirlos todavía.

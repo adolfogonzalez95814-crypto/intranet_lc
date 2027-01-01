@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.authz",
     "apps.core",
+    "apps.documents",
     "apps.employees",
     "apps.org",
 ]

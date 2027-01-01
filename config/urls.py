@@ -9,6 +9,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("cuenta/", include("apps.accounts.urls")),
     path("empleados/", include("apps.employees.urls")),
+    path("expedientes/", include("apps.documents.urls")),
     path("usuarios/", include("apps.accounts.urls_users")),
     path("", include("apps.core.urls")),
 ]
