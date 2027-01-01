@@ -129,17 +129,18 @@ Un valor inválido se ignora, como en la 005.
 
 ## Auditoría
 
-`entity` y `entity_id` identifican la solicitud (`document`), el equipo (`equipment_type`), el documento del
-catálogo (`document_type`) o el empleado (`employee`).
+`entity` y `entity_id` identifican la solicitud (`document`), el equipo (`equipmenttype`), el documento del catálogo
+(`documenttype`) o el empleado (`employee`). Los dos del catálogo van sin guion, como los escribe ya el registro de
+las negaciones.
 
 | Acción | `entity` | `data` |
 |---|---|---|
 | `documents.upload`, `documents.replace` | `document` | empleado, documento, formato, tamaño |
 | `documents.delete`, `documents.download` | `document` | empleado, documento, formato |
 | `documents.generate` | `document` | empleado, documento |
-| `documents.template` | `equipment_type` | equipo, tamaño, campos reconocidos |
+| `documents.template` | `equipmenttype` | equipo, tamaño, campos reconocidos |
 | `documents.request` | `employee` | agregados y quitados, por nombre; solo si hubo cambios |
-| `documents.request_all` | `document_type` | documento y a cuántos |
+| `documents.request_all` | `documenttype` | documento y a cuántos |
 | `document_types.*`, `equipment_types.*` | | valores, o anterior y nuevo |
 
 En un alta, además de `employees.create` quedan `documents.request` y, con foto, `documents.upload`.

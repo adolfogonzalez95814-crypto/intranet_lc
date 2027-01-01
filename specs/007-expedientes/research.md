@@ -8,7 +8,8 @@ intercalación de MySQL, una vista con un parcial, ventanas y sesión vencida
 
 - **Decisión**: catálogos, solicitudes, archivos, pantalla y servicios viven en `apps/documents`, que
   `docs/ARQUITECTURA.md` §3 ya prevé. Depende de `employees`, `authz` y `audit`. `employees/views.py` y
-  `employees/admin.py` llaman a sus servicios; `employees/services.py` y `employees/models.py` no la conocen.
+  `employees/admin.py` llaman a sus servicios; `employees/services.py` y `employees/models.py` no la conocen. `authz/resources.py` importa sus
+  modelos, como ya hace con los de `employees`; `documents/models.py` no importa nada de `authz`.
 - **Razón**: el módulo del empleado no carga con archivos ni PDF, y no hay importaciones en círculo.
 - **Descartado**: ponerlo en `apps/employees`; un campo de foto en `Employee` (la foto sería dos cosas, contra
   FR-029).
@@ -62,6 +63,8 @@ En la última fila, el actual está vacío: la versión anterior se conserva.
   la solicitud (`select_for_update`), se comprueban permiso y versión, se escribe el archivo nuevo, se mueven
   los punteros y se registra la auditoría. Si algo falla, el `except` borra el archivo recién escrito. Los
   archivos viejos se borran con `transaction.on_commit`, nunca antes.
+- **Pruebas**: dentro de una prueba normal esos borrados no se ejecutan solos; se usa
+  `django_capture_on_commit_callbacks(execute=True)`, sin recurrir a `transaction=True`.
 - **Razón**: un fallo no puede dejar un registro sin archivo. Lo peor posible, si se corta la luz en el
   instante justo, es un archivo sin registro: ocupa espacio, pero nadie lo ve.
 - **Versión a la vista (FR-014)**: la ventana envía el `id` del archivo actual que mostró; si ya no coincide, no
@@ -70,7 +73,8 @@ En la última fila, el actual está vacío: la versión anterior se conserva.
 
 ## R6. Dónde se guardan
 
-- **Decisión**: almacenamiento propio `STORAGES["private"]`, un `FileSystemStorage` sin `base_url` en
+- **Decisión**: `STORAGES` se escribe completo, porque definirlo sustituye los valores de Django: `default` y
+  `staticfiles` como hoy, y uno propio, `private`, un `FileSystemStorage` sin `base_url` en
   `PRIVATE_MEDIA_ROOT`. La carpeta es `private_media/` del proyecto, ya ignorada por git y por Docker; se cambia
   con la variable de entorno del mismo nombre. El nombre en disco es `documents/<uuid>.<ext>` o
   `templates/<uuid>.pdf`: no lleva el nombre de la persona ni el original.
@@ -91,7 +95,9 @@ En la última fila, el actual está vacío: la versión anterior se conserva.
   que los navegadores sí muestran, y los protegidos con contraseña.
 - **PDF como plantilla**: se abre con `pypdf`; dañado o con contraseña se rechaza.
 - **Al servirlos**: tipo de contenido según el formato guardado, `nosniff` (ya activo en Django),
-  `Cache-Control: private, no-store` y nombre puesto por el sistema.
+  `Cache-Control: private, no-store` y nombre puesto por el sistema, con `Content-Disposition: inline` en el
+  visor y `attachment` en las descargas. No se agrega `sandbox`: impide que Chrome muestre el PDF, y el visor ya
+  ejecuta aislado lo que el PDF traiga.
 
 ## R8. Visor
 
@@ -123,7 +129,12 @@ En la última fila, el actual está vacío: la versión anterior se conserva.
 - **Decisión**: un solo `<form>` con tres secciones, de las que se ve una.
   - "Siguiente" en el paso 1 envía el formulario con `paso=1`. El servidor solo valida, sin escribir, y devuelve
     los campos de datos y el error de la foto. Un evento (`employee-step`) indica a qué paso ir.
-  - Lo que se reemplaza es la zona de los datos, no la foto ni las casillas: se conserva todo.
+  - Lo que se reemplaza es la zona de los datos (`#employee-data`, con `hx-target` en el formulario), no la foto ni
+    las casillas: se conserva todo. El error de la foto llega aparte (`hx-swap-oob`).
+  - El evento viaja en `HX-Trigger-After-Settle: {"employee-step": {"step": 2}}`. `app.js` solo atiende lo que
+    llega a `#modal-content`, así que el foco de los pasos lo pone `records.js`.
+  - El formulario lleva `hx-encoding="multipart/form-data"`, igual que la ventana de subir: sin eso, htmx no envía
+    los archivos y no avisa.
   - "Registrar Empleado" envía lo mismo sin `paso`. Si un dato dejó de ser válido, responde igual que el paso 1
     y regresa a él. Nada se guarda en el servidor ni en la sesión entre pasos.
 - **JavaScript** (`static/js/records.js`, unas 70 líneas con el zoom): mostrar el paso, actualizar "N de M
@@ -138,15 +149,18 @@ En la última fila, el actual está vacío: la versión anterior se conserva.
   `save_employee`, que no cambia, y en la misma transacción escribe las solicitudes y la foto. Con
   `requested=None`, un alta recibe los documentos marcados de inicio y una edición no cambia nada. Lo usan la
   ventana y `EmployeeAdmin.save_model`, los dos únicos lugares que guardan empleados (FR-037).
-- **Hecho comprobado**: Django usa `READ COMMITTED` con MySQL, así que el mensaje de número o correo repetido
+- **Hecho comprobado**: Django abre las conexiones de MySQL en `READ COMMITTED` si no se le indica otra cosa, así que el mensaje de número o correo repetido
   que da `save_employee` sigue funcionando dentro de una transacción mayor.
+- **Cuándo existe una solicitud**: se crea la primera vez que se pide ese documento o equipo; desmarcar solo cambia
+  `is_requested`. Lo que nunca se ha pedido no tiene renglón.
 - **Edición**: se compara lo recibido con lo guardado y solo se escriben las diferencias. Lo retirado del
   catálogo no se ofrece ni se toca.
 - **Descartado**: una señal `post_save` (oculta la escritura y su auditoría); cambiar `save_employee`.
 
 ## R12. Foto
 
-- **Decisión**: al subir "Foto personal", Pillow genera una copia cuadrada de 256 px en JPG, girada según la
+- **Decisión**: al subir "Foto personal", Pillow genera una copia cuadrada de 256 px en JPG, recortada
+  al centro sin deformar, con fondo blanco si el PNG es transparente, girada según la
   cámara y sin metadatos, que se guarda junto al original. Comprobado: una foto de 12 megapíxeles tarda unos
   4 ms y el resultado no lleva datos de la cámara.
 - **Dirección**: `/expedientes/<id>/foto/?v=<archivo>` con `employees.view` y solo sobre quien la persona puede
@@ -183,6 +197,7 @@ En la última fila, el actual está vacío: la versión anterior se conserva.
   `documents.request_all`, y `create`, `update` y `delete` de `document_types` y `equipment_types`.
 - **Qué guarda**: empleado, documento, formato y tamaño. Nunca el contenido ni el nombre original del archivo,
   que puede traer datos personales.
+- Cada tarea que estrena una acción la agrega a `docs/PERMISOS.md` §10 en el mismo commit.
 - Un GET negado no se registra, como en toda la intranet (FR-042).
 
 ## R15. Catálogos y datos iniciales
@@ -201,7 +216,7 @@ En la última fila, el actual está vacío: la versión anterior se conserva.
 - **Decisión**: `documents.selectors.only_pending(user, employees)` recibe la consulta del directorio y agrega
   `scope_filter(user, "documents.view", "employee")`, `is_active=True` y el `EXISTS`. El campo del filtro solo
   existe para quien tiene el permiso, así que escribirlo a mano no surte efecto.
-- **Volumen**: 2,000 empleados × 27 documentos ≈ 54,000 solicitudes. Índice `(employee, is_requested)`.
+- **Volumen**: 2,000 empleados × 23 documentos de inicio son 46,000 solicitudes; con equipos y extras, unas 54,000. Índice `(employee, is_requested)`.
 
 ## R17. Datos de prueba
 

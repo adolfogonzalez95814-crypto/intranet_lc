@@ -54,7 +54,7 @@ solicitud desmarcada o de un tipo retirado responde 404, también en sus archivo
 | Artículo | Resultado |
 |---|---|
 | I Spec primero | Cumple: spec 007 aprobada. El plan precisa su sección "Permisos" ([R2](research.md)) en el mismo commit. |
-| II TDD | Cumple: cada tarea pone su test en rojo antes, por la interfaz pública. Los tests de la 005 que cambian de regla se ajustan primero. |
+| II TDD | Cumple: cada tarea pone su test en rojo antes, por la interfaz pública. Los tests de la 005 que cambian de regla se ajustan primero. Lo que el servidor decide (qué paso, qué errores, qué casillas) se prueba en pytest; el JavaScript, que solo muestra, con un guion de ego-browser en rojo y luego en verde, como en la 006 (T614). |
 | III Stack y simplicidad | Cumple con dos dependencias justificadas y aprobadas. JavaScript propio de unas 70 líneas, pedido por FR-006, FR-016, FR-017 y FR-019. |
 | IV Permisos | Cumple: `@require_perm` en cada vista, `require()` con el empleado en vistas y servicios, `scope_filter()` en el filtro. La plantilla exige alcance a todos por la puerta única ([R3](research.md)). Revisión independiente obligatoria. |
 | V Capas | Cumple: vistas sin `Model.objects`; lecturas en `selectors.py`, escrituras en `services.py`; comprobar archivos y llenar PDF, en módulos propios sin acceso a la petición. |
