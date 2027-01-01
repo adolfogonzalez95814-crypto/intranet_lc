@@ -1,6 +1,8 @@
 """Almacenamiento privado: sin direcciones públicas (FR-039; research R6)."""
 
+import os
 import re
+import stat
 from pathlib import Path
 
 import pytest
@@ -45,3 +47,10 @@ def test_pages_still_load_their_static_files(client):
     addresses = re.findall(r'(?:href|src)="/static/([^"]+)"', page)
     assert addresses
     assert all(finders.find(address) for address in addresses)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows no tiene estos permisos")
+def test_only_the_application_reads_the_folder():
+    path = Path(storages["private"].path(stored()))
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700

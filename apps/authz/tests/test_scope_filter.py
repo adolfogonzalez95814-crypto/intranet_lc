@@ -206,3 +206,11 @@ def test_a_user_already_loaded_is_not_queried_again(org, django_assert_num_queri
         scope_filter(user, VIEW, "employee")
     with django_assert_num_queries(0):
         scope_filter(user, VIEW, "employee")
+
+
+def test_a_user_without_pk_does_not_own_what_has_no_owner():
+    user = User(username="sin-guardar")
+    user.perms = {"documents.manage": "department"}
+    user.department_id = user.employee_id = None
+    user.is_it = False
+    assert not authorize(user, "documents.manage", EquipmentType())

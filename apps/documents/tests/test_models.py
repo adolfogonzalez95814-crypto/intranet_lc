@@ -77,6 +77,11 @@ def test_a_file_belongs_to_one_request(pointer):
     refused(employee=ana, equipment_type=equipment(), **{pointer: file})
 
 
+def test_current_and_previous_are_never_the_same_file():
+    file = stored_file()
+    refused(employee=person("1"), document_type=document(), current_file=file, previous_file=file)
+
+
 def test_what_is_in_use_cannot_be_deleted():
     ana, kind, file = person("1"), document(), stored_file()
     DocumentRequest.objects.create(employee=ana, document_type=kind, current_file=file)

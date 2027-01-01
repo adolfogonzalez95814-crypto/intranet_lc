@@ -42,7 +42,8 @@ El que tiene `key="photo"` no se borra ni se retira (FR-034). Borrar: solo sin s
 | `current_file` | uno a uno → StoredFile, opcional | PROTECT |
 | `previous_file` | uno a uno → StoredFile, opcional | PROTECT |
 
-- Restricción: exactamente uno de `document_type` y `equipment_type`.
+- Restricciones: exactamente uno de `document_type` y `equipment_type`; el actual y el anterior nunca son el
+  mismo archivo.
 - Únicos: (`employee`, `document_type`) y (`employee`, `equipment_type`). MySQL admite varios vacíos.
 - Índice: (`employee`, `is_requested`).
 - **Vigente** = `is_requested` y su tipo `is_active`. **Pendiente** = vigente y sin `current_file`.

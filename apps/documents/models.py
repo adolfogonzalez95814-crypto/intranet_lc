@@ -8,7 +8,7 @@ import uuid
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -212,6 +212,11 @@ class DocumentRequest(models.Model):
                 condition=Q(document_type__isnull=False, equipment_type__isnull=True)
                 | Q(document_type__isnull=True, equipment_type__isnull=False),
                 name="document_requests_one_type",
+            ),
+            # Borrar la versión anterior se llevaría la actual.
+            models.CheckConstraint(
+                condition=~Q(current_file=F("previous_file")),
+                name="document_requests_two_files",
             ),
             models.UniqueConstraint(
                 fields=["employee", "document_type"], name="uniq_request_document"

@@ -174,10 +174,28 @@ def test_jpg_is_verified_at_reduced_size(monkeypatch):
 
 def test_big_progressive_jpg_is_verified_without_decoding(monkeypatch):
     # Decodificarlo gasta unos 300 MB con 50 MP, aun a un octavo.
-    output = BytesIO()
-    Image.new("RGB", (5000, 4000)).save(output, "JPEG", progressive=True)
-    data = output.getvalue()
+    data = progressive()
     monkeypatch.setattr(ImageFile.ImageFile, "load", pytest.fail)
 
     assert check_file(upload("a.jpg", data)) == "JPG"
     assert error_of("a.jpg", data[:-200]) == [INVALID]
+
+
+def progressive(size=(5000, 4000)):
+    output = BytesIO()
+    Image.new("RGB", size).save(output, "JPEG", progressive=True)
+    return output.getvalue()
+
+
+def test_big_progressive_jpg_may_carry_data_after_its_end():
+    assert check_file(upload("a.jpg", progressive() + b"\0" * 2048)) == "JPG"
+
+
+def test_jpg_made_of_countless_scans_is_rejected_without_decoding(monkeypatch):
+    # Un megabyte con miles de barridos tardaba minutos en comprobarse.
+    data = progressive((640, 480))
+    start = data.rindex(b"\xff\xda")
+    data = data[:start] + data[start:-2] * 200 + data[-2:]
+    monkeypatch.setattr(ImageFile.ImageFile, "load", pytest.fail)
+
+    assert error_of("a.jpg", data) == [INVALID]

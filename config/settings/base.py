@@ -138,7 +138,11 @@ PRIVATE_MEDIA_ROOT = env("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_m
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-    "private": {"BACKEND": "apps.documents.storage.PrivateStorage"},
+    "private": {
+        "BACKEND": "apps.documents.storage.PrivateStorage",
+        # Son documentos personales: en el disco solo los lee la aplicación.
+        "OPTIONS": {"file_permissions_mode": 0o600, "directory_permissions_mode": 0o700},
+    },
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

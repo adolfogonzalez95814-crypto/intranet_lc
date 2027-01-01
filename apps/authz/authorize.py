@@ -57,6 +57,8 @@ def authorize(user, perm, resource=None):
         and department_id == user.department_id
     ):  # 9
         return True
-    if owner_id == user.pk:  # 10: aquí el alcance ya solo puede ser propio o departamento
+    # 10: aquí el alcance ya solo puede ser propio o departamento. Lo que no tiene dueño no es de
+    # nadie, tampoco de un usuario sin guardar.
+    if owner_id is not None and owner_id == user.pk:
         return True
     return False  # 11
