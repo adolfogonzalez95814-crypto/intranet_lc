@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 
 from django.core.files.base import ContentFile
 
+from apps.authz.models import Permission, Role, RolePermission
+from apps.authz.services import sync_catalog
 from apps.documents.models import DocumentRequest, DocumentType, EquipmentType, StoredFile
 
 UPLOADED_AT = datetime(2027, 1, 5, 18, 0, tzinfo=UTC)
@@ -41,3 +43,16 @@ def assert_disk_matches_database(folder):
     expected = {name for row in rows for name in (row.file.name, row.thumbnail.name) if name}
     found = {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
     assert found == expected
+
+
+def seed_rh_role():
+    """Para las pruebas con transacciones reales: su vaciado borra los roles sembrados."""
+    Role.objects.get_or_create(system_key=Role.BASE, defaults={"name": "Empleado"})
+    Role.objects.get_or_create(system_key=Role.IT, defaults={"name": "TI"})
+    role, _ = Role.objects.get_or_create(name="RH")
+    sync_catalog()
+    RolePermission.objects.get_or_create(
+        role=role,
+        permission=Permission.objects.get(code="documents.manage"),
+        defaults={"scope": "all"},
+    )

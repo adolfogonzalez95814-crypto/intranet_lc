@@ -13,11 +13,16 @@ from django.db.models import ProtectedError
 from apps.audit.models import AuditLog
 from apps.authz.authorize import AccessDenied, authorize
 from apps.authz.models import Permission, Role, RolePermission
-from apps.authz.services import set_user_roles, sync_catalog
+from apps.authz.services import set_user_roles
 from apps.documents import samples, services
 from apps.documents.models import DocumentRequest, DocumentType, StoredFile
 from apps.documents.storage import PrivateStorage
-from apps.documents.tests.helpers import assert_disk_matches_database, request_for, saved_file
+from apps.documents.tests.helpers import (
+    assert_disk_matches_database,
+    request_for,
+    saved_file,
+    seed_rh_role,
+)
 from apps.employees.tests.helpers import account, employee
 from apps.org.models import Department
 
@@ -60,7 +65,8 @@ def records():
     )
 
 
-def record(document, action, size, format="PDF"):
+def record(document, action, size=None, format="PDF"):
+    extra = {} if size is None else {"size": size}  # al eliminar no va
     return {
         "user__username": "rh",
         "action": f"documents.{action}",
@@ -71,7 +77,7 @@ def record(document, action, size, format="PDF"):
             "employee": {"id": document.employee.pk, "label": str(document.employee)},
             "document": {"id": document.pk, "label": document.name},
             "format": format,
-            "size": size,
+            **extra,
         },
     }
 
@@ -338,21 +344,115 @@ def test_an_old_file_that_cannot_be_deleted_does_not_fail_the_change(
     assert_disk_matches_database(private_files)
 
 
+# --- eliminar ---
+
+
+@pytest.fixture
+def delete(django_capture_on_commit_callbacks):
+    def run(actor, document, *, seen):
+        with django_capture_on_commit_callbacks(execute=True):
+            services.delete_file(actor, document, seen=seen)
+        return reread(document)
+
+    return run
+
+
+def test_deleting_keeps_the_file_as_the_previous_version(
+    store, delete, rh, replaced, private_files
+):
+    current = replaced.current_file
+
+    after = delete(rh, replaced, seen=current.pk)
+
+    assert (after.current_file, after.previous_file) == (None, current)
+    assert after.is_requested  # vuelve a quedar pendiente
+    assert content(after.previous_file) == samples.pdf("B")
+    assert_disk_matches_database(private_files)  # A ya no está
+    assert records() == [record(replaced, "delete")]
+
+    again = store(rh, after, upload("D"), seen=None)
+
+    assert again.previous_file == current
+    assert content(again.current_file) == samples.pdf("D")
+    assert_disk_matches_database(private_files)
+
+
+def test_deleting_the_only_version_deletes_nothing(delete, rh, asked, private_files):
+    asked.current_file = saved_file(samples.jpg(), "JPG")
+    asked.save()
+
+    after = delete(rh, asked, seen=asked.current_file_id)
+
+    assert after.previous_file == asked.current_file
+    assert records() == [record(asked, "delete", format="JPG")]
+    assert_disk_matches_database(private_files)
+
+
+@pytest.mark.parametrize("why", ["other", "none", "pending", "unmarked", "retired"])
+def test_there_is_no_longer_what_was_going_to_be_deleted(delete, rh, replaced, private_files, why):
+    seen = replaced.current_file_id
+    if why == "other":
+        seen = replaced.previous_file_id
+    elif why == "none":
+        seen = None
+    elif why == "pending":
+        seen = None
+        replaced = request_for(employee("2"), "Copia INE")
+    elif why == "unmarked":
+        DocumentRequest.objects.filter(pk=replaced.pk).update(is_requested=False)
+    else:
+        DocumentType.objects.filter(pk=replaced.document_type_id).update(is_active=False)
+    before = state()
+
+    with pytest.raises(ValidationError) as error:
+        delete(rh, replaced, seen=seen)
+
+    assert error.value.messages == [CHANGED]
+    assert state() == before
+    assert_disk_matches_database(private_files)
+
+
+def test_deleting_without_permission(delete, private_files):
+    user = account("persona", "Empleado")
+    asked = request_for(
+        employee("1", user=user), "Copia INE", current_file=saved_file(samples.pdf())
+    )
+    before = state()
+
+    with pytest.raises(AccessDenied):
+        delete(user, asked, seen=asked.current_file_id)
+
+    assert state() == before
+    assert_disk_matches_database(private_files)
+
+
+@pytest.mark.parametrize("failure", ["audit", "database"])
+def test_a_failed_deletion_leaves_everything_as_it_was(
+    delete, rh, replaced, private_files, monkeypatch, failure
+):
+    def broken_query(execute, sql, *args):
+        if failure == "database" and sql.startswith("DELETE FROM"):
+            fail()
+        return execute(sql, *args)
+
+    if failure == "audit":
+        monkeypatch.setattr(services, "log_event", fail)
+    before = state()
+
+    with pytest.raises(DatabaseError), connection.execute_wrapper(broken_query):
+        delete(rh, replaced, seen=replaced.current_file_id)
+
+    assert state() == before
+    assert_disk_matches_database(private_files)
+
+
 # --- con transacciones de verdad: confirmar, deshacer y borrar ocurren como en producción ---
 
 
 @pytest.fixture
 def real():
     """Los datos se crean aquí: el vaciado de otras pruebas transaccionales borra los sembrados."""
-    Role.objects.get_or_create(system_key=Role.BASE, defaults={"name": "Empleado"})
-    Role.objects.get_or_create(system_key=Role.IT, defaults={"name": "TI"})
-    role, _ = Role.objects.get_or_create(name="RH")
-    sync_catalog()
-    RolePermission.objects.get_or_create(
-        role=role,
-        permission=Permission.objects.get(code="documents.manage"),
-        defaults={"scope": "all"},
-    )
+    seed_rh_role()
     kind, _ = DocumentType.objects.get_or_create(name="Copia INE")
     asked = request_for(employee("1"), kind)
     asked.current_file = saved_file(samples.pdf("B"))

@@ -17,6 +17,7 @@ from apps.authz.authorize import require
 
 from .files import check_file
 from .models import DocumentRequest, DocumentType, StoredFile, file_path
+from .selectors import IN_FORCE
 from .storage import private_storage
 
 logger = logging.getLogger(__name__)
@@ -119,6 +120,21 @@ def _delete_version(stored):
     transaction.on_commit(delete_old_files)
 
 
+def _lock_for_change(actor, document, seen):
+    """Bloquea cuenta y solicitud, y comprueba permiso y versión a la vista (research R5).
+
+    Devuelve las dos recién leídas. Solo dentro de una transacción.
+    """
+    # Primero la cuenta: el archivo y la auditoría bloquean su fila, y en otro orden que el
+    # resto habría interbloqueo. Se decide con esta lectura, no con los permisos de `actor`.
+    account = lock_accounts([actor.pk])[actor.pk]
+    locked = DocumentRequest.objects.select_for_update().get(pk=document.pk)
+    require(account, "documents.manage", locked.employee)
+    if locked.current_file_id != seen:
+        raise ValidationError(CHANGED_MEANWHILE)
+    return account, locked
+
+
 def store_file(actor, document, upload, *, seen):
     """Sube `upload` a la solicitud `document`, o reemplaza su actual (research R4).
 
@@ -133,14 +149,7 @@ def store_file(actor, document, upload, *, seen):
     kind = document.document_type
     file_format = check_file(upload, photo=kind is not None and kind.key == DocumentType.PHOTO_KEY)
     with files_discarded_on_failure(), transaction.atomic():
-        # Primero la cuenta: el archivo y la auditoría bloquean su fila, y en otro orden que el
-        # resto habría interbloqueo. Se decide con esta lectura, no con los permisos de `actor`.
-        account = lock_accounts([actor.pk])[actor.pk]
-        locked = DocumentRequest.objects.select_for_update().get(pk=document.pk)
-        require(account, "documents.manage", locked.employee)
-        if locked.current_file_id != seen:
-            raise ValidationError(CHANGED_MEANWHILE)
-
+        account, locked = _lock_for_change(actor, document, seen)
         new = _write_file(upload, file_format, account)
         replacing = locked.current_file
         displaced = None
@@ -156,5 +165,33 @@ def store_file(actor, document, upload, *, seen):
             data=document_audit_data(locked, format=new.format, size=new.size),
         )
         # Después de mover los punteros: mientras algo lo señale, la base no deja borrarlo.
+        if displaced is not None:
+            _delete_version(displaced)
+
+
+def delete_file(actor, document, *, seen):
+    """Deja pendiente la solicitud `document`: su actual pasa a ser la anterior (research R4).
+
+    `seen` es como en `store_file`. Además de un actual distinto, se rechaza con el mismo aviso si
+    no había ninguno que eliminar, o si la solicitud se desmarcó o su tipo se retiró mientras
+    tanto: ahí subir guarda para no perder el archivo, pero negarse a eliminar no pierde nada, y
+    eliminar dejaría escondido un cambio que la persona ya no puede ver.
+    """
+    with transaction.atomic():
+        _, locked = _lock_for_change(actor, document, seen)
+        # Aparte del bloqueo: filtrarlo en él bloquearía también el tipo del catálogo.
+        if seen is None or not DocumentRequest.objects.filter(IN_FORCE, pk=locked.pk).exists():
+            raise ValidationError(CHANGED_MEANWHILE)
+
+        current, displaced = locked.current_file, locked.previous_file
+        locked.current_file, locked.previous_file = None, current
+        locked.save(update_fields=["current_file", "previous_file"])
+        log_event(
+            actor,
+            "documents.delete",
+            "document",
+            locked.pk,
+            data=document_audit_data(locked, format=current.format),
+        )
         if displaced is not None:
             _delete_version(displaced)
