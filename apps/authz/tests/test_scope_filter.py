@@ -11,17 +11,20 @@ from apps.authz.authorize import authorize
 from apps.authz.models import Permission, Role, RolePermission
 from apps.authz.permissions import PERMISSIONS
 from apps.authz.scope_filter import scope_filter
+from apps.documents.models import EquipmentType
 from apps.employees.models import Employee
 
 pytestmark = pytest.mark.django_db
 
 VIEW = "employees.view"
 ACCOUNTS = "users.view"
-MODELS = {"employee": Employee, "user": User}
+MODELS = {"employee": Employee, "user": User, "equipment_type": EquipmentType}
 
 
 def key(record):
-    """Clave de prueba: el nombre del empleado o el usuario de la cuenta."""
+    """Clave de prueba: el nombre del empleado, el usuario de la cuenta o el del equipo."""
+    if isinstance(record, EquipmentType):
+        return record.name
     return record.first_name if isinstance(record, Employee) else record.username
 
 
@@ -111,7 +114,46 @@ def test_a_scope_narrower_than_all_leaves_only_the_own_account(org):
     assert not authorize(org.users["boss_a"], ACCOUNTS, org.users["luis"])  # mismo departamento
 
 
-@pytest.mark.parametrize("resource_type", MODELS)
+@pytest.fixture
+def equipment(org):
+    """Dos equipos y los alcances de departamento y propio sobre ellos, que no deben alcanzarlos."""
+    for number in (1, 2):
+        EquipmentType.objects.create(
+            name=f"Equipo de prueba {number}", responsive_name=f"Responsiva de prueba {number}"
+        )
+    for name, code, scope in (
+        ("Jefe", "documents.manage", "department"),
+        ("Jefe", "documents.view", "department"),
+        ("Empleado", "documents.view", "own"),
+    ):
+        RolePermission.objects.update_or_create(
+            role=Role.objects.get(name=name),
+            permission=Permission.objects.get(code=code),
+            defaults={"scope": scope},
+        )
+
+
+@pytest.mark.usefixtures("equipment")
+@pytest.mark.parametrize("block", ["real", "without_type"])
+def test_equivalence_with_authorize_on_equipment_types(org, monkeypatch, only_it, block):
+    if block == "without_type":
+        only_it("documents.manage")
+    differences, results, total = compare(org, "equipment_type")
+    assert differences == []
+    assert results == {0, total}  # sin dueño ni departamento: todo o nada
+
+
+@pytest.mark.usefixtures("equipment")
+def test_only_the_scope_all_reaches_an_equipment_type(org):
+    everything = sorted(EquipmentType.objects.values_list("name", flat=True))
+    for who in ("rh", "ti", "technical"):
+        assert listed(org.users[who], "documents.manage", "equipment_type") == everything
+    for who in ("boss_a", "boss_nodept", "boss_no_employee", "luis", "ti_inactive"):
+        assert listed(org.users[who], "documents.manage", "equipment_type") == []
+        assert listed(org.users[who], "documents.view", "equipment_type") == []
+
+
+@pytest.mark.parametrize("resource_type", ["employee", "user"])
 def test_a_rule_without_type_empties_every_listing(org, only_it, resource_type):
     everything = sorted(key(record) for record in MODELS[resource_type].objects.all())
     assert listed(org.users["rh"], VIEW, resource_type) == everything

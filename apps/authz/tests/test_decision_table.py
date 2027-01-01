@@ -18,6 +18,7 @@ from apps.authz.models import Permission, Role, RolePermission, UserRole
 from apps.authz.permissions import PERMISSIONS
 from apps.authz.scope_filter import scope_filter
 from apps.authz.services import set_user_roles
+from apps.documents.models import EquipmentType
 from apps.employees.models import Employee
 
 pytestmark = pytest.mark.django_db
@@ -244,6 +245,91 @@ def test_row_36_it_cannot_change_their_own_roles_in_the_intranet(org, names):
 
     assert denied.value.perm == MANAGE
     assert list(UserRole.objects.order_by("pk").values_list("user_id", "role_id")) == before
+
+
+DOCUMENTS = ("documents.view", "documents.manage")
+
+
+def documents(org, who, record):
+    return [can(org, who, perm, record) for perm in DOCUMENTS]
+
+
+def test_row_37_boss_has_no_documents_of_their_department(org):
+    assert documents(org, "boss_a", "luis") == [False, False]
+
+
+def test_row_38_boss_has_no_documents_of_their_own(org):
+    assert documents(org, "boss_a", "boss_a") == [False, False]
+
+
+def test_row_39_rh_views_and_manages_documents_of_any_employee(org):
+    assert documents(org, "rh", "ana") == [True, True]
+
+
+def test_row_40_rh_views_and_manages_their_own_documents(org):
+    assert documents(org, "rh", "rh") == [True, True]
+
+
+def test_row_41_it_views_and_manages_documents_of_any_employee(org):
+    assert documents(org, "ti", "luis") == [True, True]
+
+
+def test_row_42_it_views_and_manages_their_own_documents(org):
+    assert documents(org, "ti", "ti") == [True, True]
+
+
+def equipment_type():
+    return EquipmentType.objects.create(
+        name="Equipo de prueba", responsive_name="Responsiva de prueba"
+    )
+
+
+def grant_to_boss(scope):
+    RolePermission.objects.create(
+        role=Role.objects.get(name="Jefe"),
+        permission=Permission.objects.get(code="documents.manage"),
+        scope=scope,
+    )
+
+
+@pytest.mark.parametrize(
+    ("scope", "who"),
+    [("department", "boss_a"), ("department", "boss_nodept"), ("own", "boss_no_employee")],
+)
+def test_row_43_a_narrow_scope_does_not_reach_an_equipment_type(org, scope, who):
+    """Sin dueño ni departamento, solo *todos* llega: cada puerta niega sin fallar."""
+    grant_to_boss(scope)
+    record, user = equipment_type(), org.users[who]
+    perm = "documents.manage"
+
+    @require_perm(perm)
+    def view(request):
+        require(request.user, perm, record)
+
+    request = RequestFactory().get("/")
+    request.user = user
+    source = (
+        '{% load authz %}{% if_can "documents.manage" %}[general]{% endif_can %}'
+        '{% if_can "documents.manage" record %}sí{% else %}no{% endif_can %}'
+    )
+
+    assert authorize(user, perm)  # la vista deja pasar: decide el registro
+    with pytest.raises(AccessDenied) as denied:
+        view(request)
+    assert denied.value.resource == record
+    rendered = Template(source).render(Context({"request": request, "record": record}))
+    assert rendered == "[general]no"
+    assert not EquipmentType.objects.filter(scope_filter(user, perm, "equipment_type")).exists()
+    # Sin sesión no hay `pk` que pueda coincidir con un registro sin dueño.
+    assert not authorize(AnonymousUser(), perm, record)
+
+
+def test_row_44_rh_manages_equipment_types(org):
+    record = equipment_type()
+    assert authorize(org.users["rh"], "documents.manage", record)
+    assert EquipmentType.objects.filter(
+        scope_filter(org.users["rh"], "documents.manage", "equipment_type"), pk=record.pk
+    ).exists()
 
 
 def test_direct_manager_rule_only_grants_viewing_direct_reports(base_role_004, org):

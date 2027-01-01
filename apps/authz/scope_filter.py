@@ -31,7 +31,8 @@ def scope_filter(user, perm, resource_type):
         # Sin campo de departamento (las cuentas), ese alcance no da más que el propio.
         if scope == DEPARTMENT and resource.department_field and user.department_id is not None:
             allowed |= Q(**{resource.department_field: user.department_id})
-        if scope in (OWN, DEPARTMENT):
+        # Un recurso sin dueño (los tipos de equipo) no tiene parte propia.
+        if scope in (OWN, DEPARTMENT) and resource.owner_field:
             allowed |= Q(**{resource.owner_field: user.pk})
 
     # Mismo orden que `authorize`: las concesiones no dependen del alcance y el bloqueo gana.

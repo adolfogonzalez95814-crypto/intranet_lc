@@ -125,7 +125,7 @@ Este catálogo vive en `apps/authz/permissions.py` y es la **única fuente de ve
 
 Orden fijo de amplitud: **`own` < `department` < `all`**.
 
-Cada tipo de recurso declara **un** campo de dueño y, si lo tiene, **un** campo de departamento (`apps/authz/resources.py`). El alcance se evalúa contra esos campos y contra ningún otro.
+Cada tipo de recurso declara, si los tiene, **un** campo de dueño y **un** campo de departamento (`apps/authz/resources.py`). El alcance se evalúa contra esos campos y contra ningún otro.
 
 | Recurso | Campo dueño (`own`) | Campo departamento (`department`) |
 |---|---|---|
@@ -144,7 +144,8 @@ Evaluación:
 
 Casos borde (definidos para que no haya ambigüedad):
 - Un usuario sin empleado vinculado, o con empleado sin departamento, nunca cumple `department`, solo `own` o `all`.
-- En un recurso sin campo de departamento, `department` no da más que `own`. Hoy no ocurre: `users.view` y `users.manage` solo admiten `all`.
+- En un recurso sin campo de departamento, `department` no da más que `own`. En las cuentas no ocurre: `users.view` y `users.manage` solo admiten `all`.
+- Un recurso puede no tener dueño ni departamento (`equipment_type`: una plantilla vale para todos los empleados). Entonces `own` y `department` no alcanzan ningún registro, sin error; solo `all`. Preguntar sin registro sigue diciendo sí con cualquier alcance, así que quien escribe comprueba además el registro.
 - No hay subdepartamentos: `department` compara igualdad exacta de `department_id`.
 - Acciones de creación (`tickets.create`, `vacations.request`) solo usan `own`: siempre se crean a nombre del usuario actual, y el backend ignora cualquier `user_id` que mande el cliente.
 
@@ -443,6 +444,14 @@ Tabla de decisión (`apps/authz/tests/test_decision_table.py`). Cada fila es un 
 | 34 | TI (en la intranet) | desactivar su propia cuenta | su propio usuario | Rechazado | B7 | 006 |
 | 35 | TI (en la intranet) | restablecer su propia contraseña | su propio usuario | Rechazado | B7 | 006 |
 | 36 | TI (en la intranet) | modificar sus propios roles | su propio usuario | Rechazado | B2 | 006 |
+| 37 | Jefe | documents.view, documents.manage | empleado de su depto. | DENY | paso 6 | 007 |
+| 38 | Jefe | documents.view, documents.manage | su propio registro | DENY | paso 6 | 007 |
+| 39 | RH | documents.view, documents.manage | empleado de cualquier depto. | ALLOW | paso 8 | 007 |
+| 40 | RH | documents.view, documents.manage | su propio registro | ALLOW | paso 8 | 007 |
+| 41 | TI | documents.view, documents.manage | empleado de cualquier depto. | ALLOW | paso 8 | 007 |
+| 42 | TI | documents.view, documents.manage | su propio registro | ALLOW | paso 8 | 007 |
+| 43 | Alcance *departamento* o *propio* | documents.manage | tipo de equipo | DENY | paso 11 | 007 |
+| 44 | RH | documents.manage | tipo de equipo | ALLOW | paso 8 | 007 |
 
 Las filas 11, 24 y 27 a 29 se prueban con el rol base devuelto a los alcances de la 004 (fixture `base_role_004`), porque los roles iniciales ya no recorren esas ramas.
 
